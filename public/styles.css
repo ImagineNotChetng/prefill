@@ -242,7 +242,6 @@ svg { image-rendering: pixelated; }
 .status { display: inline-flex; align-items: center; gap: 0.45rem; }
 .status::before { content: ''; width: 8px; height: 8px; background: var(--fg-subtle); }
 .status--live::before { background: var(--sage); animation: blink 1.6s steps(1, end) infinite; }
-.project--soon { color: var(--fg-subtle); }
 @media (max-width: 560px) {
   .project a, .project > div { grid-template-columns: 1fr; gap: 0.5rem; }
   .project__num { display: none; }
@@ -269,6 +268,10 @@ svg { image-rendering: pixelated; }
 .footer nav a:hover { background: var(--sun); color: var(--sun-fg); }
 .link { text-decoration: underline; text-decoration-thickness: var(--px); text-underline-offset: 3px; text-decoration-color: var(--border); }
 .link:hover { background: var(--sun); color: var(--sun-fg); }
+
+@media (max-width: 860px) {
+  .topbar__nav a:nth-child(n+4) { display: none; }
+}
 
 @media (max-width: 520px) {
   .hero { padding: 3rem 0 3rem; }
