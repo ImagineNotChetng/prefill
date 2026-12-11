@@ -1,12 +1,16 @@
 # prefill.here
 
-The home page for Prefill, at **https://prefill.here**. Prefill shares what we learn about AI, mostly inference, and builds open-source, self-hostable AI products:
+The home page for prefill, at **https://prefill.here**. prefill makes everyday apps the server can't read, all on one prefill account:
 
-- [Learn](https://learn.prefill.here) — notes, calculators and hands-on projects on AI ([source](https://github.com/sahil0x01/prefill-learn)).
-- [Code](https://code.prefill.here) — an open-source cloud coding agent ([source](https://github.com/sahil0x01/code)).
-- [Journal](https://journal.prefill.here) — an end-to-end encrypted rich-text journal ([source](https://github.com/sahil0x01/prefill-journal)).
+- [Notes](https://notes.prefill.here) — pages, drawings and PDFs, end-to-end encrypted ([source](https://github.com/sahil0x01/prefill-notes)).
+- Journal — journals that feel like paper ([source](https://github.com/sahil0x01/prefill-journal)). Soon.
+- Tasks — lists, boards and a calendar ([source](https://github.com/sahil0x01/prefill-tasks)). Soon.
 
-Plain HTML and CSS in `public/`, no build step. Served as static assets by a Cloudflare Worker (`prefill-home`). It uses the same visual system as Learn.
+Sign-in and the one prefill plan live at account.prefill.here ([source](https://github.com/sahil0x01/prefill-accounts)).
+
+prefill also learns AI in public: [Learn](https://learn.prefill.here) ([source](https://github.com/sahil0x01/prefill-learn)) and [Code](https://code.prefill.here), an open-source cloud coding agent ([source](https://github.com/sahil0x01/code)).
+
+Plain HTML and CSS in `public/`, no build step. Served as static assets by a Cloudflare Worker (`prefill-home`). It uses the same design system as the prefill apps: paper and ink, pixel corners and hard shadows.
 
 ```bash
 npm install      # once
@@ -14,6 +18,6 @@ npm run dev      # http://localhost:8787
 npm run deploy   # upload to Cloudflare (run `npx wrangler login` once first)
 ```
 
-Fonts (Geist, Geist Mono, EB Garamond) are self-hosted from `public/fonts/` under the SIL Open Font License.
+Fonts (Geist, Geist Mono) are self-hosted from `public/fonts/` under the SIL Open Font License.
 
 Code is [MIT](LICENSE).
