@@ -25,6 +25,8 @@ journal.prefill.here {
 		reverse_proxy bugsink:8000 {
 			# Bugsink only answers to its own address.
 			header_up Host {$ERRORS_ADDRESS:errors.prefill.here}
+			# Reports need no sign-in: the shared session cookie stays here.
+			header_up -Cookie
 		}
 	}
 
