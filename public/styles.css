@@ -242,6 +242,15 @@ svg, img { image-rendering: pixelated; }
 .plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-weight: 550; }
 .plan li::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--ink); margin: 0 0.6rem 0.15em 0; }
 
+/* questions */
+.faq { border-top: 1px solid var(--ink); }
+.faq__item { border-bottom: 1px solid var(--hair); }
+.faq__item summary { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding: 1rem 0; font-weight: 550; font-size: 16px; cursor: pointer; list-style: none; }
+.faq__item summary::-webkit-details-marker { display: none; }
+.faq__item summary span { font-family: var(--font-mono); color: var(--muted); }
+.faq__item[open] summary span { transform: rotate(45deg); }
+.faq__item p { margin: 0; padding-bottom: 1.25rem; color: var(--muted); font-size: 15px; line-height: 1.65; }
+
 /* ink band */
 .band { background: var(--ink); color: var(--paper); padding: 5rem 0; }
 @media (min-width: 640px) { .band { padding: 6.5rem 0; } }

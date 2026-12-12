@@ -1,0 +1,35 @@
+# prefill
+
+> prefill is a suite of open-source apps that the server can't read: Notes, Journal and Tasks. Your data is encrypted in your browser before it's saved, and one prefill account opens every app.
+
+## Apps
+
+- [prefill Notes](https://notes.prefill.here/): Encrypted notes, drawings and PDFs. More at https://notes.prefill.here/llms.txt
+- [prefill Journal](https://journal.prefill.here/): A private journal with a page a day. More at https://journal.prefill.here/llms.txt
+- [prefill Tasks](https://tasks.prefill.here/): Lists, boards, a calendar and reminders. More at https://tasks.prefill.here/llms.txt
+- [prefill learn](https://learn.prefill.here/): long, hands-on series, written by hand.
+
+## Questions
+
+### Can prefill read my data?
+
+No. Your password makes the key in your browser, and we only ever store the encrypted copy. To send a task reminder, the server is told its time, and nothing about the task.
+
+### What does prefill cost?
+
+Every app is free up to 100 MB. The paid plan gives 100 GB for $5 a month or $50 a year, and covers every app. Self-hosting is free with no limit.
+
+### Can I self-host prefill?
+
+Yes. The account service and every app are MIT licensed on GitHub and run on your own server.
+
+### What if I forget my password?
+
+Use the recovery key you get at signup. If you lose both, nobody can open your data, including us.
+
+## Source code
+
+- https://github.com/sahil0x01/prefill-notes
+- https://github.com/sahil0x01/prefill-journal
+- https://github.com/sahil0x01/prefill-tasks
+- https://github.com/sahil0x01/prefill-accounts
