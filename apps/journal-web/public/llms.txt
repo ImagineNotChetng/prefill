@@ -1,0 +1,44 @@
+# prefill Journal
+
+> prefill Journal is an open-source online journal with one page a day. Every page, photo and file is encrypted in your browser before it's saved, so the server can't read it.
+
+## Features
+
+- A page a day on lined, dotted, grid or blank paper, with five pens
+- Drawings, photos, video, sound and files on the page
+- A calendar of your days, search, and On this day
+- Export everything as Markdown
+
+## Price
+
+Hosted prefill is free up to 100 MB with every feature. The paid plan gives 100 GB for $5 a month or $50 a year, and covers Notes, Journal and Tasks. Self-hosting is free; the code is MIT licensed.
+
+## Questions
+
+### What is prefill Journal?
+
+prefill Journal is an open-source online journal with one page a day. Every page, photo and file is encrypted in your browser before it's saved, so the server can't read it.
+
+### Can you read my journal?
+
+No. Your prefill password makes the key in your browser, and it is never sent to us.
+
+### Do I need a separate account for each app?
+
+No. One prefill account works in Notes, Journal and Tasks.
+
+### What if I forget my password?
+
+Use the recovery key you get at signup. Lose both and your pages can't be decrypted.
+
+### Can I take my writing with me?
+
+Yes. Export everything as Markdown, one file per day, with your photos, files and drawings.
+
+## Links
+
+- [prefill Journal](https://journal.prefill.here/)
+- [Source code](https://github.com/sahil0x01/prefill-journal)
+- [Privacy policy](https://journal.prefill.here/privacy)
+- [Terms](https://journal.prefill.here/terms)
+- [All prefill apps](https://prefill.here/)

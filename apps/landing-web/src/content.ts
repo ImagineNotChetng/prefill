@@ -72,6 +72,10 @@ export const PRODUCT: {
   "closing": "Start writing in private",
   "faq": [
     [
+      "What is prefill Journal?",
+      "prefill Journal is an open-source online journal with one page a day. Every page, photo and file is encrypted in your browser before it's saved, so the server can't read it."
+    ],
+    [
       "Can you read my journal?",
       "No. Your prefill password makes the key in your browser, and it is never sent to us."
     ],
