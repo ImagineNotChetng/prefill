@@ -24,6 +24,13 @@ SELECT 'CREATE DATABASE $1 OWNER $1' WHERE NOT EXISTS (SELECT FROM pg_database W
 ALTER DATABASE $1 OWNER TO $1;
 REVOKE CONNECT ON DATABASE $1 FROM PUBLIC;
 SQL
+  # A database made earlier by another login (Bugsink ran in the code stack as the admin) is
+  # handed over table by table, so its projects, keys and logins carry on.
+  docker exec -i "$pg" psql -v ON_ERROR_STOP=1 -q -U "$admin" -d "$1" <<SQL
+ALTER SCHEMA public OWNER TO $1;
+SELECT format('ALTER TABLE public.%I OWNER TO $1', tablename) FROM pg_tables WHERE schemaname = 'public' AND tableowner <> '$1' \gexec
+SELECT format('ALTER SEQUENCE public.%I OWNER TO $1', sequencename) FROM pg_sequences WHERE schemaname = 'public' AND sequenceowner <> '$1' \gexec
+SQL
   echo "database $1 is ready"
 }
 database bugsink "$(value BUGSINK_DB_PASSWORD)"

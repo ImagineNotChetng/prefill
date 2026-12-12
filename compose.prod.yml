@@ -37,7 +37,9 @@ services:
       PHONEHOME: "False"
     networks:
       shared:
-        aliases: [bugsink]
+        # The second name is for the APIs: Bugsink only answers to its own address, so inside
+        # the network they report to `http://<key>@errors.prefill.here:8000/<id>`.
+        aliases: [bugsink, "${ERRORS_ADDRESS:-errors.prefill.here}"]
 
   # Visitor analytics for the public pages. No cookies.
   umami:

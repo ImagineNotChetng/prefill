@@ -58,11 +58,12 @@ In Bugsink create a team and a project for each row. Each project shows a DSN li
 
 | Project | File on the server | Setting |
 |---|---|---|
-| accounts | `/opt/prefill-accounts/.env` | `SENTRY_DSN=` the DSN |
-| notes-api, journal-api, tasks-api | the app's `.env` | `SENTRY_DSN=` the DSN |
+| accounts | `/opt/prefill-accounts/.env` | `SENTRY_DSN=http://<key>@errors.prefill.here:8000/<id>` |
+| notes-api, journal-api, tasks-api | the app's `.env` | `SENTRY_DSN=http://<key>@errors.prefill.here:8000/<id>` |
 | notes-web, journal-web, tasks-web | the app's `.env` | `VITE_SENTRY_DSN=https://<key>@<app>.prefill.here/bugs/<id>` |
-| track | `/opt/prefill-track/.env` | `SENTRY_DSN=` the DSN |
+| track | `/opt/prefill-track/.env` | `SENTRY_DSN=` the DSN as Bugsink shows it |
 
+Servers report over the private network, on port 8000: `errors.prefill.here` there is Bugsink itself.
 Leave `TRACKER_ORIGIN` empty. Then update and rebuild each (`git pull`, `up -d --build`); the
 browser DSN is baked into the app image.
 
