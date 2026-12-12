@@ -68,6 +68,21 @@ Servers report over the private network, on port 8000: `errors.prefill.here` the
 Leave `TRACKER_ORIGIN` empty. Then update and rebuild each (`git pull`, `up -d --build`); the
 browser DSN is baked into the app image.
 
+## Alert emails
+
+Bugsink emails each project member when a new error appears or a resolved one comes back. Add to
+`/opt/prefill-ops/.env` (with Resend, the password is the API key), then run `up -d` again:
+
+```sh
+EMAIL_HOST=smtp.resend.com
+EMAIL_HOST_USER=resend
+EMAIL_HOST_PASSWORD=<Resend API key>
+ALERTS_FROM="prefill errors <hi@prefill.here>"
+```
+
+The address used is the one on your Bugsink account, and you must be a member of the project (on
+the project's page, not only in the team).
+
 ## Logs
 
 ```sh

@@ -35,6 +35,11 @@ services:
       USER_REGISTRATION: CB_ADMINS
       TEAM_CREATION: CB_ADMINS
       PHONEHOME: "False"
+      # Alert emails about new and recurring errors (off while EMAIL_HOST is empty). Port 587, TLS.
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${ALERTS_FROM:-Bugsink <bugsink@example.org>}
     networks:
       shared:
         # The second name is for the APIs: Bugsink only answers to its own address, so inside
