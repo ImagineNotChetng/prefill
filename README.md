@@ -6,7 +6,7 @@ The home page for prefill, at **https://prefill.here**. prefill makes everyday a
 - Journal — journals that feel like paper ([source](https://github.com/sahil0x01/prefill-journal)). Soon.
 - Tasks — lists, boards and a calendar ([source](https://github.com/sahil0x01/prefill-tasks)). Soon.
 
-Sign-in and the one prefill plan live at account.prefill.here ([source](https://github.com/sahil0x01/prefill-accounts)).
+One prefill account and one plan cover every app ([source](https://github.com/sahil0x01/prefill-accounts)). The page's Sign in and Create account links open Notes, the app that's live; the same account then opens the others.
 
 prefill also learns AI in public: [Learn](https://learn.prefill.here) ([source](https://github.com/sahil0x01/prefill-learn)) and [Code](https://code.prefill.here), an open-source cloud coding agent ([source](https://github.com/sahil0x01/code)).
 
