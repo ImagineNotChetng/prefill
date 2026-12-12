@@ -4,12 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>prefill: everyday apps the server can't read</title>
-    <meta name="description" content="Everyday apps the server can't read. One prefill account for Notes, Journal, Tasks and every app that comes next. Encrypted in your browser, open source and self-hostable." />
+    <meta name="description" content="A suite of zero-knowledge, open-source apps. Notes, Journal, Tasks and more, encrypted in your browser and self-hostable." />
     <link rel="canonical" href="https://prefill.here/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:site_name" content="prefill" />
     <meta property="og:title" content="prefill: everyday apps the server can't read" />
-    <meta property="og:description" content="Everyday apps the server can't read. One prefill account for Notes, Journal, Tasks and every app that comes next. Encrypted in your browser, open source and self-hostable." />
+    <meta property="og:description" content="A suite of zero-knowledge, open-source apps. Notes, Journal, Tasks and more, encrypted in your browser and self-hostable." />
     <meta property="og:url" content="https://prefill.here/" />
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)" />
@@ -30,7 +30,6 @@
         <a href="#apps">Apps</a>
         <a href="https://learn.prefill.here">Learn</a>
         <a href="https://code.prefill.here">Code</a>
-        <a href="#why">Why prefill?</a>
         <a href="https://github.com/sahil0x01">GitHub</a>
       </nav>
       <a href="/" class="wordmark" aria-label="prefill home"><img src="/favicon.svg" alt="" width="20" height="20" />prefill</a>
@@ -47,38 +46,19 @@
     <main>
       <!-- Hero -->
       <section class="hero">
-        <div class="wrap hero__grid">
+        <div class="wrap">
           <div class="hero__copy">
             <h1 class="display">Everyday apps the server <span class="swash">can't read</span>.</h1>
             <p class="lead">
-              One prefill account for Notes, Journal and everything we build next.
-              Encrypted in your browser, open source, and free to host yourself.
+              We're building a suite of zero-knowledge, open-source apps.
+              Your data is encrypted in your browser, so we can't read it, and you can host the whole suite yourself.
             </p>
             <div class="ctas">
               <a class="btn btn--primary pixel" href="https://notes.prefill.here/signup">Create a free account <span data-sprite="arrow"></span></a>
               <a class="btn pixel" href="#apps">See the apps</a>
             </div>
-            <p class="hero__note muted">Free to start in every app. No card needed.</p>
           </div>
 
-          <figure class="keyring pixel" aria-label="One password makes one key in your browser, and that key unlocks Notes, Journal and Tasks.">
-            <div class="keyring__row">
-              <span class="label">Your password</span>
-              <span class="keyring__field" aria-hidden="true">••••••••••••<span class="cursor"></span></span>
-            </div>
-            <div class="keyring__step" aria-hidden="true"><span data-sprite="down"></span><span class="label">made in this browser</span></div>
-            <div class="keyring__row keyring__row--key">
-              <span class="label">Your key</span>
-              <span class="keyring__key"><span data-sprite="key" data-size="3"></span><span class="keyring__never">never sent to us</span></span>
-            </div>
-            <div class="keyring__step" aria-hidden="true"><span data-sprite="down"></span><span class="label">opens every app</span></div>
-            <ul class="keyring__apps">
-              <li><span data-sprite="notebook" data-size="3"></span>Notes<span class="status status--live label">Unlocked</span></li>
-              <li><span data-sprite="journal" data-size="3"></span>Journal<span class="status status--live label">Unlocked</span></li>
-              <li><span data-sprite="tasks" data-size="3"></span>Tasks<span class="status status--live label">Unlocked</span></li>
-            </ul>
-            <figcaption class="keyring__note">One password, one key, the same lock on every app.</figcaption>
-          </figure>
         </div>
       </section>
 
@@ -92,33 +72,29 @@
           <ul class="apps">
             <li class="app pixel">
               <a href="https://notes.prefill.here">
-                <span class="app__top"><span data-sprite="notebook" data-size="4"></span><span class="status status--live label">Live</span></span>
+                <span class="app__top"><span data-sprite="notebook" data-size="4"></span></span>
                 <span class="app__name">Notes</span>
-                <span class="app__host">notes.prefill.here</span>
                 <span class="app__desc">Pages, drawings and PDFs, encrypted before they leave your browser.</span>
               </a>
             </li>
             <li class="app pixel app--soon">
               <div>
-                <span class="app__top"><span data-sprite="journal" data-size="4"></span><span class="status label">Soon</span></span>
+                <span class="app__top"><span data-sprite="journal" data-size="4"></span></span>
                 <span class="app__name">Journal</span>
-                <span class="app__host">journal.prefill.here</span>
                 <span class="app__desc">Journals that feel like paper, with photos and media on every page.</span>
               </div>
             </li>
             <li class="app pixel app--soon">
               <div>
-                <span class="app__top"><span data-sprite="tasks" data-size="4"></span><span class="status label">Soon</span></span>
+                <span class="app__top"><span data-sprite="tasks" data-size="4"></span></span>
                 <span class="app__name">Tasks</span>
-                <span class="app__host">tasks.prefill.here</span>
-                <span class="app__desc">Lists, boards and a calendar for what's next, linked to your notes.</span>
+                <span class="app__desc">Lists, boards and a calendar for what's next.</span>
               </div>
             </li>
             <li class="app pixel app--soon">
               <div>
-                <span class="app__top"><span data-sprite="plus" data-size="4"></span><span class="status label">Later</span></span>
+                <span class="app__top"><span data-sprite="plus" data-size="4"></span></span>
                 <span class="app__name">More</span>
-                <span class="app__host">same account</span>
                 <span class="app__desc">Send, Drive and more everyday apps, on the same prefill account.</span>
               </div>
             </li>
@@ -166,7 +142,7 @@
           </div>
           <ol class="steps">
             <li><span class="steps__num">1</span>You make one password when you create your prefill account.</li>
-            <li><span class="steps__num">2</span>Your browser turns it into a key. Each app gets its own key made from that one.</li>
+            <li><span class="steps__num">2</span>Your browser turns it into a key. The same key works in every app.</li>
             <li><span class="steps__num">3</span>Every app encrypts before it saves. The server stores locked copies only.</li>
           </ol>
         </div>
@@ -180,7 +156,6 @@
             <p>Every app is free to start. When you need more room, one prefill plan covers all of them, with storage shared between them. You manage it in your prefill account.</p>
           </div>
           <div class="plan pixel">
-            <span class="label">Your prefill account</span>
             <ul>
               <li>One sign-in for every app</li>
               <li>One plan, one bill, one place to cancel</li>
@@ -202,66 +177,6 @@
         </div>
       </section>
 
-      <!-- Lab -->
-      <section class="section" id="lab">
-        <div class="wrap">
-          <div class="section__head">
-            <h2 class="h2">From the prefill lab.</h2>
-            <p>prefill is also where we learn AI in public, mostly inference, and build open-source AI tools.</p>
-          </div>
-          <ol class="projects">
-            <li class="project">
-              <a href="https://learn.prefill.here">
-                <span class="project__num">01</span>
-                <span>
-                  <span class="project__title">Learn<small>learn.prefill.here</small></span>
-                  <span class="project__desc muted">Notes, calculators and hands-on projects on AI, mostly inference.</span>
-                </span>
-              </a>
-            </li>
-            <li class="project">
-              <a href="https://code.prefill.here">
-                <span class="project__num">02</span>
-                <span>
-                  <span class="project__title">Code<small>code.prefill.here</small></span>
-                  <span class="project__desc muted">An open-source cloud coding agent. Give it a task; it works in an isolated sandbox and opens a pull request.</span>
-                </span>
-              </a>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <!-- Why the name -->
-      <section class="section" id="why">
-        <div class="wrap hero__grid">
-          <div class="section__head">
-            <h2 class="h2">Why <em>prefill</em>?</h2>
-            <p>
-              When you send a prompt to an AI model, it works in two steps.
-              First it reads your whole prompt at once. That's prefill.
-              Then it writes the answer one token at a time. That's decode.
-              Every answer starts with prefill, so we named ourselves after it.
-            </p>
-          </div>
-
-          <figure class="timeline pixel" id="timeline" aria-label="Animation: the model reads the whole prompt in one step, then writes the answer one token per step.">
-            <div class="timeline__head">
-              <span class="label flag" id="ttft" hidden>First token</span>
-            </div>
-            <div class="lane lane--prefill">
-              <span class="lane__name">Prefill<small>reads</small></span>
-              <div class="cells" data-lane="prefill"></div>
-            </div>
-            <div class="lane lane--decode">
-              <span class="lane__name">Decode<small>writes</small></span>
-              <div class="cells" data-lane="decode"></div>
-            </div>
-            <figcaption class="timeline__note">How a model answers: it reads the whole prompt in one step, then writes one token per step.</figcaption>
-          </figure>
-        </div>
-      </section>
-
       <section class="band">
         <div class="wrap band__inner">
           <h2 class="h2">One account, every app, nothing we can read.</h2>
@@ -273,18 +188,15 @@
     <footer class="footer">
       <div class="wrap footer__row">
         <nav aria-label="Apps">
-          <span class="label">Apps</span>
           <a href="https://notes.prefill.here">Notes</a>
           <a href="#apps">Journal</a>
           <a href="#apps">Tasks</a>
         </nav>
-        <nav aria-label="Lab">
-          <span class="label">Lab</span>
+        <nav aria-label="More from prefill">
           <a href="https://learn.prefill.here">Learn</a>
           <a href="https://code.prefill.here">Code</a>
         </nav>
         <nav aria-label="Account">
-          <span class="label">Account</span>
           <a href="https://notes.prefill.here/login">Sign in</a>
           <a href="https://notes.prefill.here/signup">Create account</a>
           <a href="https://github.com/sahil0x01/prefill-home">This site on GitHub</a>
@@ -296,13 +208,10 @@
     <script>
       // Pixel sprites: one string per row, # is a filled pixel.
       const SPRITES = {
-        note: ['#####..', '#...##.', '#....##', '#.###.#', '#.....#', '#.###.#', '#.....#', '#######'],
-        widget: ['.##.....', '########', '.##.....', '........', '.....##.', '########', '.....##.'],
         project: ['########', '#......#', '#.#....#', '#..#...#', '#.#.##.#', '#......#', '########'],
         sun: ['...#...', '#..#..#', '.#####.', '#######', '#######', '.#####.', '#..#..#', '...#...'],
         moon: ['..####.', '.###...', '###....', '###....', '###....', '.###..#', '..#####'],
         arrow: ['....#...', '....##..', '#######.', '########', '#######.', '....##..', '....#...'],
-        down: ['..##..', '..##..', '..##..', '######', '.####.', '..##..'],
         key: ['.###.....', '#...#....', '#...#####', '#...#.#.#', '.###.....'],
         lock: ['..###..', '.#...#.', '.#...#.', '#######', '#..#..#', '#..#..#', '#######'],
         notebook: ['.######.', '##....#.', '.#.##.#.', '##....#.', '.#.##.#.', '##....#.', '.######.'],
@@ -324,35 +233,6 @@
         const dark = document.documentElement.classList.toggle('dark');
         try { localStorage.setItem('prefill:theme', dark ? 'dark' : 'light'); } catch {}
       });
-
-      // Request timeline: one pass fills the whole prompt, then one pass per output token.
-      (() => {
-        const PROMPT = 32, OUT = 32;
-        const mk = (lane, n) => {
-          const box = document.querySelector(`[data-lane="${lane}"]`);
-          return Array.from({ length: n }, () => box.appendChild(Object.assign(document.createElement('span'), { className: 'cell' })));
-        };
-        const inCells = mk('prefill', PROMPT);
-        const outCells = mk('decode', OUT);
-        const $ = (id) => document.getElementById(id);
-        const ttft = $('ttft');
-        const START = 4; // ticks of idle before prefill fires
-        let t = 0;
-        const render = () => {
-          const prefilled = t >= START;
-          // The prefill pass also produces the first output token.
-          const out = prefilled ? Math.min(OUT, t - START + 1) : 0;
-          inCells.forEach((c) => c.classList.toggle('on', prefilled));
-          outCells.forEach((c, i) => {
-            c.classList.toggle('on', i < out);
-            c.classList.toggle('next', prefilled && i === out && out < OUT);
-          });
-          ttft.hidden = !prefilled;
-        };
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) { t = START + OUT; render(); return; }
-        render();
-        setInterval(() => { t = t > START + OUT + 14 ? 0 : t + 1; render(); }, 140);
-      })();
     </script>
   </body>
 </html>
