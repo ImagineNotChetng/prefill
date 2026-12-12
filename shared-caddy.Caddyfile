@@ -9,9 +9,16 @@ errors.prefill.here {
 	}
 }
 
+# Only the address pages report visits to is public. The dashboard is reached through an SSH
+# tunnel. To open it here too, after changing the default password, proxy everything.
 stats.prefill.here {
 	encode zstd gzip
-	reverse_proxy umami:3000 {
-		header_up Cookie "prefill_session=[^;]*(;\s*)?" ""
+	handle /api/send {
+		reverse_proxy umami:3000 {
+			header_up Cookie "prefill_session=[^;]*(;\s*)?" ""
+		}
+	}
+	handle {
+		respond 404
 	}
 }

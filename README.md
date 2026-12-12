@@ -5,7 +5,7 @@ Errors, visitor analytics and logs for every prefill product, on the same server
 | Tool | What it shows | Where |
 |---|---|---|
 | Bugsink 2.7.1 | Errors from the apps and APIs | `https://errors.prefill.here` |
-| Umami 3.5.1 | Visits to the public pages | `https://stats.prefill.here` |
+| Umami 3.5.1 | Visits to the public pages | SSH tunnel; `stats.prefill.here` only takes visits |
 | Dozzle 11.6.2 | Live logs of every container | SSH tunnel only |
 | `accounts-api stats` | Sign-ups and daily, weekly, monthly active users | on the server |
 
@@ -23,14 +23,15 @@ Memory is capped at 512 MB each for Bugsink and Umami and 128 MB for Dozzle. Fre
    docker compose --env-file .env -f compose.prod.yml up -d
    ```
 
-3. **Change Umami's default password before it is public** (`admin` / `umami`). From your computer:
+3. Register the five public sites under the ids their pages send: `sh ops/add-sites.sh`.
+
+   **Change Umami's default password** (`admin` / `umami`). The dashboard is not public, so reach
+   it through a tunnel from your computer, then open <http://localhost:3001>:
 
    ```sh
    ssh -L 3001:127.0.0.1:3001 root@SERVER
    ```
 
-   Open <http://localhost:3001>, sign in, change the password. Then on the server run
-   `sh ops/add-sites.sh`, which registers the five public sites under the ids their pages send.
 4. Add the blocks from `shared-caddy.Caddyfile` to `/opt/prefill-code/Caddyfile` and reload:
 
    ```sh
