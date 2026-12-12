@@ -27,6 +27,11 @@
 		-Server
 	}
 
+	# Only the public pages and crawler files may be indexed; sign-in and app screens (and any
+	# unknown address, which gets the app shell) stay out of search results.
+	@private not path / /terms /privacy /robots.txt /sitemap.xml /llms.txt /favicon.svg
+	header @private X-Robots-Tag noindex
+
 	try_files {path} /index.html
 	file_server
 }

@@ -64,6 +64,10 @@ export const PRODUCT: {
   "closing": "Start planning in private",
   "faq": [
     [
+      "What is prefill Tasks?",
+      "prefill Tasks is an open-source to-do app with lists, boards, a calendar and reminders. Tasks and files are encrypted in your browser before they're saved; the server is told only the time of any reminder you set."
+    ],
+    [
       "Can you read my tasks?",
       "No. Your prefill password makes the key in your browser, and it is never sent to us. To send a reminder, the server is told its time, and nothing about the task."
     ],
