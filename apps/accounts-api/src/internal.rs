@@ -231,7 +231,12 @@ pub async fn adjust(State(state): State<AppState>, headers: HeaderMap, Json(req)
     if !valid_app(&req.app) || req.delta.unsigned_abs() > (1u64 << 40) {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_request"));
     }
-    adjust_usage(&state.db, req.user_id, &req.app, req.delta, req.op_id).await.map(Json)
+    let out = adjust_usage(&state.db, req.user_id, &req.app, req.delta, req.op_id).await?;
+    // Saving something is using the app, also in a tab that has been open for days.
+    if req.delta > 0 {
+        crate::activity::record(&state.db, req.user_id, &req.app).await;
+    }
+    Ok(Json(out))
 }
 
 pub(crate) async fn adjust_usage(db: &sqlx::PgPool, user: Uuid, app: &str, delta: i64, op_id: Uuid) -> Result<UsageOut, ApiError> {

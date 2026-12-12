@@ -4,6 +4,7 @@
 //! stay in that product's own service, which asks this one who is signed in.
 
 mod account;
+mod activity;
 mod auth;
 mod billing;
 mod internal;
@@ -204,6 +205,10 @@ fn mail_config(require_verification: bool) -> anyhow::Result<mail::Mailer> {
 
 fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
+    // `accounts-api stats` prints sign-ups and active users, then exits.
+    if std::env::args().nth(1).as_deref() == Some("stats") {
+        return tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(stats());
+    }
     // The reporter starts before the runtime so it also sees panics in worker threads.
     let reporter = observe::init();
     let json_logs = std::env::var("LOG_FORMAT").is_ok_and(|v| v == "json");
@@ -219,12 +224,32 @@ fn main() -> anyhow::Result<()> {
     tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(run())
 }
 
-async fn run() -> anyhow::Result<()> {
-
+/// The database URL and the schema inside it that this service owns.
+fn database_config() -> anyhow::Result<(PgConnectOptions, String)> {
     let database_url = std::env::var("DATABASE_URL")
         .ok()
         .filter(|v| !v.is_empty())
         .ok_or_else(|| anyhow::anyhow!("DATABASE_URL is not set; point it at the shared Postgres"))?;
+    let schema = std::env::var("DATABASE_SCHEMA").unwrap_or_else(|_| DEFAULT_SCHEMA.into());
+    anyhow::ensure!(valid_schema(&schema), "DATABASE_SCHEMA must be a lowercase identifier, got {schema:?}");
+
+    // Every connection resolves unqualified names in this schema only, so the
+    // tables and sqlx's own `_sqlx_migrations` never land in `public` or in
+    // another product's schema.
+    let options = database_url
+        .parse::<PgConnectOptions>()?
+        .options([("search_path", schema.as_str())]);
+    Ok((options, schema))
+}
+
+async fn stats() -> anyhow::Result<()> {
+    let (options, _) = database_config()?;
+    let db = PgPoolOptions::new().max_connections(1).connect_with(options).await?;
+    print!("{}", activity::report(&db).await?);
+    Ok(())
+}
+
+async fn run() -> anyhow::Result<()> {
     let secret = std::env::var("AUTH_SECRET").unwrap_or_default();
     anyhow::ensure!(
         secret.len() >= 32,
@@ -251,15 +276,7 @@ async fn run() -> anyhow::Result<()> {
         "COOKIE_DOMAIN must be a plain domain like prefill.here"
     );
 
-    let schema = std::env::var("DATABASE_SCHEMA").unwrap_or_else(|_| DEFAULT_SCHEMA.into());
-    anyhow::ensure!(valid_schema(&schema), "DATABASE_SCHEMA must be a lowercase identifier, got {schema:?}");
-
-    // Every connection resolves unqualified names in this schema only, so the
-    // tables and sqlx's own `_sqlx_migrations` never land in `public` or in
-    // another product's schema.
-    let options = database_url
-        .parse::<PgConnectOptions>()?
-        .options([("search_path", schema.as_str())]);
+    let (options, schema) = database_config()?;
     let db = PgPoolOptions::new()
         .max_connections(5)
         .acquire_timeout(Duration::from_secs(5))
@@ -292,6 +309,9 @@ async fn run() -> anyhow::Result<()> {
                 tick.tick().await;
                 if let Err(e) = billing::prune_events(&db).await {
                     tracing::error!(error = %e, "pruning old webhook deliveries failed");
+                }
+                if let Err(e) = activity::prune(&db).await {
+                    tracing::error!(error = %e, "pruning old activity failed");
                 }
                 if let Err(e) = internal::prune_usage_ops(&db).await {
                     tracing::error!(error = %e, "pruning old usage retry ids failed");

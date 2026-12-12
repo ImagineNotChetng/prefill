@@ -268,7 +268,7 @@ pub(crate) async fn user_for_token(state: &AppState, token: &str) -> Result<User
         .bind(token_hash(token))
         .execute(&state.db)
         .await;
-    sqlx::query_as::<_, UserRow>(select_user!(
+    let user = sqlx::query_as::<_, UserRow>(select_user!(
         "u.id = (SELECT user_id FROM sessions WHERE token_hash = $1 AND expires_at > now())"
     ))
     .bind(token_hash(token))
@@ -279,7 +279,9 @@ pub(crate) async fn user_for_token(state: &AppState, token: &str) -> Result<User
         ApiError::SERVER
     })?
     .ok_or(unauthorized)
-    .inspect(|u| crate::observe::identify(u.id))
+    .inspect(|u| crate::observe::identify(u.id))?;
+    crate::activity::record(&state.db, user.id, "").await;
+    Ok(user)
 }
 
 pub(crate) fn with_session(token: &str, state: &AppState, status: StatusCode, me: Me) -> Response {
@@ -453,7 +455,12 @@ pub async fn login(
 }
 
 pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Me>, ApiError> {
-    Ok(Json(session_user(&state, &headers).await?.into()))
+    let user = session_user(&state, &headers).await?;
+    // Every app asks this on opening, on its own address, which says which app is in use.
+    if let Some(app) = crate::activity::app_of(&state, &headers) {
+        crate::activity::record(&state.db, user.id, app).await;
+    }
+    Ok(Json(user.into()))
 }
 
 pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Response {

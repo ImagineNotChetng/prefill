@@ -108,6 +108,14 @@ Paid while `active`, `trialing` or `past_due` (Polar retries the card meanwhile)
 
 If a plan drops while someone stores more than the free plan holds, new writes are refused and reads and deletes work for 60 days. They are emailed when it starts, at day 30 and a week before the end; then every app is asked to delete their attached files (`POST {app}/internal/purge-files`, answering `{"deleted": n}`). Records stay. Nothing is deleted until the last warning has been sent for a week, and paying again or getting under the limit stops the clock. This runs hourly, only when billing and email verification are on (`lapse.rs`).
 
+## Active users
+
+The service counts them itself, so no tracker runs inside any app. For each account it keeps which days it was used, and in which app (opening it or saving something), for 400 days; the rows go with the account. No times, pages or addresses. To see sign-ups and daily, weekly and monthly active users:
+
+```bash
+docker compose --env-file .env -f deploy/compose.prod.yml exec accounts-api accounts-api stats
+```
+
 ## Running it
 
 ```sh
