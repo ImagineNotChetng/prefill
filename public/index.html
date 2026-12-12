@@ -238,7 +238,7 @@
           <a href="https://notes.prefill.here/signup">Create account</a>
           <a href="https://github.com/sahil0x01/prefill-home">This site on GitHub</a>
         </nav>
-        <p class="muted footer__legal">© 2026 prefill. Site code is <a class="link" href="https://github.com/sahil0x01/prefill-home/blob/main/LICENSE">MIT</a>. No analytics or cookies on this page.</p>
+        <p class="muted footer__legal">© 2026 prefill. Site code is <a class="link" href="https://github.com/sahil0x01/prefill-home/blob/main/LICENSE">MIT</a>. No cookies. Visits are counted with our own analytics.</p>
       </div>
     </footer>
 
@@ -301,6 +301,22 @@
         const dark = document.documentElement.classList.toggle('dark');
         try { localStorage.setItem('prefill:theme', dark ? 'dark' : 'light'); } catch {}
       });
+
+      // Counts the visit in prefill's own analytics (Umami): no cookies, nothing from copies of
+      // this site or when the browser asks not to be tracked.
+      if (location.hostname === 'prefill.here' && !navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
+        fetch('https://stats.prefill.here/api/send', {
+          method: 'POST',
+          credentials: 'omit',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'event', payload: {
+            website: '2c1f4d10-7a51-4c1e-9a43-70a1f0d5a001', hostname: location.hostname, url: location.pathname,
+            referrer: document.referrer ? new URL(document.referrer).origin : '',
+            title: document.title, language: navigator.language, screen: screen.width + 'x' + screen.height,
+          } }),
+        }).catch(() => {});
+      }
     </script>
   </body>
 </html>
