@@ -58,6 +58,15 @@
             </div>
           </div>
 
+          <figure class="film">
+            <div class="film__frame pixel">
+              <video class="film__video" id="film" muted loop playsinline preload="metadata" poster="/media/showcase-poster.jpg" aria-label="A 71-second film of prefill Notes, Journal and Tasks">
+                <source src="/media/showcase.mp4" type="video/mp4" />
+              </video>
+              <button class="film__toggle" id="film-toggle" aria-label="Pause the film"><span class="film__icon"></span></button>
+            </div>
+            <figcaption class="film__cap">Notes, Journal and Tasks, recorded in the real apps. 71 seconds, no sound.</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -68,36 +77,66 @@
             <h2 class="h2">The apps.</h2>
             <p>Every app opens with the same prefill account. Sign in once and switch between them from the top of any app.</p>
           </div>
-          <ul class="apps">
-            <li class="app pixel">
-              <a href="https://notes.prefill.here">
-                <span class="app__top"><span data-sprite="notebook" data-size="4"></span></span>
-                <span class="app__name">Notes</span>
-                <span class="app__desc">Pages, drawings and PDFs, encrypted before they leave your browser.</span>
-              </a>
-            </li>
-            <li class="app pixel">
-              <a href="https://journal.prefill.here">
-                <span class="app__top"><span data-sprite="journal" data-size="4"></span></span>
-                <span class="app__name">Journal</span>
-                <span class="app__desc">Journals that feel like paper, with photos and media on every page.</span>
-              </a>
-            </li>
-            <li class="app pixel">
-              <a href="https://tasks.prefill.here">
-                <span class="app__top"><span data-sprite="tasks" data-size="4"></span></span>
-                <span class="app__name">Tasks</span>
-                <span class="app__desc">Lists, boards and a calendar for what's next.</span>
-              </a>
-            </li>
-            <li class="app pixel app--soon">
-              <div>
-                <span class="app__top"><span data-sprite="plus" data-size="4"></span></span>
-                <span class="app__name">More</span>
-                <span class="app__desc">Send, Drive and more everyday apps, on the same prefill account.</span>
+          <div class="showcase">
+            <article class="show">
+              <div class="show__media pixel">
+                <video class="loop" muted loop playsinline preload="none" poster="/media/notes/hero-poster.jpg" aria-label="prefill Notes in use">
+                  <source data-src="/media/notes/hero.webm" type="video/webm" />
+                  <source data-src="/media/notes/hero.mp4" type="video/mp4" />
+                </video>
               </div>
-            </li>
-          </ul>
+              <div class="show__copy">
+                <p class="show__num">01 / Notes</p>
+                <h3 class="show__name"><span data-sprite="notebook" data-size="5"></span>Notes</h3>
+                <p class="show__lead">Pages, drawings and PDFs, encrypted before they leave your browser.</p>
+                <ul class="show__list">
+                  <li>Write without a toolbar: markdown shortcuts and a / menu</li>
+                  <li>Draw on an endless canvas, then embed it in any page</li>
+                  <li>Read and highlight PDFs, folders, tabs and split panes</li>
+                </ul>
+                <a class="btn pixel" href="https://notes.prefill.here">Open Notes <span data-sprite="arrow"></span></a>
+              </div>
+            </article>
+            <article class="show show--flip">
+              <div class="show__media pixel">
+                <video class="loop" muted loop playsinline preload="none" poster="/media/journal/hero-poster.jpg" aria-label="prefill Journal in use">
+                  <source data-src="/media/journal/hero.webm" type="video/webm" />
+                  <source data-src="/media/journal/hero.mp4" type="video/mp4" />
+                </video>
+              </div>
+              <div class="show__copy">
+                <p class="show__num">02 / Journal</p>
+                <h3 class="show__name"><span data-sprite="journal" data-size="5"></span>Journal</h3>
+                <p class="show__lead">Journals that feel like paper, with photos and media on every page.</p>
+                <ul class="show__list">
+                  <li>A fresh page every day, in five pens</li>
+                  <li>Photos stuck on like prints, and drawings in the margins</li>
+                  <li>A calendar of your days, and "On this day" from past years</li>
+                </ul>
+                <a class="btn pixel" href="https://journal.prefill.here">Open Journal <span data-sprite="arrow"></span></a>
+              </div>
+            </article>
+            <article class="show">
+              <div class="show__media pixel">
+                <video class="loop" muted loop playsinline preload="none" poster="/media/tasks/hero-poster.jpg" aria-label="prefill Tasks in use">
+                  <source data-src="/media/tasks/hero.webm" type="video/webm" />
+                  <source data-src="/media/tasks/hero.mp4" type="video/mp4" />
+                </video>
+              </div>
+              <div class="show__copy">
+                <p class="show__num">03 / Tasks</p>
+                <h3 class="show__name"><span data-sprite="tasks" data-size="5"></span>Tasks</h3>
+                <p class="show__lead">Lists, boards and a calendar for what's next.</p>
+                <ul class="show__list">
+                  <li>Type a task as a sentence: dates, repeats, #tags and !priority</li>
+                  <li>Plan the week on a calendar, or drag cards across a board</li>
+                  <li>Subtasks, notes and files, encrypted before upload</li>
+                </ul>
+                <a class="btn pixel" href="https://tasks.prefill.here">Open Tasks <span data-sprite="arrow"></span></a>
+              </div>
+            </article>
+          </div>
+          <p class="more"><span data-sprite="plus" data-size="2"></span>Send, Drive and more everyday apps are on the way, on the same prefill account.</p>
         </div>
       </section>
 
@@ -225,6 +264,37 @@
         g.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') d += `M${x} ${y}h1v1h-1z`; }));
         el.outerHTML = `<svg class="${el.className}" aria-hidden="true" viewBox="0 0 ${g[0].length} ${g.length}" width="${g[0].length * s}" height="${g.length * s}" shape-rendering="crispEdges"><path d="${d}" fill="currentColor"/></svg>`;
       }
+
+      // Videos: play only while on screen, and never on their own when reduced motion is asked for.
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const film = document.getElementById('film');
+      const toggle = document.getElementById('film-toggle');
+      let paused = calm;
+      const showState = () => {
+        toggle.classList.toggle('is-paused', film.paused);
+        toggle.setAttribute('aria-label', film.paused ? 'Play the film' : 'Pause the film');
+      };
+      toggle.addEventListener('click', () => {
+        paused = !film.paused;
+        paused ? film.pause() : film.play().catch(() => {});
+      });
+      film.addEventListener('play', showState);
+      film.addEventListener('pause', showState);
+      showState();
+      const watch = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          const v = e.target;
+          if (v.classList.contains('loop') && e.isIntersecting && !v.dataset.loaded) {
+            for (const s of v.querySelectorAll('source[data-src]')) s.src = s.dataset.src;
+            v.dataset.loaded = '1';
+            v.load();
+          }
+          if (e.isIntersecting && !calm && !(v === film && paused)) v.play().catch(() => {});
+          else v.pause();
+        }
+      }, { threshold: 0.35 });
+      for (const v of document.querySelectorAll('.film__video, .loop')) watch.observe(v);
+      if (calm) for (const v of document.querySelectorAll('.loop')) v.controls = true;
 
       // Theme toggle.
       document.getElementById('theme').addEventListener('click', () => {
