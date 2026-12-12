@@ -1,0 +1,17 @@
+# Site blocks for the shared Caddy on the VPS (/opt/prefill-code/Caddyfile).
+# The prefill sign-in cookie covers every subdomain; neither tool has any use for it.
+# If the file already has a `{$ERRORS_ADDRESS}` block, keep only one for the errors address.
+errors.prefill.here {
+	encode zstd gzip
+	reverse_proxy bugsink:8000 {
+		header_up Cookie "prefill_session=[^;]*(;\s*)?" ""
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+stats.prefill.here {
+	encode zstd gzip
+	reverse_proxy umami:3000 {
+		header_up Cookie "prefill_session=[^;]*(;\s*)?" ""
+	}
+}

@@ -1,0 +1,83 @@
+# prefill ops
+
+Errors, visitor analytics and logs for every prefill product, on the same server.
+
+| Tool | What it shows | Where |
+|---|---|---|
+| Bugsink 2.7.1 | Errors from the apps and APIs | `https://errors.prefill.here` |
+| Umami 3.5.1 | Visits to the public pages | `https://stats.prefill.here` |
+| Dozzle 11.6.2 | Live logs of every container | SSH tunnel only |
+| `accounts-api stats` | Sign-ups and daily, weekly, monthly active users | on the server |
+
+Memory is capped at 512 MB each for Bugsink and Umami and 128 MB for Dozzle. Freshly started and idle they used about
+480 MB together (Bugsink 310, Umami 145, Dozzle 25). Check `free -h` on the server first.
+
+## Set up, once
+
+1. DNS: `errors` and `stats` records pointing at the server, **DNS only** (grey cloud), like the apps.
+2. Copy this folder to `/opt/prefill-ops`, then:
+
+   ```sh
+   cd /opt/prefill-ops
+   sh ops/setup.sh                 # writes .env, creates the databases
+   docker compose --env-file .env -f compose.prod.yml up -d
+   ```
+
+3. **Change Umami's default password before it is public** (`admin` / `umami`). From your computer:
+
+   ```sh
+   ssh -L 3001:127.0.0.1:3001 root@SERVER
+   ```
+
+   Open <http://localhost:3001>, sign in, change the password. Then on the server run
+   `sh ops/add-sites.sh`, which registers the five public sites under the ids their pages send.
+4. Add the blocks from `shared-caddy.Caddyfile` to `/opt/prefill-code/Caddyfile` and reload:
+
+   ```sh
+   docker exec prefill-code-prod-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+   ```
+
+   Also copy the `/bugs/*` block from each app's `deploy/shared-caddy.Caddyfile` again (it now
+   drops the sign-in cookie).
+5. Create your Bugsink login (it asks for the password):
+
+   ```sh
+   docker compose --env-file .env -f compose.prod.yml exec bugsink bugsink-manage createsuperuser
+   ```
+
+6. Daily backup and report cleanup:
+
+   ```sh
+   printf '37 3 * * * root /opt/prefill-ops/ops/backup-db.sh >> /var/log/prefill-ops.log 2>&1\n47 3 * * * root /opt/prefill-ops/ops/clean-errors.sh >> /var/log/prefill-ops.log 2>&1\n' > /etc/cron.d/prefill-ops
+   ```
+
+## Point the apps at Bugsink
+
+In Bugsink create a team and a project for each row. Each project shows a DSN like
+`https://<key>@errors.prefill.here/<id>`.
+
+| Project | File on the server | Setting |
+|---|---|---|
+| accounts | `/opt/prefill-accounts/.env` | `SENTRY_DSN=` the DSN |
+| notes-api, journal-api, tasks-api | the app's `.env` | `SENTRY_DSN=` the DSN |
+| notes-web, journal-web, tasks-web | the app's `.env` | `VITE_SENTRY_DSN=https://<key>@<app>.prefill.here/bugs/<id>` |
+| track | `/opt/prefill-track/.env` | `SENTRY_DSN=` the DSN |
+
+Leave `TRACKER_ORIGIN` empty. Then update and rebuild each (`git pull`, `up -d --build`); the
+browser DSN is baked into the app image.
+
+## Logs
+
+```sh
+ssh -L 8888:127.0.0.1:8888 root@SERVER
+```
+
+Open <http://localhost:8888>. Docker keeps the last 50 MB per service. Dozzle reads the Docker
+socket, which is as powerful as root, so never publish it.
+
+## Active users
+
+```sh
+cd /opt/prefill-accounts
+docker compose --env-file .env -f deploy/compose.prod.yml exec accounts-api accounts-api stats
+```
