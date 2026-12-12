@@ -73,7 +73,12 @@ export function Terms() {
       <h2>Plans and storage</h2>
       <p>
         Every plan has every feature; plans differ only in storage. If you go over your limit you can still read, export and delete everything, but can't add more until
-        you free space or upgrade. If a paid plan ends, your tasks stay, and the free limit applies.
+        you free space or upgrade.
+      </p>
+      <p>
+        If a paid plan ends, because you cancel or a payment can't be collected, the free limit applies. If you then store more than it holds, you have 60 days to read, download and delete. We email you when that starts, 30 days later
+        and at least a week before the end. After that we permanently delete the files you attached, in every prefill app, and they can't be recovered. The text of your notes, journal pages and tasks is kept. Paying again, or getting under the
+        limit, stops this.
       </p>
       <h2>Paying</h2>
       <p>Paid plans renew each month or year until you cancel in Manage billing. Cancelling stops the next renewal and your plan runs to the end of the period you paid for. Fees already paid are not refunded unless the law requires it or we say so. We may change prices for future renewals with notice.</p>

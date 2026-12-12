@@ -113,6 +113,7 @@ fn router(state: AppState) -> Router {
         .route("/api/blobs/{id}/commit", post(blobs::commit))
         // For the account service only. Never routed from the internet (see deploy/shared-caddy.Caddyfile).
         .route("/internal/purge", post(usage::internal_purge))
+        .route("/internal/purge-files", post(blobs::purge_files))
         // One line per request: status and time, inside the request's own span (id, route).
         .layer(
             TraceLayer::new_for_http()

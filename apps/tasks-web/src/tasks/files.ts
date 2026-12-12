@@ -11,6 +11,8 @@ export type FileStore = {
   /** Whether files can be kept at all, and how big one may be. */
   limit(): Promise<number>;
   upload(id: string, file: File): Promise<void>;
+  /** The decrypted bytes, not kept: for saving many files one after another. */
+  bytes(id: string): Promise<Uint8Array>;
   /** A blob: address for the decrypted file. */
   url(id: string, mime: string): Promise<string>;
   remove(id: string): Promise<void>;
@@ -27,6 +29,21 @@ export function sizeLabel(bytes: number): string {
 /** Types that open in the browser itself. SVG and HTML never do, since they can run code. */
 const VIEWABLE = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif", "image/avif", "text/plain", "video/mp4", "audio/mpeg"]);
 export const viewable = (mime: string) => VIEWABLE.has(mime.toLowerCase());
+
+async function decrypted(id: string): Promise<Uint8Array> {
+  const { url } = await api.blobUrl(id);
+  const res = await fetch(url);
+  if (!res.ok) {
+    void report("download", new Error("download failed"), { status: String(res.status) });
+    throw new Error("download failed");
+  }
+  const plain = await vault.openBlob(id, Comlink.transfer(new Uint8Array(await res.arrayBuffer()), []));
+  if (!plain) {
+    void report("download", new Error("file did not decrypt"));
+    throw new Error("this file didn't decrypt");
+  }
+  return plain;
+}
 
 function encryptedFiles(): FileStore {
   const urls = new Map<string, string>();
@@ -50,20 +67,11 @@ function encryptedFiles(): FileStore {
       if (!res.ok) throw new ApiError("upload_incomplete", res.status);
       await api.commitBlob(id);
     },
+    bytes: decrypted,
     async url(id, mime) {
       const have = urls.get(id);
       if (have) return have;
-      const { url } = await api.blobUrl(id);
-      const res = await fetch(url);
-      if (!res.ok) {
-        void report("download", new Error("download failed"), { status: String(res.status) });
-        throw new Error("download failed");
-      }
-      const plain = await vault.openBlob(id, Comlink.transfer(new Uint8Array(await res.arrayBuffer()), []));
-      if (!plain) {
-        void report("download", new Error("file did not decrypt"));
-        throw new Error("this file didn't decrypt");
-      }
+      const plain = await decrypted(id);
       const out = URL.createObjectURL(new Blob([plain as BlobPart], { type: viewable(mime) ? mime : "application/octet-stream" }));
       urls.set(id, out);
       return out;

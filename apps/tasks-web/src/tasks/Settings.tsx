@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, errorMessage, type PushDevice } from "../api";
 import { usePhone } from "../device";
 import { setTheme, THEMES, useTheme } from "../theme";
+import { safeName, saveAll, savedNote, unique } from "../download";
 import { shortDate, timeLabel, dayKey } from "./dates";
 import { Back } from "./pixels";
 import { currentEndpoint, deviceLabel, disablePush, enablePush, pushState, type PushState } from "./push";
-import { Agents } from "./Agents";
 import { ShortcutGrid } from "./Shortcuts";
 import type { Tasks } from "./store";
 import { normalize, type Entry, type List, type Prefs, type Task } from "./types";
@@ -27,7 +27,6 @@ const NAV: [group: string, items: [id: string, label: string][]][] = [
       ["tags", "Tags"],
       ["appearance", "Appearance"],
       ["shortcuts", "Keyboard shortcuts"],
-      ["agents", "Agent access"],
       ["data", "Import & export"],
     ],
   ],
@@ -217,7 +216,6 @@ export function Settings({ store, lists, account, remote, section, onRetag, onCl
           <Section id="shortcuts" title="Keyboard shortcuts">
             <ShortcutGrid />
           </Section>
-          <Agents store={store} lists={lists} remote={remote} Section={Section} />
           <ImportExport store={store} lists={lists} />
         </div>
       </main>
@@ -549,6 +547,27 @@ function ImportExport({ store, lists }: { store: Tasks; lists: Entry<List>[] }) 
     setNote(`Exported ${store.tasks.length === 1 ? "1 task" : `${store.tasks.length} tasks`}.`);
   };
 
+  const [files, setFiles] = useState<{ busy: boolean; note?: string }>({ busy: false });
+  const attached = store.tasks.flatMap((t) => t.data.files.map((f) => ({ ...f, task: t.data.title })));
+  const downloadFiles = async () => {
+    const from = store.files;
+    if (!from) return;
+    const taken = new Set<string>();
+    const items = attached.map((f) => ({
+      name: unique(`${safeName(f.task, "Task")}/${safeName(f.name)}`, taken),
+      date: new Date(f.added),
+      size: f.size,
+      load: () => from.bytes(f.id),
+    }));
+    setFiles({ busy: true, note: "Getting ready…" });
+    try {
+      const out = await saveAll(items, "prefill Tasks files", (done, total) => setFiles({ busy: true, note: `Downloading file ${Math.min(done + 1, total)} of ${total}. Keep this tab open.` }));
+      setFiles({ busy: false, note: savedNote(out) });
+    } catch {
+      setFiles({ busy: false, note: "Couldn't write the files. Check the space on your disk and try again." });
+    }
+  };
+
   const upload = async (f: File) => {
     setNote(null);
     try {
@@ -576,6 +595,13 @@ function ImportExport({ store, lists }: { store: Tasks; lists: Entry<List>[] }) 
           Export
         </button>
       </Row>
+      {store.files && attached.length > 0 && (
+        <Row title="Download all files" hint={files.note || "Every attached file, in a folder per task or as zips. Decrypted on this device."}>
+          <button type="button" className="nbtn" disabled={files.busy} onClick={() => void downloadFiles()}>
+            {files.busy ? "Downloading…" : "Download"}
+          </button>
+        </Row>
+      )}
       <Row title="Import" hint={note ?? "From a prefill tasks export. Adds to what's here; nothing is replaced."}>
         <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => (e.target.files?.[0] && void upload(e.target.files[0]), (e.target.value = ""))} />
         <button type="button" className="nbtn" onClick={() => file.current?.click()}>

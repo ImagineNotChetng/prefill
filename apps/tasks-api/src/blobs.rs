@@ -10,6 +10,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Json,
 };
+use prefill_account::Purge;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -199,6 +200,37 @@ pub async fn purge_user(state: &AppState, user: Uuid) -> Result<(), ApiError> {
         store.delete(&key(user, id)).await.map_err(storage_error)?;
     }
     Ok(())
+}
+
+#[derive(Serialize)]
+pub struct Purged {
+    deleted: u64,
+}
+
+/// `POST /internal/purge-files`: someone's paid plan ended long ago and they still store more than
+/// the free plan holds, so the account service asks for their files to be deleted. Records stay.
+/// Each file is counted off as it goes, so a failure part way is finished by asking again.
+pub async fn purge_files(State(state): State<AppState>, headers: HeaderMap, Json(req): Json<Purge>) -> Result<Json<Purged>, ApiError> {
+    if !state.accounts.is_internal(&headers) {
+        return Err(ApiError(StatusCode::FORBIDDEN, "forbidden"));
+    }
+    let ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM blobs WHERE user_id = $1")
+        .bind(req.user_id)
+        .fetch_all(&state.db)
+        .await
+        .map_err(db_error)?;
+    if ids.is_empty() {
+        return Ok(Json(Purged { deleted: 0 }));
+    }
+    let store = store(&state)?;
+    let mut deleted = 0;
+    for id in ids {
+        store.delete(&key(req.user_id, id)).await.map_err(storage_error)?;
+        release(&state, req.user_id, id).await?;
+        deleted += 1;
+    }
+    tracing::info!(user = %req.user_id, deleted, "deleted the files of an ended plan");
+    Ok(Json(Purged { deleted }))
 }
 
 /// Throw away uploads that were reserved but never confirmed.

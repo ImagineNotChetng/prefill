@@ -469,3 +469,31 @@ async fn snooze_brings_back_what_was_just_sent() {
     assert_eq!(p.len(), 1);
     assert_eq!(p[0]["fire_at"], later);
 }
+
+#[tokio::test]
+async fn an_ended_plan_loses_its_files_and_keeps_its_records() {
+    let Some(h) = Harness::new(10_000, 0).await else { return };
+    assert_eq!(h.put(Uuid::new_v4(), 0, 700).await.0, StatusCode::OK);
+    for (size, committed) in [(5000_i64, true), (200, false)] {
+        sqlx::query("INSERT INTO blobs (user_id, id, size, committed) VALUES ($1, $2, $3, $4)")
+            .bind(h.user).bind(Uuid::new_v4()).bind(size).bind(committed)
+            .execute(&h.state.db).await.unwrap();
+    }
+    h.ledger.lock().unwrap().tasks = 5900;
+
+    let bucket = serve(Router::new().fallback(|| async { StatusCode::NO_CONTENT })).await;
+    let mut state = h.state.clone();
+    state.store = Some(Arc::new(crate::s3::ObjectStore::at(&format!("http://{bucket}"))));
+    let purge = format!("http://{}/internal/purge-files", serve(crate::router(state)).await);
+
+    let body = json!({ "user_id": h.user });
+    assert_eq!(h.http.post(&purge).json(&body).send().await.unwrap().status(), StatusCode::FORBIDDEN);
+    assert_eq!(h.stored().await, 5900);
+    let res = h.http.post(&purge).bearer_auth(SECRET).json(&body).send().await.unwrap();
+    assert_eq!(res.json::<Value>().await.unwrap(), json!({ "deleted": 2 }));
+    assert_eq!(h.stored().await, 700, "records stay");
+    assert_eq!(h.ledger.lock().unwrap().tasks, 700);
+    // Asking again is fine.
+    let res = h.http.post(&purge).bearer_auth(SECRET).json(&body).send().await.unwrap();
+    assert_eq!(res.json::<Value>().await.unwrap(), json!({ "deleted": 0 }));
+}

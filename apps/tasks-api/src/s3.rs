@@ -104,6 +104,13 @@ impl ObjectStore {
         }))
     }
 
+    /// A stand-in bucket on this machine.
+    #[cfg(test)]
+    pub(crate) fn at(endpoint: &str) -> Self {
+        let host = endpoint.split("://").nth(1).unwrap_or(endpoint).to_owned();
+        Self { endpoint: endpoint.to_owned(), host, bucket: "b".into(), access_key: "a".into(), secret_key: "s".into(), http: reqwest::Client::new() }
+    }
+
     fn url(&self, method: &str, key: &str, content_length: Option<u64>, expires: u64) -> String {
         let path = format!("/{}/{key}", self.bucket);
         let q = presign_query(method, &self.host, &path, content_length, &self.access_key, &self.secret_key, "auto", Utc::now(), expires);

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["apps/tasks-api", "apps/prefill-cli"]
+members = ["apps/tasks-api"]
 
 [workspace.package]
 edition = "2021"

@@ -56,7 +56,7 @@ export type PlanInfo = { id: string; name: string; paid: boolean; storage_limit_
 export type Billing = {
   enabled: boolean;
   plans: PlanInfo[];
-  current: { plan_id: string; interval: "month" | "year" | null; status: string | null; renews_at: string | null; cancels: boolean; can_manage: boolean; subscribed: boolean; storage_used_bytes: number };
+  current: { plan_id: string; interval: "month" | "year" | null; status: string | null; renews_at: string | null; cancels: boolean; can_manage: boolean; files_deletion_at: string | null; subscribed: boolean; storage_used_bytes: number };
 };
 
 export type DeviceSession = { id: string; device: string; created_at: string; last_seen_at: string; current: boolean };
@@ -152,7 +152,6 @@ const MESSAGES: Record<string, string> = {
   version_conflict: "This changed somewhere else.",
   invalid_recovery: "That email and recovery key don't match.",
   unauthorized: "You need to log in first.",
-  over_plan_limit: "You store more than that plan holds. Export or delete something first, then try again.",
   same_email: "That is already your email address.",
   billing_unavailable: "Paid plans aren't open yet.",
   billing_error: "The payment service didn't answer. Try again in a moment.",
