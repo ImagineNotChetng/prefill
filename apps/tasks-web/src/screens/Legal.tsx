@@ -46,6 +46,9 @@ export function Privacy() {
         <li>Your encrypted records, their sizes and when they changed, so sync and storage limits work.</li>
         <li>Your plan and, if you pay, a customer and subscription reference from our payment provider.</li>
         <li>Short-lived session cookies that keep you signed in. We don't use advertising or tracking cookies.</li>
+        <li>Which days you use prefill, and which app, so we can count active users. Kept for 400 days and deleted with your account.</li>
+        <li>Crash reports when something breaks: the error and where in our code it happened, never your content.</li>
+        <li>Visit counts for our public pages, from our own analytics: no cookies, and nothing of it runs inside the app.</li>
       </ul>
       <h2>Payments</h2>
       <p>Card details are entered on our payment provider's page and never reach our servers. We receive your plan status and billing period.</p>
