@@ -1,3 +1,4 @@
+import type { ColumnControls } from "./Columns";
 import { useState } from "react";
 import { longDate } from "./dates";
 import { Chevron, Down, Plus, Swatch } from "./pixels";
@@ -22,9 +23,9 @@ export function Meter({ total, finished, small }: { total: number; finished: num
   );
 }
 
-function Group({ title, count, action, children }: { title?: string; count?: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Group({ id, title, count, action, children }: { id?: string; title?: string; count?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section>
+    <section id={id}>
       {title && (
         <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold max-md:mb-0 max-md:border-b max-md:border-hair max-md:px-4 max-md:pb-1.5 max-md:pt-3.5 max-md:font-mono max-md:text-[12px] max-md:font-normal max-md:text-muted">
           {title}
@@ -180,6 +181,7 @@ export function ListScreen({
   empty,
   headerRight,
   sections = [],
+  controls,
   onAddIn,
 }: {
   title: string;
@@ -193,12 +195,13 @@ export function ListScreen({
   headerRight?: React.ReactNode;
   /** The list's sections, shown as headings. */
   sections?: Section[];
+  controls?: ColumnControls;
   onAddIn?: (section: string) => void;
 }) {
   return (
     <>
       <Heading title={title} sub={sub} swatch={swatch} right={headerRight} />
-      {v.open.length === 0 ? (
+      {v.open.length === 0 && !sections.length ? (
         empty === "inbox" ? (
           <Empty art={<InboxArt />} title="Inbox zero" text="Anything you add without a list lands here. Sort it into a list when you have a minute." action={<button type="button" className="nbtn" onClick={onAdd}>New task <span className="kbd">C</span></button>} />
         ) : empty === "list" ? (
@@ -208,7 +211,7 @@ export function ListScreen({
         )
       ) : sections.length > 0 ? (
         bySection(v.open, sections).map(({ section, tasks }) => (
-          <Group key={section!.id} title={section!.name || "Untitled section"} count={`${tasks.length}${minutesLeft(tasks) ? ` · ${durationLabel(minutesLeft(tasks))} left` : ""}`}>
+          <Group id={"section-"+section!.id} key={section!.id} action={controls?.options(section)} title={section!.name || "Untitled section"} count={`${tasks.length}${minutesLeft(tasks) ? ` · ${durationLabel(minutesLeft(tasks))} left` : ""}`}>
             {tasks.map((t) => (
               <TaskRow key={t.id} task={t} ctx={ctx} />
             ))}

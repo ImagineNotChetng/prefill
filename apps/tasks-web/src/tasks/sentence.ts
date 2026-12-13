@@ -3,8 +3,8 @@
  * Everything is read on the device. Each piece it understands is a token with its place in the
  * text, so the input can highlight it, and so Backspace on one can turn it back into words.
  */
-import { addDays, parseDay } from "./dates.ts";
-import { parseTime, parseWhen } from "./when.ts";
+
+import { firstDue, parseTime, parseWhen } from "./when.ts";
 import type { Priority, Repeat } from "./types.ts";
 
 export type TokenKind = "date" | "time" | "repeat" | "estimate" | "tag" | "list" | "priority";
@@ -42,27 +42,67 @@ export function parseEstimate(w: string): number | null {
 
 /** "every day", "daily", "every 2 weeks", "every weekday", "every sat", "monthly". */
 function parseRepeat(words: string[]): { repeat: Repeat; weekday: number | null; used: number } | null {
-  const [a, b, c] = words;
-  const simple: Record<string, Repeat> = { daily: { every: 1, unit: "day" }, weekly: { every: 1, unit: "week" }, monthly: { every: 1, unit: "month" }, yearly: { every: 1, unit: "year" }, annually: { every: 1, unit: "year" } };
-  if (simple[a]) return { repeat: simple[a], weekday: null, used: 1 };
+  const [a, b] = words;
+  const simple: Record<string, Repeat> = {
+    daily: { every: 1, unit: "day" },
+    weekly: { every: 1, unit: "week" },
+    monthly: { every: 1, unit: "month" },
+    yearly: { every: 1, unit: "year" },
+    annually: { every: 1, unit: "year" },
+  };
+  if (Object.hasOwn(simple, a)) return { repeat: simple[a], weekday: null, used: 1 };
   if (a !== "every" || !b) return null;
-  const UNITS: Record<string, Repeat["unit"]> = { day: "day", days: "day", week: "week", weeks: "week", month: "month", months: "month", year: "year", years: "year" };
+  const UNITS: Record<string, Repeat["unit"]> = {
+    day: "day",
+    days: "day",
+    week: "week",
+    weeks: "week",
+    month: "month",
+    months: "month",
+    year: "year",
+    years: "year",
+  };
   const unit = (w?: string): Repeat["unit"] | null => (w && Object.hasOwn(UNITS, w) ? UNITS[w] : null);
   if (b === "weekday" || b === "weekdays") return { repeat: { every: 1, unit: "day", weekdays: true }, weekday: null, used: 2 };
-  if (unit(b)) return { repeat: { every: 1, unit: unit(b)! }, weekday: null, used: 2 };
-  if (/^\d{1,3}$/.test(b) && unit(c) && Number(b) > 0) return { repeat: { every: Number(b), unit: unit(c)! }, weekday: null, used: 3 };
-  if (b === "other" && unit(c)) return { repeat: { every: 2, unit: unit(c)! }, weekday: null, used: 3 };
-  const wd = weekday(b.replace(/s$/, ""));
-  if (wd >= 0) return { repeat: { every: 1, unit: "week" }, weekday: wd, used: 2 };
-  return null;
+  const interval = /^\d{1,3}$/.test(b) ? Number(b) : b === "other" ? 2 : 1;
+  if (interval < 1) return null;
+  let offset = b === "other" || /^\d{1,3}$/.test(b) ? 2 : 1;
+  const period = unit(words[offset]);
+  if (period) {
+    const used = offset + 1;
+    const after = used + Number(words[used] === "on");
+    if (period === "month") {
+      const index = after + Number(words[after] === "the");
+      const ordinal = /^([1-9]|[12]\d|3[01])(?:st|nd|rd|th)$/.exec(words[index]);
+      if (ordinal) return { repeat: { every: interval, unit: period, monthDay: Number(ordinal[1]) }, weekday: null, used: index + 1 };
+    }
+    if (period !== "week" || weekday(words[after] ?? "") < 0) return { repeat: { every: interval, unit: period }, weekday: null, used };
+    offset = after;
+  }
+  const wd = weekday(words[offset]?.replace(/s$/, "") ?? "");
+  if (wd < 0) return null;
+  const days = [wd];
+  let used = offset + 1;
+  while (used < words.length) {
+    const index = used + Number(["and", "&"].includes(words[used]));
+    const next = weekday(words[index]?.replace(/s$/, "") ?? "");
+    if (next < 0) break;
+    if (!days.includes(next)) days.push(next);
+    used = index + 1;
+  }
+  return { repeat: { every: interval, unit: "week", ...(days.length > 1 ? { days } : {}) }, weekday: wd, used };
 }
 
-/** The date of the next given weekday, today included. */
-const nextWeekday = (today: string, wd: number) => addDays(today, (wd - parseDay(today).getDay() + 7) % 7);
-
-export function parseSentence(text: string, today: string, lists: { id: string; name: string }[], ignored: ReadonlySet<string> = new Set()): Sentence {
+export function parseSentence(
+  text: string,
+  today: string,
+  lists: { id: string; name: string }[],
+  ignored: ReadonlySet<string> = new Set(),
+  defaultDue: string | null = null,
+): Sentence {
   const words: { text: string; lower: string; start: number; end: number }[] = [];
-  for (const m of text.matchAll(/\S+/g)) words.push({ text: m[0], lower: m[0].toLowerCase().replace(/[,.;]+$/, ""), start: m.index!, end: m.index! + m[0].length });
+  for (const m of text.matchAll(/\S+/g))
+    words.push({ text: m[0], lower: m[0].toLowerCase().replace(/[,.;]+$/, ""), start: m.index!, end: m.index! + m[0].length });
 
   const out: Sentence = { title: "", tokens: [], due: null, time: null, repeat: null, estimate: null, tags: [], list: null, priority: null };
   let repeatDay: number | null = null;
@@ -72,9 +112,11 @@ export function parseSentence(text: string, today: string, lists: { id: string; 
     out.tokens.push(t);
     return true;
   };
+  // In "Daily review every Friday", the explicit schedule wins over an adjective.
+  const explicitRepeat = words.some((x) => x.lower === "every");
   const named = [{ id: "", name: "inbox" }, ...lists.map((l) => ({ id: l.id, name: l.name.toLowerCase() }))].sort((a, b) => b.name.length - a.name.length);
 
-  for (let i = 0; i < words.length; ) {
+  for (let i = 0; i < words.length;) {
     const w = words[i].lower;
     // #tag
     const tag = /^#([\p{L}\p{N}][\p{L}\p{N}_-]*)$/u.exec(w);
@@ -116,8 +158,21 @@ export function parseSentence(text: string, today: string, lists: { id: string; 
     }
     // every sat, every 2 weeks, daily
     if (out.repeat === null) {
-      const r = parseRepeat(words.slice(i, i + 3).map((x) => x.lower));
-      if (r && add("repeat", i, i + r.used - 1)) {
+      const ordinal = /^(?:on )?(?:the )?([1-9]|[12]\d|3[01])(?:st|nd|rd|th) of every month$/i;
+      const phrase = words.slice(i, i + 6).map((x) => x.lower);
+      const end = phrase.indexOf("month");
+      const match = end >= 0 && ordinal.exec(phrase.slice(0, end + 1).join(" "));
+      if (match) {
+        if (add("repeat", i, i + end)) out.repeat = { every: 1, unit: "month", monthDay: Number(match[1]) };
+        i += end + 1;
+        continue;
+      }
+      const r = explicitRepeat && w !== "every" ? null : parseRepeat(w === "every" ? words.slice(i).map((x) => x.lower) : [w]);
+      if (r && !add("repeat", i, i + r.used - 1)) {
+        i += r.used;
+        continue;
+      }
+      if (r) {
         out.repeat = r.repeat;
         repeatDay = r.weekday;
         i += r.used;
@@ -125,9 +180,10 @@ export function parseSentence(text: string, today: string, lists: { id: string; 
       }
     }
     // dates and times: the longest run of up to four words that reads as one
+    const start = i + Number(w === "starting" && !!out.repeat);
     let took = 0;
-    for (let k = Math.min(4, words.length - i); k >= 1 && !took; k--) {
-      const run = words.slice(i, i + k).map((x) => x.lower);
+    for (let k = Math.min(4, words.length - start); k >= 1 && !took; k--) {
+      const run = words.slice(start, start + k).map((x) => x.lower);
       if (k === 1 && NOT_DATES.has(run[0])) continue;
       if (run.some((x) => x.length < 3 && /^[a-z]+$/.test(x) && !["at", "on", "by", "in", "am", "pm"].includes(x))) continue;
       if (run.some((x) => DAYS.some((d) => d.startsWith(x)) && x.length < 3)) continue;
@@ -137,10 +193,14 @@ export function parseSentence(text: string, today: string, lists: { id: string; 
       const when = parseWhen(run.join(" "), today);
       if (!when) continue;
       const onlyTime = parseTime(run.join("").replace(/^(at|by)/, "")) !== null;
-      if ((onlyTime ? out.time !== null : out.due !== null) || !add(onlyTime ? "time" : "date", i, i + k - 1)) continue;
+      if (onlyTime ? out.time !== null : out.due !== null) continue;
+      if (!add(onlyTime ? "time" : "date", i, start + k - 1)) {
+        took = start - i + k;
+        break;
+      }
       if (!onlyTime) out.due = when.due;
       if (when.time) out.time = when.time;
-      took = k;
+      took = start - i + k;
     }
     if (took) {
       i += took;
@@ -149,8 +209,11 @@ export function parseSentence(text: string, today: string, lists: { id: string; 
     i++;
   }
 
-  if (out.due === null && repeatDay !== null) out.due = nextWeekday(today, repeatDay);
-  if (out.due === null && (out.time !== null || out.repeat !== null)) out.due = today;
+  if (out.repeat) {
+    const rule = repeatDay !== null && !out.repeat.days ? { ...out.repeat, days: [repeatDay] } : out.repeat;
+    out.due = firstDue(out.due ?? defaultDue ?? today, rule);
+  }
+  if (out.due === null && out.time !== null) out.due = defaultDue ?? today;
 
   out.tokens.sort((a, b) => a.start - b.start);
   let title = "";
@@ -160,6 +223,6 @@ export function parseSentence(text: string, today: string, lists: { id: string; 
     at = t.end;
   }
   title += text.slice(at);
-  out.title = title.replace(/\s+(at|on|by)\s*$/i, "").replace(/\s{2,}/g, " ").trim();
+  out.title = title.replace(/\s{2,}/g, " ").trim();
   return out;
 }

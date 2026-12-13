@@ -4,8 +4,8 @@ import { vault } from "../crypto/client";
 import { report } from "../report";
 import { DEFAULT_PREFS, normalize, type Content, type Entry, type List, type Prefs, type Task } from "./types";
 import { PATTERNS, newTask, type Repeat } from "./types";
-import { dayKey } from "./dates";
-import { nextDue } from "./when";
+import { dayKey, parseDay } from "./dates";
+import { followingDue } from "./when";
 import { fileStore, type FileStore } from "./files";
 
 export type Status = "loading" | "ready" | "error";
@@ -257,9 +257,19 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
       if (!t || t.type !== "task") return;
       if (done && t.done === null && t.repeat) {
         const from = t.due ?? dayKey();
+        const due = followingDue(from, t.repeat);
+        if (!due) {
+          change<Task>(id, { done: Date.now() });
+          return;
+        }
+        // Keep the original day across short months and non-leap years.
+        const repeat = ["month", "year"].includes(t.repeat.unit) && !t.repeat.monthDay
+          ? { ...t.repeat, monthDay: parseDay(from).getDate() }
+          : t.repeat;
         const copy = newTask({
           ...t,
-          due: nextDue(from, t.repeat),
+          repeat,
+          due,
           done: null,
           subtasks: t.subtasks.map((s) => ({ ...s, done: false })),
         });

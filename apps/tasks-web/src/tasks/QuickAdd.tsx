@@ -1,249 +1,430 @@
 import { useEffect, useRef, useState } from "react";
-import { usePhone } from "../device";
 import { durationLabel, shortDate, timeLabel } from "./dates";
-import { parseQuick } from "./quick";
-import { parseSentence, tokenKey, type Token } from "./sentence";
-import { repeatLabel } from "./when";
-import { PriorityBars, Swatch } from "./pixels";
-import { PATTERNS, type Entry, type List, type Priority, type Task } from "./types";
+import { cleanTag, parseQuick } from "./quick";
+import { parseEstimate, parseSentence, tokenKey, type Token } from "./sentence";
+import { firstDue, remindLabel, repeatLabel } from "./when";
+import { DatePicker, type PickerFocus, type Schedule } from "./DatePicker";
+import { TaskDialog } from "./TaskDialog";
+import type { Entry, List, Priority, Task } from "./types";
 
 export type QuickDefaults = { list: string; due: string | null; section?: string | null };
+const examples = [
+  "Buy groceries tomorrow",
+  "Call Alex Friday at 3pm",
+  "Read every day at 8pm",
+  "Review every Monday and Wednesday",
+  "Standup every weekday at 9am",
+  "Clean desk every 2 weeks",
+  "Pay rent on the 1st of every month",
+  "Write article 45m",
+  "Buy groceries #personal",
+  "Submit proposal !1",
+];
+const suggestions = ["day", "weekday", "week", "Monday", "month", "year"];
+const field = "h-10 min-w-0 border border-hair bg-card px-2 text-sm focus:border-ink";
+type Panel = "examples" | "estimate" | "tags" | "priority";
 
-const KIND_KEY: Record<Token["kind"], string> = { date: "D", time: "D", repeat: "R", estimate: "E", tag: "T", list: "M", priority: "P" };
-
-/**
- * New task (C). A dialog on wider screens, a bottom sheet on phones.
- * Enter adds and closes, Ctrl/Cmd+Enter adds and stays open for the next one, Esc closes.
- * `#tag` in the title becomes a tag; Tab moves to notes.
- */
 export function QuickAdd({
   defaults,
   today,
   lists,
   sentence = false,
+  remindDefault,
   onAdd,
   onClose,
 }: {
   defaults: QuickDefaults;
   today: string;
   lists: Entry<List>[];
-  /** Read dates, repeats, estimates, lists and priority out of the title as it's typed. */
   sentence?: boolean;
+  remindDefault: number | null;
   onAdd: (task: Partial<Task> & { title: string }) => void;
   onClose: () => void;
 }) {
-  const phone = usePhone();
   const [text, setText] = useState("");
   const [notes, setNotes] = useState("");
-  const [showNotes, setShowNotes] = useState(false);
-  const [due, setDue] = useState<string | null>(defaults.due);
   const [priority, setPriority] = useState<Priority>(0);
   const [list, setList] = useState(defaults.list);
-  const [picking, setPicking] = useState(false);
+  const [section, setSection] = useState(defaults.section);
+  const [schedule, setSchedule] = useState<Schedule>({ due: defaults.due, time: null, repeat: null, remind: null });
+  const [estimate, setEstimate] = useState("");
+  const [tags, setTags] = useState("");
+  const [picking, setPicking] = useState<PickerFocus | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [added, setAdded] = useState(0);
+  const [literal, setLiteral] = useState(false);
   const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
-  const title = useRef<HTMLInputElement>(null);
-  const mirror = useRef<HTMLDivElement>(null);
-
+  const title = useRef<HTMLTextAreaElement>(null);
+  const listSelect = useRef<HTMLSelectElement>(null);
   useEffect(() => title.current?.focus(), []);
 
-  const s = sentence ? parseSentence(text, today, lists.map((l) => ({ id: l.id, name: l.data.name })), ignored) : null;
-  const parsed = s ?? parseQuick(text);
+  const s =
+    sentence && !literal
+      ? parseSentence(
+          text,
+          today,
+          lists.map((l) => ({ id: l.id, name: l.data.name })),
+          ignored,
+          schedule.due,
+        )
+      : null;
+  const parsed = s ?? (literal ? { title: text.trim(), tags: [] } : parseQuick(text));
   const toList = s?.list ?? list;
-  const toDue = s?.due ?? due;
-  const toPriority = s?.priority ?? priority;
-  const listEntry = lists.find((l) => l.id === toList);
-  const listName = listEntry ? listEntry.data.name : "Inbox";
-
-  const submit = (keepOpen: boolean) => {
-    if (!parsed.title) return;
-    const section = toList === defaults.list ? (defaults.section ?? null) : null;
-    onAdd({ title: parsed.title, tags: parsed.tags, notes: notes.trim(), list: toList, due: toDue, priority: toPriority, section, ...(s ? { time: s.time, repeat: s.repeat, estimate: s.estimate } : {}) });
-    if (!keepOpen) return onClose();
-    setText("");
-    setIgnored(new Set());
-    setNotes("");
-    setShowNotes(false);
-    setAdded((n) => n + 1);
-    title.current?.focus();
+  const sections = lists.find((l) => l.id === toList)?.data.sections ?? [];
+  const toSection = sections.find((x) => x.id === section)?.id ?? sections[0]?.id ?? null;
+  const level = s?.priority ?? priority;
+  const repeat = s?.repeat ?? schedule.repeat;
+  const due = s?.due ?? schedule.due;
+  const time = s?.time ?? schedule.time;
+  const current: Schedule = {
+    due: due && repeat ? firstDue(due, repeat) : due,
+    time,
+    repeat,
+    remind: s?.time && !schedule.time ? (schedule.remind ?? remindDefault) : schedule.remind,
   };
-
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
+  const minutes = s?.estimate ?? parseEstimate(estimate.trim());
+  const allTags = [
+    ...new Set([
+      ...parsed.tags,
+      ...tags
+        .split(/[,\s]+/)
+        .map(cleanTag)
+        .filter(Boolean),
+    ]),
+  ];
+  const suggest = s && /(?:^|\s)every\s*$/i.test(text);
+  const uncertain = s && !suggest && /\b(every|starting|until|biweekly|fortnightly|except)\b/i.test(s.title);
+  const invalid = !parsed.title || (!!estimate.trim() && !minutes) || !!(current.due && repeat?.until && repeat.until < current.due);
+  const focusTitle = () => title.current?.focus();
+  // A manual edit consumes just the matching words. Keep the rest of the sentence editable.
+  function consume(...kinds: Token["kind"][]) {
+    if (!s) return;
+    let value = text;
+    for (const t of [...s.tokens].reverse()) if (kinds.includes(t.kind)) value = value.slice(0, t.start) + value.slice(t.end);
+    if (suggest && kinds.includes("repeat")) value = value.replace(/\bevery\s*$/i, "");
+    const next = value.replace(/\s+/g, " ").trim();
+    // Removing a schedule must not turn title words like "Daily" into a new schedule.
+    if (kinds.includes("repeat")) {
+      const leftover = parseSentence(next, today, [], ignored);
+      setIgnored(new Set([...ignored, ...leftover.tokens.filter((t) => t.kind === "repeat").map(tokenKey)]));
+    }
+    setText(next);
+  }
+  function apply(next: Schedule) {
+    consume("date", "repeat", "time");
+    setSchedule(next);
+    setPicking(null);
+    focusTitle();
+  }
+  function changePriority(value: Priority) {
+    consume("priority");
+    setPriority(value);
+    setPanel(null);
+    focusTitle();
+  }
+  function toggle(next: Panel) {
+    if (next === "tags" && panel !== "tags") {
+      if (s) consume("tag");
+      else if (!literal) setText(parsed.title);
+      setTags(allTags.join(" "));
+    }
+    if (next === "estimate" && s?.estimate) {
+      consume("estimate");
+      setEstimate(s.estimate + "m");
+    }
+    setPanel(panel === next ? null : next);
+  }
+  function submit(again: boolean) {
+    if (invalid) return;
+    onAdd({ title: parsed.title, notes: notes.trim(), tags: allTags, list: toList, section: toSection, priority: level, estimate: minutes, ...current });
+    if (!again) return onClose();
+    setText("");
+    setNotes("");
+    setEstimate("");
+    setTags("");
+    setPanel(null);
+    setLiteral(false);
+    setSchedule({ ...schedule, repeat: null, time: null, remind: null });
+    setIgnored(new Set());
+    setAdded((n) => n + 1);
+    focusTitle();
+  }
+  function onKey(e: React.KeyboardEvent) {
+    if (e.key === "Escape" && panel) {
       e.preventDefault();
-      if (picking) setPicking(false);
-      else onClose();
+      setPanel(null);
+      focusTitle();
       return;
     }
-    if (e.key === "Enter" && !e.shiftKey && (e.target as HTMLElement).tagName !== "TEXTAREA") {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && (e.target === title.current || e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       submit(e.ctrlKey || e.metaKey);
-      return;
     }
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      submit(true);
-      return;
-    }
-    // Alt+letter works the chips without leaving the title.
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
-      const k = e.code;
-      if (k === "KeyD") (e.preventDefault(), setDue((d) => (d ? null : today)));
-      if (k === "KeyP") (e.preventDefault(), setPriority((p) => ((p + 1) % 4) as Priority));
-      if (k === "KeyM") (e.preventDefault(), setPicking((v) => !v));
+      if (e.code === "KeyD") {
+        e.preventDefault();
+        apply(current.due ? { due: null, time: null, repeat: null, remind: null } : { ...current, due: today });
+      }
+      if (e.code === "KeyP") {
+        e.preventDefault();
+        changePriority(((level + 1) % 4) as Priority);
+      }
+      if (e.code === "KeyM") {
+        e.preventDefault();
+        listSelect.current?.focus();
+      }
     }
-  };
-
-  const body = (
-    <>
-      <div className="flex items-center gap-2.5 border-b border-hair px-[18px] py-3">
-        <span className="font-mono text-[12px] text-muted">New task{added ? ` · ${added} added` : ""}</span>
-        <span className="ml-auto font-mono text-[12px] text-muted">in</span>
-        <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking} className="flex items-center gap-1.5 font-mono text-[12px] underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink">
-          {listEntry ? <Swatch pattern={PATTERNS[listEntry.data.pattern % PATTERNS.length]} size={10} /> : null}
-          {listName}
-        </button>
-      </div>
-      {picking ? (
-        <ul role="listbox" aria-label="Move to list" className="max-h-[260px] overflow-y-auto py-1">
-          {[{ id: "", name: "Inbox", pattern: -1 }, ...lists.map((l) => ({ id: l.id, name: l.data.name, pattern: l.data.pattern }))].map((l) => (
-            <li key={l.id || "inbox"}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={l.id === toList}
-                onClick={() => {
-                  setList(l.id);
-                  setPicking(false);
-                  title.current?.focus();
-                }}
-                className={`flex w-full items-center gap-2.5 px-[18px] py-2.5 text-left text-[14px] hover:bg-paper ${l.id === toList ? "font-semibold" : ""}`}
-              >
-                {l.pattern >= 0 ? <Swatch pattern={PATTERNS[l.pattern % PATTERNS.length]} /> : <span className="w-[14px]" />}
-                {l.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <>
-          <div className="px-[18px] pb-2 pt-5">
-            <div className="relative">
-              {s && (
-                <div ref={mirror} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-[20px] font-semibold tracking-[-0.01em]">
-                  {highlight(text, s.tokens)}
-                </div>
-              )}
-              <input
-                ref={title}
-                aria-label={s ? "Task, typed as a sentence" : "Task title"}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onScroll={(e) => mirror.current && (mirror.current.scrollLeft = e.currentTarget.scrollLeft)}
-                onSelect={(e) => mirror.current && (mirror.current.scrollLeft = e.currentTarget.scrollLeft)}
-                onKeyDown={(e) => {
-                  if (e.key === "Tab" && !e.shiftKey) {
-                    e.preventDefault();
-                    setShowNotes(true);
-                  }
-                  // Backspace right after a highlight turns it back into plain words.
-                  const el = e.currentTarget;
-                  if (s && e.key === "Backspace" && el.selectionStart === el.selectionEnd) {
-                    const hit = s.tokens.find((t) => t.end === el.selectionStart);
-                    if (hit) {
-                      e.preventDefault();
-                      setIgnored((prev) => new Set(prev).add(tokenKey(hit)));
-                    }
-                  }
-                }}
-                placeholder={s ? "Water the plants every sat 8am 10m #home" : "What needs doing?"}
-                enterKeyHint="done"
-                spellCheck={!s}
-                className={`relative w-full bg-transparent text-[20px] font-semibold tracking-[-0.01em] outline-none placeholder:font-normal placeholder:text-muted/70 ${s ? "text-transparent caret-ink selection:bg-ink/20" : ""}`}
-              />
-            </div>
-            {showNotes ? (
-              <textarea
-                autoFocus
-                aria-label="Notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={3}
-                placeholder="Notes"
-                className="mt-3 w-full resize-none border-l-2 border-hair bg-transparent pl-3 text-[14px] leading-[1.5] outline-none focus:border-ink"
-              />
-            ) : s ? (
-              <SavedAs s={s} today={today} listName={listName} phone={phone} />
-            ) : (
-              <p className="mt-2.5 font-mono text-[13px] text-muted">
-                {parsed.tags.length ? parsed.tags.map((t) => `#${t}`).join(" ") : phone ? "Type # to add a tag" : "Type # to add a tag, Tab for notes"}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2 px-[18px] pb-[18px] pt-3.5">
-            <button type="button" className="chip" aria-pressed={toDue === today} disabled={!!s?.due} onClick={() => setDue((d) => (d === today ? null : today))}>
-              Today <span className="kbd">Alt D</span>
-            </button>
-            <button type="button" className="chip" aria-pressed={toPriority > 0} disabled={s?.priority != null} onClick={() => setPriority((p) => ((p + 1) % 4) as Priority)} aria-label={`Priority ${toPriority || "none"}, change`}>
-              {toPriority > 0 ? <PriorityBars level={toPriority} /> : null}
-              Priority <span className="kbd">Alt P</span>
-            </button>
-            <button type="button" className="chip" aria-pressed={toList !== defaults.list} disabled={s?.list != null} onClick={() => setPicking(true)}>
-              Move to list <span className="kbd">Alt M</span>
-            </button>
-          </div>
-        </>
-      )}
-    </>
-  );
-
-  if (phone) {
-    return (
-      <div className="fixed inset-0 z-40 flex flex-col justify-end" onKeyDown={onKey}>
-        <button type="button" aria-label="Close" className="scrim absolute inset-0" onClick={onClose} />
-        <div role="dialog" aria-modal aria-label="New task" className="sheet enter relative [--enter-y:12px]">
-          <div aria-hidden className="mx-auto mb-1 mt-2.5 h-1 w-9 bg-ink" />
-          {body}
-          <div className="flex gap-2 border-t border-hair px-4 py-3">
-            <button type="button" className="nbtn h-12 flex-1 justify-center" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="button" className="nbtn solid h-12 flex-1 justify-center" disabled={!parsed.title} onClick={() => submit(false)}>
-              Add task
-            </button>
-          </div>
-        </div>
-      </div>
-    );
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center px-8 pt-[12vh]" onKeyDown={onKey}>
-      <button type="button" aria-label="Close" tabIndex={-1} className="scrim absolute inset-0 cursor-default" onClick={onClose} />
-      <div role="dialog" aria-modal aria-label="New task" className="enter relative w-full max-w-[560px] [filter:drop-shadow(4px_4px_0_var(--color-ink))]">
-        <div className="dialog-notch border border-ink bg-card">
-          {body}
-          <div className="flex flex-wrap items-center gap-2.5 border-t border-hair bg-paper px-[18px] py-3">
-            <span className="flex items-center gap-1.5 font-mono text-[12px] text-muted">
-              <span className="kbd">Ctrl</span>
-              <span className="kbd">Enter</span> add and keep open
-            </span>
-            <span className="ml-auto flex gap-2">
-              <button type="button" className="nbtn" onClick={onClose}>
-                Cancel <span className="kbd">Esc</span>
-              </button>
-              <button type="button" className="nbtn solid" disabled={!parsed.title} onClick={() => submit(false)}>
-                Add task <span className="kbd">Enter</span>
-              </button>
-            </span>
-          </div>
+    <>
+      <TaskDialog label="New task" width="max-w-[570px]" onClose={onClose} onKeyDown={onKey}>
+        <div className="flex items-center justify-between border-b border-hair px-4 py-2 text-sm">
+          <strong>New task{added ? ` · ${added} added` : ""}</strong>
+          <button type="button" aria-label="Close" onClick={onClose} className="size-9 text-xl">
+            ×
+          </button>
         </div>
-      </div>
-    </div>
+        <div className="space-y-3 px-4 py-4">
+          <div className="relative grid grid-cols-[minmax(0,1fr)] text-xl font-semibold tracking-tight">
+            <div aria-hidden className="pointer-events-none col-start-1 row-start-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {s ? highlight(text, s.tokens) : <span className="invisible">{text + "\u200b"}</span>}
+            </div>
+            <textarea
+              rows={1}
+              ref={title}
+              aria-label="Task title"
+              value={text}
+              placeholder="What needs doing?"
+              enterKeyHint="done"
+              spellCheck={!s}
+              className={`relative col-start-1 row-start-1 w-full resize-none overflow-hidden bg-transparent outline-none placeholder:font-normal placeholder:text-muted ${s ? "text-transparent caret-ink selection:bg-ink/20" : ""}`}
+              onChange={(e) => setText(e.target.value.replace(/[\r\n]+/g, " "))}
+              onKeyDown={(e) => {
+                const el = e.currentTarget;
+                if (s && e.key === "Backspace" && el.selectionStart === el.selectionEnd) {
+                  const hit = s.tokens.find((t) => t.end === el.selectionStart);
+                  if (hit) {
+                    e.preventDefault();
+                    setIgnored((prev) => new Set(prev).add(tokenKey(hit)));
+                  }
+                }
+              }}
+            />
+          </div>
+          {suggest && (
+            <div className="flex flex-wrap gap-1" aria-label="Repeat suggestions">
+              {suggestions.map((word) => (
+                <button
+                  key={word}
+                  className="chip"
+                  onClick={() => {
+                    setText(text.trimEnd() + " " + word + " ");
+                    focusTitle();
+                  }}
+                >
+                  Every {word}
+                </button>
+              ))}
+              <button className="chip" onClick={() => setPicking("repeat")}>
+                Custom…
+              </button>
+            </div>
+          )}
+          <textarea
+            aria-label="Notes"
+            rows={notes ? 3 : 1}
+            value={notes}
+            placeholder="Add description"
+            onChange={(e) => setNotes(e.target.value)}
+            className="block w-full resize-none bg-transparent text-sm placeholder:text-muted focus:outline-ink"
+          />
+          {s && s.tokens.length > 0 && (
+            <p className="break-words text-sm text-muted" aria-live="polite">
+              Task name · <strong className="text-ink">{s.title || "Add a name"}</strong>
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Property
+              name="Date and time"
+              value={current.due ? (current.due === today ? "Today" : shortDate(current.due)) + (time ? " · " + timeLabel(time) : "") : null}
+              onEdit={() => setPicking("date")}
+              onClear={() => apply({ due: null, repeat: null, remind: null, time: null })}
+            />
+            <Property
+              name="Repeat"
+              value={repeat ? "↻ " + repeatLabel(repeat, current.due) : null}
+              onEdit={() => setPicking("repeat")}
+              onClear={() => apply({ ...current, repeat: null })}
+            />
+            <Property name="Priority" value={level ? "Priority " + level : null} onEdit={() => toggle("priority")} onClear={() => changePriority(0)} />
+            <Property
+              name="Reminder"
+              value={current.remind !== null ? remindLabel(current.remind, time) : null}
+              onEdit={() => setPicking("remind")}
+              onClear={() => apply({ ...current, remind: null })}
+            />
+            <Property
+              name="Tags"
+              value={allTags.length ? allTags.map((t) => "#" + t).join(" ") : null}
+              onEdit={() => toggle("tags")}
+              onClear={() => {
+                if (s) consume("tag");
+                else if (!literal) setText(parsed.title);
+                setTags("");
+              }}
+            />
+            <Property
+              name="Estimate"
+              value={minutes ? durationLabel(minutes) : null}
+              onEdit={() => toggle("estimate")}
+              onClear={() => {
+                consume("estimate");
+                setEstimate("");
+              }}
+            />
+          </div>
+          {repeat?.until && <p className="text-xs text-muted">Repeats through {shortDate(repeat.until)}</p>}
+          {panel === "priority" && (
+            <div className="flex flex-wrap gap-2">
+              {([0, 1, 2, 3] as const).map((n) => (
+                <button className="chip" key={n} aria-pressed={level === n} onClick={() => changePriority(n)}>
+                  {n ? "Priority " + n : "None"}
+                </button>
+              ))}
+            </div>
+          )}
+          {(panel === "tags" || panel === "estimate") && (
+            <div className="flex items-center gap-2">
+              <input
+                key={panel}
+                autoFocus
+                className={field + " flex-1"}
+                aria-label={panel === "tags" ? "Tag names" : "Duration"}
+                placeholder={panel === "tags" ? "Separate tags with spaces" : "30m or 1h30m"}
+                value={panel === "tags" ? tags : estimate}
+                onChange={(e) => (panel === "tags" ? setTags : setEstimate)(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    setPanel(null);
+                    focusTitle();
+                  }
+                }}
+              />
+              <button
+                className="nbtn"
+                onClick={() => {
+                  setPanel(null);
+                  focusTitle();
+                }}
+              >
+                Done
+              </button>
+            </div>
+          )}
+          {estimate.trim() && !minutes && <p role="alert">Enter a duration like 30m or 1h.</p>}
+          {current.due && repeat?.until && repeat.until < current.due && <p role="alert">Choose an end date after the start.</p>}
+          {uncertain && (
+            <p role="alert" className="border-l-2 border-ink pl-2 text-sm">
+              Some scheduling words are still in the title. Check Date and Repeat before adding.
+            </p>
+          )}
+          {sentence && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
+              {!literal && (
+                <>
+                  <span>Try “every Monday at 9am”</span>
+                  <button className="underline underline-offset-4" aria-expanded={panel === "examples"} onClick={() => toggle("examples")}>
+                    Examples
+                  </button>
+                </>
+              )}
+              {(literal || !!s?.tokens.length) && (
+                <button
+                  className="underline underline-offset-4"
+                  onClick={() => {
+                    setLiteral(!literal);
+                    setPanel(null);
+                  }}
+                >
+                  {literal ? "Read dates and tags" : "Keep as plain text"}
+                </button>
+              )}
+            </div>
+          )}
+          {panel === "examples" && (
+            <div className="max-h-48 overflow-y-auto border border-hair">
+              {examples.map((ex) => (
+                <button
+                  className="block min-h-10 w-full px-3 text-left text-sm hover:bg-paper"
+                  key={ex}
+                  onClick={() => {
+                    const example = parseSentence(ex, today, []);
+                    setText(text.trim() ? text.trimEnd() + " " + ex.slice(example.title.length).trim() : ex);
+                    setPanel(null);
+                    focusTitle();
+                  }}
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2 border-t border-hair px-4 py-3">
+          <select
+            className={field + " flex-1"}
+            aria-label="List"
+            ref={listSelect}
+            value={toList}
+            onChange={(e) => {
+              consume("list");
+              setList(e.target.value);
+              setSection(null);
+            }}
+          >
+            <option value="">Inbox</option>
+            {lists.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.data.name}
+              </option>
+            ))}
+          </select>
+          {!!sections.length && (
+            <select className={field + " flex-1"} aria-label="Column" value={toSection ?? ""} onChange={(e) => setSection(e.target.value)}>
+              {sections.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-hair bg-paper px-4 py-3">
+          <span className="mr-auto font-mono text-xs text-muted max-md:hidden">Ctrl / ⌘ Enter to add another</span>
+          <button className="nbtn" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="nbtn solid" disabled={invalid} onClick={() => submit(false)}>
+            Add task
+          </button>
+        </div>
+      </TaskDialog>
+      {picking && (
+        <DatePicker
+          title={parsed.title}
+          today={today}
+          initial={current}
+          focus={picking}
+          remindDefault={remindDefault}
+          onClose={() => setPicking(null)}
+          onSet={apply}
+        />
+      )}
+    </>
   );
 }
-
-/** The typed text with what was understood marked, drawn under the (transparent) input. */
 function highlight(text: string, tokens: Token[]) {
   const out: React.ReactNode[] = [];
   let at = 0;
@@ -260,37 +441,21 @@ function highlight(text: string, tokens: Token[]) {
   return out;
 }
 
-/** Under the sentence: what the task will be saved as, piece by piece. */
-function SavedAs({ s, today, listName, phone }: { s: NonNullable<ReturnType<typeof parseSentence>>; today: string; listName: string; phone: boolean }) {
-  const rows: [string, string][] = [];
-  for (const t of s.tokens) {
-    if (t.kind === "date" && s.due) rows.push([s.due === today ? "Today" : shortDate(s.due), KIND_KEY.date]);
-    if (t.kind === "repeat" && s.repeat) rows.push([repeatLabel(s.repeat, s.due), KIND_KEY.repeat]);
-    if (t.kind === "time" && s.time) rows.push([timeLabel(s.time), KIND_KEY.time]);
-    if (t.kind === "estimate" && s.estimate) rows.push([durationLabel(s.estimate), KIND_KEY.estimate]);
-    if (t.kind === "tag") rows.push([t.text.replace(/[,.;]+$/, "").toLowerCase(), KIND_KEY.tag]);
-    if (t.kind === "list") rows.push([listName, KIND_KEY.list]);
-    if (t.kind === "priority" && s.priority) rows.push([`Priority ${s.priority}`, KIND_KEY.priority]);
-  }
-  if (!rows.length) {
-    return <p className="mt-2.5 font-mono text-[12.5px] text-muted">{phone ? "Dates, 30m, #tag, /list and !1 are read as you type." : "Read as you type, on this device: tomorrow, every mon, 9am, 30m, #tag, /list, !1. Tab for notes."}</p>;
-  }
+function Property({ name, value, onEdit, onClear }: { name: string; value: string | null; onEdit: () => void; onClear: () => void }) {
   return (
-    <div className="mt-3 border border-hair bg-paper px-3 py-2.5">
-      <p className="mb-1.5 font-mono text-[11.5px] text-muted">It will be saved as</p>
-      <ul className="flex flex-wrap gap-1.5">
-        {rows.map(([label, key], i) => (
-          <li key={i} className="chip h-7 text-[12.5px]">
-            {label}
-            {!phone && <span className="kbd">{key}</span>}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 truncate font-mono text-[12px]">
-        <span className="text-muted">Title: </span>
-        {s.title || "…"}
-      </p>
-      {!phone && <p className="mt-1 font-mono text-[11.5px] text-muted">Backspace on a highlight turns it back into words.</p>}
-    </div>
+    <span className="inline-flex min-w-0 max-w-full">
+      <button className="chip min-w-0" aria-label={name} aria-description={value ?? undefined} aria-pressed={!!value} onClick={onEdit}>
+        <span className="truncate">{value ?? (name === "Date and time" ? "Date" : name)}</span>
+      </button>
+      {value && (
+        <button
+          className="w-7 shrink-0 border-l border-paper/40 bg-ink text-paper hover:opacity-80 max-md:w-9"
+          aria-label={name === "Date and time" ? "Clear date, time, repeat and reminder" : "Clear " + name.toLowerCase()}
+          onClick={onClear}
+        >
+          ×
+        </button>
+      )}
+    </span>
   );
 }

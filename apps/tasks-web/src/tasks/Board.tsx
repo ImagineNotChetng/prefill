@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { dueLabel, durationLabel } from "./dates";
-import { Plus, Tick } from "./pixels";
+import type { ColumnControls } from "./Columns";
+import { TaskDialog } from "./TaskDialog";
+import { repeatLabel } from "./when";
+import { dueLabel, durationLabel, timeLabel } from "./dates";
+import { Plus, Tick, PriorityBars } from "./pixels";
 import type { RowContext } from "./TaskRow";
 import type { Entry, Section, Task } from "./types";
 import { bySection, minutesLeft } from "./views";
@@ -18,7 +21,10 @@ export function Board({
   ctx,
   onMove,
   onAdd,
-  onSections,
+  controls,
+  onDelete,
+  onDuplicate,
+  onSchedule,
 }: {
   open: Entry<Task>[];
   doneThisWeek: Entry<Task>[];
@@ -27,15 +33,24 @@ export function Board({
   /** Puts a task in a section, before the task at `index` among that column's others. */
   onMove: (id: string, section: string | null, index: number) => void;
   onAdd: (section: string | null) => void;
-  onSections: (next: Section[]) => void;
+  controls: ColumnControls;
+  onDelete: (id: string) => void;
+  onDuplicate: (id: string) => void;
+  onSchedule: (id: string) => void;
 }) {
   const columns = bySection(open, sections);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   dragRef.current = drag;
-  const press = useRef<{ id: string; x: number; y: number; el: HTMLElement; touch: boolean; timer?: ReturnType<typeof setTimeout>; pointer: number } | null>(null);
+  const press = useRef<{ id: string; x: number; y: number; el: HTMLElement; touch: boolean; timer?: ReturnType<typeof setTimeout>; pointer: number } | null>(
+    null,
+  );
   const moved = useRef(false);
-  const [adding, setAdding] = useState<string | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const selected = open.find((t) => t.id === menu);
+  const [moving, setMoving] = useState<{ from: string; to: string } | null>(null);
+  const action = "block min-h-11 w-full px-4 text-left text-sm hover:bg-paper";
 
   const colName = (id: string | null) => (id === null ? "Tasks" : (sections.find((s) => s.id === id)?.name ?? ""));
 
@@ -47,7 +62,7 @@ export function Board({
     } catch {
       /* the pointer is gone */
     }
-    setDrag({ id: p.id, x, y, dx: p.x - r.left, dy: p.y - r.top, w: r.width, over: null });
+    setDrag({ id: p.id, x, y, dx: p.x - r.left, dy: p.y - r.top, w: r.width, over: where(x, y, p.id) });
   };
 
   const where = (x: number, y: number, id: string): Drag["over"] => {
@@ -66,7 +81,7 @@ export function Board({
   useEffect(() => {
     if (!drag) return;
     const stop = (e: TouchEvent) => e.preventDefault();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), setDrag(null));
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), (press.current = null), setDrag(null));
     document.addEventListener("touchmove", stop, { passive: false });
     addEventListener("keydown", esc, true);
     return () => {
@@ -75,12 +90,25 @@ export function Board({
     };
   }, [!!drag]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => () => clearTimeout(press.current?.timer), []);
+  useEffect(() => {
+    if (!moving) return;
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoving(null);
+    };
+    addEventListener("keydown", cancel);
+    return () => removeEventListener("keydown", cancel);
+  }, [moving]);
+
   const handlers = (id: string) => ({
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if (e.button !== 0 || (e.target as HTMLElement).closest("[data-nodrag]")) return;
       moved.current = false;
-      const p = { id, x: e.clientX, y: e.clientY, el: e.currentTarget, touch: e.pointerType !== "mouse", pointer: e.pointerId } as NonNullable<typeof press.current>;
+      const p = { id, x: e.clientX, y: e.clientY, el: e.currentTarget, touch: e.pointerType !== "mouse", pointer: e.pointerId } as NonNullable<
+        typeof press.current
+      >;
       if (p.touch) p.timer = setTimeout(() => (navigator.vibrate?.(10), start(p, p.x, p.y)), 350);
+      else p.el.setPointerCapture(e.pointerId);
       press.current = p;
     },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
@@ -97,12 +125,13 @@ export function Board({
         press.current = null; // a scroll, not a drag
       } else if (!p.touch && far > 5) start(p, e.clientX, e.clientY);
     },
-    onPointerUp: () => {
+    onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
       const p = press.current;
       clearTimeout(p?.timer);
       press.current = null;
       const d = dragRef.current;
-      if (d?.over) onMove(d.id, d.over.section, d.over.index);
+      const over = d && where(e.clientX, e.clientY, d.id);
+      if (d && over) onMove(d.id, over.section, over.index);
       setDrag(null);
     },
     onPointerCancel: () => {
@@ -120,26 +149,76 @@ export function Board({
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
-      <p role="status" className="h-4 font-mono text-[12px] text-muted max-md:px-4">
-        {drag?.over ? `Moving to ${colName(drag.over.section)} · Esc to cancel` : ""}
+      <p role="status" className="font-mono text-[12px] text-muted max-md:px-4">
+        {drag?.over
+          ? `Moving to ${colName(drag.over.section)} · Esc to cancel`
+          : moving
+            ? `Move column to ${colName(moving.to)}`
+            : "Drag cards to move them or use ••• for options."}
       </p>
-      <div className="-mx-10 flex snap-x snap-mandatory items-start gap-4 overflow-x-auto px-10 pb-4 max-lg:-mx-6 max-lg:px-6 max-md:mx-0 max-md:gap-3 max-md:px-4">
+      <div className="-mx-10 flex scroll-px-10 max-lg:scroll-px-6 max-md:scroll-px-4 snap-x snap-mandatory items-start gap-4 overflow-x-auto px-10 pb-4 max-lg:-mx-6 max-lg:px-6 max-md:mx-0 max-md:gap-3 max-md:px-4">
         {columns.map(({ section, tasks }) => {
           const id = section?.id ?? null;
           const over = drag?.over && drag.over.section === id ? drag.over.index : -1;
           let n = 0;
           const left = minutesLeft(tasks);
           return (
-            <section key={id ?? "all"} data-col={id ?? ""} aria-label={colName(id)} className="flex w-[280px] flex-none snap-start flex-col border border-ink bg-[color-mix(in_srgb,var(--color-ink)_3%,var(--color-paper))] max-md:w-[82vw]">
-              <ColumnHead
-                name={colName(id)}
-                count={tasks.length}
-                left={left}
-                editable={!!section}
-                onRename={(name) => onSections(sections.map((s) => (s.id === id ? { ...s, name } : s)))}
-                onRemove={sections.length > 1 ? () => onSections(sections.filter((s) => s.id !== id)) : undefined}
-              />
+            <section
+              key={id ?? "all"}
+              id={"section-" + id}
+              data-target={moving?.to === id}
+              data-col={id ?? ""}
+              aria-label={colName(id)}
+              className="flex w-[280px] flex-none snap-start flex-col border border-ink data-[target=true]:outline-2 data-[target=true]:-outline-offset-4 bg-[color-mix(in_srgb,var(--color-ink)_3%,var(--color-paper))] max-md:w-[82vw]"
+            >
+              <div className="flex items-center border-b border-hair px-1 py-1">
+                {id && sections.length > 1 && (
+                  <span
+                    aria-hidden
+                    title="Drag to reorder"
+                    className="grid h-10 w-6 touch-none cursor-grab select-none place-items-center text-muted"
+                    onPointerDown={(e) => {
+                      if (e.button === 0) {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        setMoving({ from: id, to: id });
+                      }
+                    }}
+                    onPointerMove={(e) => {
+                      if (!moving) return;
+                      const to = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-col]")?.dataset.col;
+                      if (to && to !== moving.to) setMoving({ ...moving, to });
+                    }}
+                    onPointerCancel={() => setMoving(null)}
+                    onPointerUp={() => {
+                      if (moving && moving.from !== moving.to)
+                        controls.move(
+                          moving.from,
+                          sections.findIndex((x) => x.id === moving.to),
+                        );
+                      setMoving(null);
+                    }}
+                  >
+                    ⠿
+                  </span>
+                )}
+                <h2 className="flex min-w-0 flex-1 items-center gap-1.5 pl-1 text-sm font-semibold">
+                  <button title="Rename column" onClick={() => controls.open("rename", id)} className="truncate py-2 hover:underline">
+                    {colName(id)}
+                  </button>
+                  <span className="font-mono text-xs font-normal text-muted">{tasks.length}</span>
+                </h2>
+                <button
+                  aria-label={"Add task to " + colName(id)}
+                  onClick={() => onAdd(id)}
+                  className="grid size-9 place-items-center hover:bg-hair max-md:size-11"
+                >
+                  <Plus />
+                </button>
+                {controls.options(section)}
+              </div>
+              {left > 0 && <p className="px-3 pt-2 font-mono text-xs text-muted">{durationLabel(left)} left</p>}
               <ul className="flex min-h-[60px] flex-col gap-2 p-2">
+                {!tasks.length && over < 0 && <li className="border border-dashed border-hair px-2 py-4 text-center text-sm text-muted">Drop a task here</li>}
                 {tasks.map((t) => {
                   // The card being dragged keeps its place (it holds the pointer) but fades.
                   const mine = t.id === drag?.id;
@@ -147,13 +226,29 @@ export function Board({
                   return (
                     <li key={t.id} className={mine ? "opacity-30" : ""}>
                       {here && <DropHere />}
-                      <Card task={t} ctx={ctx} {...handlers(t.id)} />
+                      <div className="relative">
+                        <Card task={t} ctx={ctx} {...handlers(t.id)} />
+                        <button
+                          className="absolute right-px top-px grid size-9 place-items-center text-xs hover:bg-hair max-md:size-10"
+                          aria-label={"Actions for " + t.data.title}
+                          onClick={() => {
+                            setConfirm(false);
+                            setMenu(t.id);
+                          }}
+                        >
+                          •••
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
                 {over >= 0 && over === tasks.filter((t) => t.id !== drag?.id).length && <DropHere />}
               </ul>
-              <button type="button" onClick={() => onAdd(id)} className="flex items-center gap-2 border-t border-hair px-3 py-2.5 text-left text-[13.5px] text-muted hover:text-ink">
+              <button
+                type="button"
+                onClick={() => onAdd(id)}
+                className="flex items-center gap-2 border-t border-hair px-3 py-2.5 text-left text-[13.5px] text-muted hover:text-ink"
+              >
                 <Plus /> Add a task
               </button>
             </section>
@@ -177,23 +272,94 @@ export function Board({
             </ul>
           </section>
         )}
-        <AddSection
-          adding={adding !== null}
-          setAdding={(v) => setAdding(v ? "" : null)}
-          onAdd={(name) => {
-            const made = { id: crypto.randomUUID(), name };
-            // The first section also names where the tasks are now, so nothing moves.
-            onSections(sections.length ? [...sections, made] : [{ id: crypto.randomUUID(), name: "To do" }, made]);
-            setAdding(null);
-          }}
-        />
       </div>
+      {selected && (
+        <TaskDialog label="Task actions" onClose={() => setMenu(null)}>
+          <h2 className="break-words border-b border-hair p-4 font-semibold">{selected.data.title}</h2>
+          {confirm ? (
+            <div className="p-4">
+              <p>Delete this task?</p>
+              <div className="mt-4 flex justify-end gap-2">
+                <button className="nbtn" onClick={() => setMenu(null)}>
+                  Cancel
+                </button>
+                <button
+                  className="nbtn solid"
+                  onClick={() => {
+                    setMenu(null);
+                    onDelete(selected.id);
+                  }}
+                >
+                  Delete task
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <button
+                className={action}
+                onClick={() => {
+                  setMenu(null);
+                  ctx.onOpen(selected.id);
+                }}
+              >
+                Edit task
+              </button>
+              <button
+                className={action}
+                onClick={() => {
+                  setMenu(null);
+                  onSchedule(selected.id);
+                }}
+              >
+                Schedule
+              </button>
+              {sections.length > 1 && (
+                <label className="flex items-center gap-3 px-4 py-2 text-sm">
+                  Move to
+                  <select
+                    aria-label="Move to"
+                    className="h-10 min-w-0 flex-1 border border-hair bg-card px-2"
+                    value={columns.find((c) => c.tasks.includes(selected))?.section?.id}
+                    onChange={(e) => {
+                      onMove(selected.id, e.target.value, 0);
+                      setMenu(null);
+                      document.getElementById("section-" + e.target.value)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    }}
+                  >
+                    {sections.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button
+                className={action}
+                onClick={() => {
+                  setMenu(null);
+                  onDuplicate(selected.id);
+                }}
+              >
+                Duplicate
+              </button>
+              <button className={action} onClick={() => setConfirm(true)}>
+                Delete task
+              </button>
+              <button className={action + " border-t border-hair"} onClick={() => setMenu(null)}>
+                Cancel
+              </button>
+            </>
+          )}
+        </TaskDialog>
+      )}
       {dragging && drag && (
         <div aria-hidden className="pointer-events-none fixed z-50 rotate-[1.5deg]" style={{ left: drag.x - drag.dx, top: drag.y - drag.dy, width: drag.w }}>
           <Card task={dragging} ctx={ctx} lifted />
         </div>
       )}
-      <p className="font-mono text-[12px] text-muted max-md:px-4">Sections are the board's columns and the list's headings. Drag a card, or change its section in details. Column totals add up the estimates.</p>
+      <p className="font-mono text-[12px] text-muted max-md:px-4">Columns appear as sections in List view. Hold a card to drag on touch screens.</p>
     </div>
   );
 }
@@ -221,102 +387,29 @@ function Card({ task, ctx, lifted, ...rest }: { task: Entry<Task>; ctx: RowConte
       className={`cursor-grab select-none border border-ink bg-card px-3 py-2.5 text-left [-webkit-touch-callout:none] ${lifted ? "shadow-[4px_4px_0_var(--color-ink)]" : "hover:shadow-[2px_2px_0_var(--color-ink)]"} ${selected ? "outline outline-2 outline-offset-1 outline-ink" : ""}`}
       {...rest}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2.5 pr-7">
         <button
           type="button"
           data-nodrag
+          onKeyDown={(e) => e.stopPropagation()}
           aria-label={`Complete ${t.title || "task"}`}
           className="cb small mt-[2px]"
           onClick={(e) => (e.stopPropagation(), ctx.onToggle(task.id))}
         />
-        <span className="min-w-0 flex-1 text-[14px] leading-[1.35]">{t.title || "Untitled"}</span>
+        <span className="min-w-0 flex-1 break-words text-[14px] leading-[1.35]">{t.title || "Untitled"}</span>
       </div>
-      {(t.tags.length > 0 || t.due || t.subtasks.length > 0 || t.estimate) && (
+      {(t.priority || t.repeat || t.remind !== null || t.tags.length > 0 || t.due || t.subtasks.length > 0 || t.estimate) && (
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-[26px] font-mono text-[11.5px] text-muted">
-          {!ctx.hideTags && t.tags.map((g) => (
-            <span key={g} className="tag-chip">{`#${g}`}</span>
-          ))}
+          {t.priority > 0 && <PriorityBars level={t.priority} />}
+          {t.repeat && <span>↻ {repeatLabel(t.repeat, t.due)}</span>}
+          {t.time && <span>{timeLabel(t.time)}</span>}
+          {t.remind !== null && <span>Reminder</span>}
+          {!ctx.hideTags && t.tags.map((g) => <span key={g} className="tag-chip">{`#${g}`}</span>)}
           {t.due && <span className={late ? "late" : ""}>{dueLabel(t.due, ctx.today)}</span>}
           {t.subtasks.length > 0 && <span>{`${subDone}/${t.subtasks.length}`}</span>}
           {t.estimate ? <span className="ml-auto">{durationLabel(t.estimate).replace(" min", "m")}</span> : null}
         </div>
       )}
     </div>
-  );
-}
-
-function ColumnHead({ name, count, left, editable, onRename, onRemove }: { name: string; count: number; left: number; editable: boolean; onRename: (n: string) => void; onRemove?: () => void }) {
-  const [edit, setEdit] = useState<string | null>(null);
-  if (edit !== null) {
-    const save = () => {
-      if (edit.trim()) onRename(edit.trim());
-      setEdit(null);
-    };
-    return (
-      <div className="flex items-center gap-2 border-b border-hair px-2 py-1.5">
-        <input
-          autoFocus
-          aria-label="Section name"
-          value={edit}
-          onChange={(e) => setEdit(e.target.value)}
-          onBlur={save}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === "Enter") save();
-            if (e.key === "Escape") setEdit(null);
-          }}
-          className="h-8 min-w-0 flex-1 border border-ink bg-card px-2 text-[13.5px] font-semibold"
-        />
-        {onRemove && (
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => (onRemove(), setEdit(null))} className="font-mono text-[11.5px] underline">
-            Remove
-          </button>
-        )}
-      </div>
-    );
-  }
-  return (
-    <h2 className="flex items-center gap-2 border-b border-hair px-3 py-2.5 text-[13.5px] font-semibold">
-      {editable ? (
-        <button type="button" title="Rename" onClick={() => setEdit(name)} className="truncate text-left hover:underline">
-          {name || "Untitled section"}
-        </button>
-      ) : (
-        <span>{name}</span>
-      )}
-      <span className="font-mono text-[12px] font-normal text-muted">{count}</span>
-      {left > 0 && <span className="ml-auto font-mono text-[11.5px] font-normal text-muted">{`${durationLabel(left)} left`}</span>}
-    </h2>
-  );
-}
-
-function AddSection({ adding, setAdding, onAdd }: { adding: boolean; setAdding: (v: boolean) => void; onAdd: (name: string) => void }) {
-  const [name, setName] = useState("");
-  if (!adding) {
-    return (
-      <button type="button" onClick={() => setAdding(true)} className="nbtn flex-none snap-start">
-        <Plus /> Add section
-      </button>
-    );
-  }
-  return (
-    <form
-      className="flex w-[240px] flex-none flex-col gap-2 border border-ink bg-card p-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim()) onAdd(name.trim());
-        setName("");
-      }}
-    >
-      <input autoFocus aria-label="New section" placeholder="Section name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => (e.stopPropagation(), e.key === "Escape" && setAdding(false))} className="h-8 border border-ink bg-card px-2 text-[13.5px]" />
-      <div className="flex gap-2">
-        <button type="submit" className="nbtn solid h-8">
-          Add
-        </button>
-        <button type="button" className="nbtn h-8" onClick={() => setAdding(false)}>
-          Cancel
-        </button>
-      </div>
-    </form>
   );
 }

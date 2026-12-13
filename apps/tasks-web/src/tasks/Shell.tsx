@@ -16,6 +16,7 @@ import { Palette, type Command } from "./Palette";
 import { Shortcuts } from "./Shortcuts";
 import { Detail, type DetailFocus } from "./Detail";
 import { Settings } from "./Settings";
+import { useColumns } from "./Columns";
 import { Board } from "./Board";
 import { Calendar } from "./Calendar";
 import { Heading } from "./ListScreens";
@@ -222,10 +223,13 @@ export function TasksApp({
     return keepDone ? v : { ...v, doneEarlier: [] };
   }, [store.tasks, day, recent, keepDone]);
   const current = view.kind === "list" ? lists.find((l) => l.id === view.id) : undefined;
+  const columns = useColumns(current, store.tasks, store.editList, store.editTask, section => {
+    if (current) setQuick({ list: current.id, due: null, section });
+  });
   const listView = useMemo(() => {
-    const v = view.kind === "inbox" ? inList(store.tasks, "", recent) : view.kind === "list" ? inList(store.tasks, view.id, recent) : view.kind === "tag" ? withTag(store.tasks, view.name, recent) : null;
+    const v = view.kind === "inbox" ? inList(store.tasks, "", recent) : view.kind === "list" ? inList(store.tasks, view.id, current?.data.layout==="board" ? undefined : recent) : view.kind === "tag" ? withTag(store.tasks, view.name, recent) : null;
     return v && { ...v, done: keepDone ? v.done.filter((t) => sameDay(t.data.done!, day)) : [] };
-  }, [store.tasks, view, recent, keepDone, day]);
+  }, [store.tasks, view, recent, keepDone, day, current?.data.layout]);
 
   const [logList, setLogList] = useState<string | null>(null);
   const upcomingView = useMemo(() => (view.kind === "upcoming" ? upcomingOf(store.tasks, day, 14, recent) : null), [store.tasks, view.kind, day, recent]);
@@ -369,11 +373,10 @@ export function TasksApp({
   const retagAll = (from: string, to: string) => {
     for (const [id, next] of retag(store.tasks, from, to)) store.editTask(id, { tags: next });
   };
-  /** New tasks given a time get the default reminder from settings. */
-  const withRemind = <T extends Partial<Task>>(t: T): T => (t.time && (t.remind ?? null) === null && prefs.remindDefault !== null ? { ...t, remind: prefs.remindDefault } : t);
 
   const listHeaderRight = (l: (typeof lists)[number]) => (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-2">
+      <button className="nbtn" onClick={() => columns.open("add")}>+ Add {l.data.layout === "board" ? "column" : "section"}</button>
       <div role="group" aria-label="Show as" className="flex border border-ink font-mono text-[12px] [&>button]:h-[30px] [&>button]:px-3 [&>button[aria-pressed=true]]:bg-ink [&>button[aria-pressed=true]]:text-paper">
         <button type="button" aria-pressed={l.data.layout !== "board"} onClick={() => store.editList(l.id, { layout: "list" })}>
           List
@@ -415,14 +418,17 @@ export function TasksApp({
         const weekStart = parseDay(startOfWeek(day)).getTime();
         body = (
           <>
-            <Heading title={list.data.name || "Untitled list"} sub={`${listView!.open.length} open · ${Math.max(1, list.data.sections.length)} ${list.data.sections.length > 1 ? "sections" : "section"}`} swatch={list.data.pattern} right={listHeaderRight(list)} />
+            <Heading title={list.data.name || "Untitled list"} sub={`${listView!.open.length} open · ${Math.max(1, list.data.sections.length)} ${list.data.sections.length > 1 ? "columns" : "column"}`} swatch={list.data.pattern} right={listHeaderRight(list)} />
             <Board
               open={listView!.open}
               doneThisWeek={store.tasks.filter((t) => t.data.list === list.id && t.data.done !== null && t.data.done >= weekStart).sort((a, b) => b.data.done! - a.data.done!)}
               sections={list.data.sections}
               ctx={{ ...ctx, hideList: true }}
               onAdd={(section) => setQuick({ list: list.id, due: null, section })}
-              onSections={(sections) => store.editList(list.id, { sections })}
+              controls={columns}
+              onDelete={removeTask}
+              onDuplicate={duplicate}
+              onSchedule={id => setPicker({ id, focus: "date" })}
               onMove={(id, section, index) => {
                 const col = bySection(listView!.open, list.data.sections).find((g) => (g.section?.id ?? null) === section)?.tasks.filter((t) => t.id !== id) ?? [];
                 store.editTask(id, { section, order: orderBetween(col[index - 1]?.data.order, col[index]?.data.order) });
@@ -443,6 +449,7 @@ export function TasksApp({
           addLabel={`Add to ${current.data.name}`}
           empty="list"
           sections={current.data.sections}
+          controls={columns}
           onAddIn={(section) => setQuick({ list: current.id, due: null, section })}
           headerRight={listHeaderRight(current)}
         />
@@ -557,7 +564,11 @@ export function TasksApp({
       onClose={() => setPicker(null)}
     />
   );
-  const toast = deleted && (
+  const toast = lastDone && current?.data.layout==="board" && !deleted ? (
+    <div role="status" className="fixed bottom-6 left-1/2 z-30 flex -translate-x-1/2 gap-4 whitespace-nowrap bg-ink px-4 py-3 text-sm text-paper max-md:bottom-36">
+      Task completed <button className="underline" onClick={()=>toggle(lastDone)}>Undo</button>
+    </div>
+  ) : deleted && (
     <div role="status" className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 border border-ink bg-ink px-4 py-2.5 text-[14px] text-paper shadow-[3px_3px_0_var(--color-hair)] max-md:bottom-24">
       <span className="max-w-[40ch] truncate">{`Deleted "${deleted.title || "Untitled"}"`}</span>
       <button type="button" onClick={restore} className="font-mono text-[13px] underline underline-offset-4">
@@ -611,7 +622,7 @@ export function TasksApp({
   );
   const helpEl = help && <Shortcuts onClose={() => setHelp(false)} />;
 
-  const quickAdd = quick && <QuickAdd defaults={quick} today={day} lists={lists} sentence={prefs.sentence} onAdd={(t) => store.addTask(withRemind(t))} onClose={() => setQuick(null)} />;
+  const quickAdd = quick && <QuickAdd defaults={quick} today={day} lists={lists} sentence={prefs.sentence} remindDefault={prefs.remindDefault} onAdd={(t) => store.addTask(t)} onClose={() => setQuick(null)} />;
 
   if (phone && detail) {
     return (
@@ -659,6 +670,7 @@ export function TasksApp({
           </div>
         </div>
         <PhoneTabs tab={tab} go={go} />
+        {columns.overlay}
         {quickAdd}
         {datePicker}
         {extraEl}
@@ -694,6 +706,7 @@ export function TasksApp({
         </main>
       </div>
       {detail}
+      {columns.overlay}
       {quickAdd}
       {datePicker}
         {extraEl}

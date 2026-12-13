@@ -109,6 +109,7 @@ function Meta({ task, ctx, list, late, subDone, justDone, className }: { task: E
           #{tag}
         </button>
       ))}
+      {t.remind !== null && <span>Reminder</span>}
       {t.repeat && (
         <span role="img" aria-label="Repeats" className="flex">
           <Repeat />

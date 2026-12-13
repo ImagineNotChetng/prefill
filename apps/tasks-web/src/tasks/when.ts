@@ -8,7 +8,8 @@ import type { Repeat } from "./types.ts";
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
-const dayIndex = (w: string) => DAYS.findIndex((d) => w.length >= 2 && d.startsWith(w) && (w.length >= 3 || w === "tu" || w === "th" || w === "sa" || w === "su"));
+const dayIndex = (w: string) =>
+  DAYS.findIndex((d) => w.length >= 2 && d.startsWith(w) && (w.length >= 3 || w === "tu" || w === "th" || w === "sa" || w === "su"));
 const monthIndex = (w: string) => MONTHS.findIndex((m) => w.length >= 3 && m.startsWith(w));
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -149,6 +150,25 @@ export function parseWhen(text: string, today: string): When | null {
   return { due: due ?? today, time };
 }
 
+function monthlyDate(year: number, month: number, day: number) {
+  const last = new Date(year, month + 1, 0).getDate();
+  return dayKey(new Date(year, month, Math.min(day, last)));
+}
+
+/** First matching occurrence on or after the chosen start. */
+export function firstDue(start: string, r: Repeat): string {
+  const d = parseDay(start);
+  const days = r.weekdays ? [1, 2, 3, 4, 5] : r.days;
+  if (days?.length) return addDays(start, Math.min(...days.map((day) => (day - d.getDay() + 7) % 7)));
+  if (r.monthDay) return monthlyDate(d.getFullYear(), d.getMonth() + Number(d.getDate() > r.monthDay), r.monthDay);
+  return start;
+}
+
+export function followingDue(from: string, r: Repeat) {
+  const next = nextDue(from, r);
+  return r.until && next > r.until ? null : next;
+}
+
 /** When a repeating task comes back, counted from its due day (or today when it had none). */
 export function nextDue(from: string, r: Repeat): string {
   const d = parseDay(from);
@@ -161,11 +181,14 @@ export function nextDue(from: string, r: Repeat): string {
     }
     return addDays(from, n);
   }
-  if (r.unit === "week") return addDays(from, 7 * n);
+  if (r.unit === "week") {
+    if (!r.days?.length) return addDays(from, 7 * n);
+    const current = (d.getDay() + 6) % 7;
+    const offsets = r.days.map((day) => ((day + 6) % 7) - current);
+    return addDays(from, Math.min(...offsets.map((delta) => (delta > 0 ? delta : delta + 7 * n))));
+  }
   const months = r.unit === "month" ? n : 12 * n;
-  const target = new Date(d.getFullYear(), d.getMonth() + months, 1);
-  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  return dayKey(new Date(target.getFullYear(), target.getMonth(), Math.min(d.getDate(), last)));
+  return monthlyDate(d.getFullYear(), d.getMonth() + months, r.monthDay ?? d.getDate());
 }
 
 const UNIT: Record<Repeat["unit"], string> = { day: "day", week: "week", month: "month", year: "year" };
@@ -173,6 +196,10 @@ const UNIT: Record<Repeat["unit"], string> = { day: "day", week: "week", month: 
 export function repeatLabel(r: Repeat | null, due: string | null): string {
   if (!r) return "Never";
   if (r.unit === "day" && r.weekdays) return "Weekdays";
+  if (r.days?.length) {
+    const names = r.days.map((day) => DAYS[day][0].toUpperCase() + DAYS[day].slice(1, 3)).join(", ");
+    return r.every === 1 ? names : `Every ${r.every} weeks · ${names}`;
+  }
   if (r.every === 1) {
     if (r.unit === "week" && due) return `Weekly on ${DAYS[parseDay(due).getDay()].replace(/^./, (c) => c.toUpperCase())}`;
     return { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" }[r.unit];

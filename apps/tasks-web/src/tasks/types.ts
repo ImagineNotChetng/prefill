@@ -5,7 +5,15 @@ export type Priority = 0 | 1 | 2 | 3;
 export type Subtask = { id: string; title: string; done: boolean };
 
 /** Every `every` days, weeks, months or years; `weekdays` skips Saturday and Sunday. */
-export type Repeat = { every: number; unit: "day" | "week" | "month" | "year"; weekdays?: boolean };
+export type Repeat = {
+  every: number;
+  unit: "day" | "week" | "month" | "year";
+  weekdays?: boolean;
+  /** Sunday = 0. Weekly intervals use Monday as the first day. */
+  days?: number[];
+  monthDay?: number;
+  until?: string;
+};
 
 export type Task = {
   type: "task";

@@ -1,6 +1,6 @@
 // The task model's pure parts, run with Node's test runner: `pnpm --filter @prefill/tasks-web test`.
 import { diff, wanted } from "./remindPlan.ts";
-import { nextDue, parseWhen, remindAt, repeatLabel } from "./when.ts";
+import { followingDue, nextDue, parseWhen, remindAt, repeatLabel } from "./when.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addDays, dayKey, daysBetween, dueLabel, parseDay, timeLabel } from "./dates.ts";
@@ -246,4 +246,52 @@ test("tasks from before files and places read with empty ones; old Notes links a
   assert.deepEqual([t.files, t.place, (t as { links?: unknown }).links], [[], null, undefined]);
   const n = newTask({ title: "New" });
   assert.deepEqual([n.files, n.place], [[], null]);
+});
+
+test("recurring sentences align starts and preserve all requested days", () => {
+  const read = (phrase: string) => parseSentence("Review " + phrase, "2026-12-13", []);
+  const other = read("every other Monday");
+  assert.equal(other.title, "Review");
+  assert.equal(other.due, "2026-12-14");
+  assert.equal(nextDue(other.due!, other.repeat!), "2026-12-28");
+  const both = read("every Monday and Wednesday at 9am");
+  assert.equal(both.title, "Review");
+  assert.equal(both.time, "09:00");
+  assert.equal(both.due, "2026-12-14");
+  assert.equal(nextDue(both.due!, both.repeat!), "2026-12-16");
+  assert.equal(nextDue("2026-12-16", { ...both.repeat!, every: 2 }), "2026-12-28");
+  assert.equal(read("every weekday at 9am").due, "2026-12-14");
+  assert.equal(read("every Friday starting next week").due, "2026-12-18");
+  assert.equal(read("every Friday starting next week").title, "Review");
+  assert.equal(read("on the 1st of every month").due, "2027-01-01");
+  assert.equal(read("on the 1st of every month").title, "Review");
+  const monthly = read("on the 31st of every month").repeat!;
+  assert.equal(nextDue("2027-02-28", monthly), "2027-03-31");
+  assert.equal(followingDue("2026-12-14", { ...both.repeat!, until: "2026-12-16" }), "2026-12-16");
+  assert.equal(followingDue("2026-12-16", { ...both.repeat!, until: "2026-12-16" }), null);
+});
+
+test("explicit schedules win over adjectives and ignored phrases stay intact", () => {
+  const read = parseSentence("Daily review every Friday", DAY, []);
+  assert.equal(read.title,"Daily review");
+  assert.equal(read.repeat?.unit,"week");
+  for (const phrase of ["every Monday","every other Friday","tomorrow at 3pm","on the 1st of every month"]) {
+    const title = "Check " + phrase;
+    const parsed = parseSentence(title,DAY,[]);
+    const literal = parseSentence(title,DAY,[],new Set([tokenKey(parsed.tokens[0])]));
+    assert.equal(literal.title,title);
+    assert.equal(literal.due,null);
+    assert.equal(literal.repeat,null);
+  }
+});
+
+test("manual dates and typed properties combine without losing the start", () => {
+  const start = "2026-12-22";
+  assert.equal(parseSentence("Draft at 9am",DAY,[],new Set(),start).due,start);
+  const rule = parseSentence("Draft every 2 weeks on Monday and Wednesday",DAY,[],new Set(),start);
+  assert.equal(rule.title,"Draft");
+  assert.equal(rule.due,"2026-12-23");
+  assert.equal(nextDue(rule.due!,rule.repeat!), "2027-01-04");
+  assert.equal(repeatLabel(rule.repeat,rule.due),"Every 2 weeks · Mon, Wed");
+  assert.equal(parseSentence("Rent every month on the 1st",DAY,[]).due,"2027-01-01");
 });

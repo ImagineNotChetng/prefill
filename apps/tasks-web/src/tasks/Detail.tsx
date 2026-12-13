@@ -293,13 +293,13 @@ export function Detail({
           <span className="kbd ml-auto">D</span>
         </Field>
         <Field label="Repeat">
-          <button type="button" className={pick} onClick={() => onPick("repeat")} disabled={!t.due}>
+          <button type="button" className={pick} onClick={() => onPick("repeat")}>
             {repeatLabel(t.repeat, t.due)}
           </button>
           <span className="kbd ml-auto">R</span>
         </Field>
         <Field label="Reminder">
-          <button type="button" className={pick} onClick={() => onPick("remind")} disabled={!t.due}>
+          <button type="button" className={pick} onClick={() => onPick("remind")}>
             {t.due ? remindLabel(t.remind, t.time) : "None"}
           </button>
           <span className="kbd ml-auto">B</span>
