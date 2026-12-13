@@ -394,3 +394,145 @@ html {
   input:not([aria-label$="title"]), textarea, select { font-size: max(16px, 1em); }
   [role="treeitem"], [role="tab"] { -webkit-user-select: none; user-select: none; }
 }
+
+/* Shared actions in menus and bottom sheets */
+.dialog-body .choice {
+  display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 44px;
+  text-align: left; padding: .55rem 1rem; overflow-wrap: anywhere;
+}
+.dialog-body .choice:hover, .action:hover { background: var(--color-hair); }
+.action {
+  display: inline-flex; justify-content: center; align-items: center; gap: .35rem;
+  min-height: 34px; padding: .25rem .65rem; border: 1px solid var(--color-hair);
+  font-size: 13px; white-space: nowrap;
+}
+.action[aria-pressed=true], .action.primary { color: var(--color-paper); background: var(--color-ink); }
+.dialog-body :disabled, .action:disabled { opacity: .5; cursor: default; }
+.dialog-body :is(input:not([type=checkbox]),select) {
+  width: 100%; min-width: 0; display: block; margin-top: .35rem; border: 1px solid var(--color-hair);
+  padding: .55rem; background: var(--color-paper); font-size: 16px;
+}
+@media (pointer: coarse) { .action { min-height: 40px; } }
+
+.tool-dock {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  margin-inline: auto;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--color-hair) 72%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-paper) 97%, var(--color-ink));
+  color: var(--color-ink);
+  box-shadow:
+    0 2px 4px #00000008,
+    0 5px 18px #00000012,
+    0 12px 35px #00000008;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.tool-dock > i {
+  width: 1px;
+  height: 21px;
+  flex: none;
+  margin-inline: 4px;
+  background: var(--color-hair);
+}
+.tool-dock :is(button, select) {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding-inline: 7px;
+}
+.tool-dock :is(button, select):hover {
+  background: color-mix(in srgb, var(--color-ink) 9%, transparent);
+}
+.tool-dock button[aria-pressed="true"] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+.tool-dock :focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -2px;
+}
+.tool-dock button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .tool-dock :is(button, select) {
+    min-width: 40px;
+    height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tool-dock button {
+    transition:
+      background 0.13s,
+      color 0.13s;
+  }
+}
+
+.tool-dock {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tool-dock .insert-tool {
+  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+}
+.tool-dock button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--color-paper);
+}
+@media (max-width: 450px) {
+  .tool-dock {
+    gap: 0;
+    padding: 4px;
+  }
+  .tool-dock > i {
+    margin-inline: 2px;
+  }
+  .tool-dock button {
+    min-width: clamp(32px, 10vw, 40px);
+    padding-inline: 4px;
+  }
+  .insert-tool span {
+    display: none;
+  }
+}
+
+.drawing-board {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .drawing-tools {
+    width: max-content;
+    max-width: min(320px, 100% - 16px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .drawing-tools span[aria-hidden] {
+    display: none;
+  }
+  .drawing-tools button {
+    width: clamp(34px, 12cqw, 40px);
+    height: 40px;
+  }
+  .drawing-title {
+    top: 110px;
+  }
+  .drawing-properties {
+    top: 148px;
+    max-height: calc(100% - 220px);
+  }
+}

@@ -46,12 +46,21 @@ export function Palette({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const [folder, setFolder] = useState("");
+  const [kind, setKind] = useState("");
+  const [days, setDays] = useState("");
   const [at, setAt] = useState(0);
   const list = useRef<HTMLUListElement>(null);
 
   const rows = useMemo<Row[]>(() => {
     const onlyCommands = query.startsWith(">");
     const q = (onlyCommands ? query.slice(1) : query).trim().toLowerCase();
+    const filtered = pages.filter(
+      (p) =>
+        (!folder || pathOf(folders, p.data.notebook).some((f) => f.id === folder)) &&
+        (!kind || (p.data.kind ?? "text") === kind) &&
+        (!days || Date.now() - p.data.updated <= Number(days) * 86400000),
+    );
     const cmd = (c: Command): Row => ({ kind: "command", key: `c:${c.id}`, label: c.label, icon: c.icon, hint: c.hint, run: c.run });
     const page = (p: Entry<Page>, sub: string): Row => ({
       kind: "page",
@@ -61,19 +70,23 @@ export function Palette({
       sub,
       run: () => onOpen(p.id),
     });
-    const where = (p: Entry<Page>) => pathOf(folders, p.data.notebook).map((f) => f.data.name).join(" / ");
+    const where = (p: Entry<Page>) =>
+      pathOf(folders, p.data.notebook)
+        .map((f) => f.data.name)
+        .join(" / ");
 
     if (!q) {
-      const recent = [...pages].sort((a, b) => b.data.updated - a.data.updated).slice(0, 8).map((p) => page(p, where(p)));
-      return onlyCommands ? commands.map(cmd) : [...recent, ...commands.map(cmd)];
+      const recent = filtered.sort((a, b) => b.data.updated - a.data.updated).map((p) => page(p, where(p)));
+      return onlyCommands ? commands.map(cmd) : recent;
     }
     const scored: { row: Row; score: number }[] = [];
-    for (const c of commands) {
-      const s = fuzzy(c.label, q);
-      if (s !== null) scored.push({ row: cmd(c), score: s + 0.5 });
-    }
+    if (onlyCommands)
+      for (const c of commands) {
+        const s = fuzzy(c.label, q);
+        if (s !== null) scored.push({ row: cmd(c), score: s + 0.5 });
+      }
     if (!onlyCommands) {
-      for (const p of pages) {
+      for (const p of filtered) {
         const s = fuzzy(p.data.title || "Untitled", q);
         if (s !== null) {
           scored.push({ row: page(p, where(p)), score: s });
@@ -86,10 +99,13 @@ export function Palette({
         scored.push({ row: page(p, (from > 0 ? "…" : "") + text.slice(from, i + q.length + 50)), score: 10 });
       }
     }
-    return scored.sort((a, b) => a.score - b.score).map((x) => x.row).slice(0, 50);
-  }, [query, pages, folders, commands, onOpen]);
+    return scored
+      .sort((a, b) => a.score - b.score)
+      .map((x) => x.row)
+      .slice(0, 50);
+  }, [folder, kind, days, query, pages, folders, commands, onOpen]);
 
-  useEffect(() => setAt(0), [query]);
+  useEffect(() => setAt(0), [query, folder, kind, days]);
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [at, rows]);
@@ -101,9 +117,15 @@ export function Palette({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-3 pt-[12dvh]" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center px-3 pt-[6dvh]" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div aria-hidden className="enter-fade pointer-events-none absolute inset-0 bg-ink/20" />
-      <div role="dialog" aria-modal="true" aria-label="Command palette" style={{ filter: "drop-shadow(4px 4px 0 var(--color-ink))" }} className="enter relative w-full max-w-[560px]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        style={{ filter: "drop-shadow(4px 4px 0 var(--color-ink))" }}
+        className="enter relative w-full max-w-[560px]"
+      >
         <div className="notch bg-ink p-[1px]">
           <div className="notch bg-paper">
             <div className="flex h-11 items-center gap-2.5 border-b border-hair px-3.5">
@@ -128,21 +150,65 @@ export function Palette({
                   } else if (e.key === "Enter") {
                     e.preventDefault();
                     choose(rows[at]);
-                  } else if (e.key === "Tab") {
-                    e.preventDefault();
                   }
                 }}
                 className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] outline-none placeholder:text-muted"
               />
-              <span className="font-mono text-[11px] text-muted">esc</span>
+              <button aria-label="Close search" onClick={onClose} className="size-10">
+                ×
+              </button>
             </div>
-            <ul id="palette-list" ref={list} role="listbox" aria-label="Results" className="max-h-[min(380px,55dvh)] overflow-y-auto py-1">
+            <div className="flex flex-wrap gap-2 border-b border-hair p-2">
+              <button className="action" aria-pressed={!query.startsWith(">")} onClick={() => setQuery(query.replace(/^>/, ""))}>
+                Notes
+              </button>
+              <button className="action" aria-pressed={query.startsWith(">")} onClick={() => setQuery(">" + query.replace(/^>/, ""))}>
+                Commands
+              </button>
+              {!query.startsWith(">") && (
+                <div className="grid w-full grid-cols-3 gap-1 text-xs [&>select]:h-9 [&>select]:min-w-0 [&>select]:border [&>select]:border-hair [&>select]:bg-paper">
+                  <select aria-label="Folder" value={folder} onChange={(e) => setFolder(e.target.value)}>
+                    <option value="">All folders</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {pathOf(folders, f.id)
+                          .map((x) => x.data.name)
+                          .join(" / ")}
+                      </option>
+                    ))}
+                  </select>
+                  <select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value)}>
+                    <option value="">All types</option>
+                    <option value="text">Notes</option>
+                    <option value="canvas">Drawings</option>
+                    <option value="pdf">PDFs</option>
+                  </select>
+                  <select aria-label="Modified" value={days} onChange={(e) => setDays(e.target.value)}>
+                    <option value="">Any time</option>
+                    <option value="1">Last day</option>
+                    <option value="7">Last week</option>
+                    <option value="30">Last month</option>
+                  </select>
+                </div>
+              )}
+            </div>
+            <ul id="palette-list" ref={list} role="listbox" aria-label="Results" className="max-h-[min(380px,calc(90dvh-160px))] overflow-y-auto py-1">
               {rows.length === 0 && <li className="px-4 py-6 text-center font-mono text-[12px] text-muted">No matches</li>}
               {rows.map((r, i) => (
-                <li key={r.key} id={`palette-${i}`} role="option" aria-selected={i === at} onPointerMove={() => setAt(i)} onClick={() => choose(r)} className={`flex h-9 cursor-pointer items-center gap-3 px-3.5 text-[13.5px] ${i === at ? "bg-ink text-paper" : ""}`}>
+                <li
+                  key={r.key}
+                  id={`palette-${i}`}
+                  role="option"
+                  aria-selected={i === at}
+                  onPointerMove={() => setAt(i)}
+                  onClick={() => choose(r)}
+                  className={`flex h-9 pointer-coarse:h-11 cursor-pointer items-center gap-3 px-3.5 text-[13.5px] ${i === at ? "bg-ink text-paper" : ""}`}
+                >
                   <Icon name={r.icon} />
-                  <span className="shrink-0 truncate font-medium">{r.label}</span>
-                  {r.kind === "page" && r.sub && <span className={`min-w-0 flex-1 truncate text-[12px] ${i === at ? "opacity-70" : "text-muted"}`}>{r.sub}</span>}
+                  <span className="max-w-full truncate font-medium">{r.label}</span>
+                  {r.kind === "page" && r.sub && (
+                    <span className={`min-w-0 flex-1 truncate text-[12px] ${i === at ? "opacity-70" : "text-muted"}`}>{r.sub}</span>
+                  )}
                   {r.kind === "command" && <span className="flex-1" />}
                   {r.kind === "command" && <span className="font-mono text-[11px] opacity-60">{r.hint ?? "command"}</span>}
                 </li>

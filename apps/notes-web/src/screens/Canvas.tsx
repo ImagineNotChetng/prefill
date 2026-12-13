@@ -1,3 +1,4 @@
+import {Glyph} from "./Glyph";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { useContextMenu } from "../ContextMenu";
 import { Icon, type IconName } from "../icons";
@@ -100,10 +101,14 @@ function Btn({ on, label, onClick, children, disabled, small, hint }: { on?: boo
       disabled={disabled}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={onClick}
-      className={`relative grid shrink-0 place-items-center rounded-lg transition-colors duration-100 ${small ? "size-7" : "size-9"} ${on ? "text-accent bg-[color-mix(in_srgb,var(--color-accent)_18%,transparent)]" : "text-ink hover:bg-hair/60 active:bg-hair"} disabled:opacity-30 disabled:hover:bg-transparent`}
+      className={`relative grid shrink-0 place-items-center rounded-lg transition-colors duration-100 ${small ? "size-7" : "size-9"} ${on ? "text-paper bg-ink" : "text-ink hover:bg-hair/60 active:bg-hair"} disabled:opacity-30 disabled:hover:bg-transparent`}
     >
       {children}
-      {hint && <span aria-hidden className="pointer-events-none absolute right-[3px] bottom-[1px] font-mono text-[8px] leading-none opacity-45">{hint}</span>}
+      {hint && (
+        <span aria-hidden className="pointer-events-none absolute right-[3px] bottom-[1px] font-mono text-[8px] leading-none opacity-45">
+          {hint}
+        </span>
+      )}
     </button>
   );
 }
@@ -116,7 +121,7 @@ function Swatch({ color, on, label, onClick, tint }: { color?: string; on: boole
       aria-pressed={on}
       title={label}
       onClick={onClick}
-      className={`grid size-7 place-items-center rounded-lg ${on ? "bg-[color-mix(in_srgb,var(--color-accent)_18%,transparent)] outline outline-2 -outline-offset-2 outline-accent" : "hover:bg-hair/60"}`}
+      className={`grid size-7 place-items-center rounded-lg ${on ? "bg-[color-mix(in_srgb,var(--color-ink)_12%,transparent)] outline outline-2 -outline-offset-2 outline-ink" : "hover:bg-hair/60"}`}
     >
       <span
         className="block size-[18px] rounded-[5px]"
@@ -1078,7 +1083,7 @@ export function Canvas({ page, onChange, images, saveImage, files: stored, saveF
         e.preventDefault();
         void addAny(e.dataTransfer.files, toCanvas(e));
       }}
-      className="enter-fade relative h-full min-h-[60dvh] touch-none overflow-hidden bg-side outline-none select-none"
+      className="drawing-board enter-fade relative h-full min-h-[60dvh] touch-none overflow-hidden bg-side outline-none select-none"
       style={{
         cursor,
         backgroundImage: snapOn ? "radial-gradient(color-mix(in srgb, var(--color-ink) 16%, transparent) 1px, transparent 1.4px)" : undefined,
@@ -1196,16 +1201,16 @@ export function Canvas({ page, onChange, images, saveImage, files: stored, saveF
       </div>
 
       {/* tools */}
-      <div data-ui className={`absolute top-3 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${ISLAND}`} style={{ boxShadow: LIFT }} role="toolbar" aria-label="Drawing tools" onPointerDown={(e) => e.stopPropagation()}>
+      <div data-ui className={`drawing-tools absolute top-3 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${ISLAND}`} style={{ boxShadow: LIFT }} role="toolbar" aria-label="Drawing tools" onPointerDown={(e) => e.stopPropagation()}>
         <Btn on={keepTool} label="Keep the tool after drawing (Q)" onClick={() => setKeepTool((k) => !k)}>
-          <Icon name="lock" />
+          <Glyph name="lock" />
         </Btn>
         <span aria-hidden className="mx-1 h-5 w-px bg-hair" />
         {TOOLS.map((t, i) => (
           <span key={t.tool} className="flex">
             {(i === 2 || i === 8) && <span aria-hidden className="mx-1 my-2 w-px bg-hair" />}
             <Btn on={tool === t.tool} hint={t.key} label={`${t.label} (${t.key})`} onClick={() => (setTool(t.tool), t.tool === "image" && files.current?.click())}>
-              <Icon name={t.icon} />
+              <Glyph name={t.tool} />
             </Btn>
           </span>
         ))}
@@ -1220,7 +1225,7 @@ export function Canvas({ page, onChange, images, saveImage, files: stored, saveF
         onKeyDown={(e) => e.key === "Enter" && root.current?.focus()}
         placeholder="Untitled drawing"
         data-ui
-        className="absolute top-[68px] left-3 w-[min(220px,calc(100%-1.5rem))] truncate rounded-md bg-transparent px-2 py-1 text-[14px] font-semibold tracking-[-0.01em] outline-none placeholder:text-muted/60 hover:bg-hair/40 focus:bg-paper focus:ring-1 focus:ring-accent"
+        className="drawing-title absolute top-[68px] left-3 w-[min(220px,calc(100%-1.5rem))] truncate rounded-md bg-transparent px-2 py-1 text-[14px] font-semibold tracking-[-0.01em] outline-none placeholder:text-muted/60 hover:bg-hair/40 focus:bg-paper focus:ring-1 focus:ring-ink"
       />
 
       {usedIn.length > 0 && (
@@ -1232,7 +1237,7 @@ export function Canvas({ page, onChange, images, saveImage, files: stored, saveF
             const r = e.currentTarget.getBoundingClientRect();
             cm.at(r.left, r.bottom + 4, usedIn.slice(0, 12).map((p) => ({ label: p.data.title || "Untitled", icon: "file" as IconName, onSelect: () => onOpenPage(p.id) })));
           }}
-          className="absolute top-[70px] left-[236px] px-2 py-1 font-mono text-[11px] text-muted hover:text-ink"
+          className="drawing-title absolute top-[70px] left-[236px] px-2 py-1 font-mono text-[11px] text-muted hover:text-ink"
         >
           Also in {usedIn.length} {usedIn.length === 1 ? "page" : "pages"}
         </button>
@@ -1240,7 +1245,7 @@ export function Canvas({ page, onChange, images, saveImage, files: stored, saveF
 
       {/* properties */}
       {showPanel && (
-        <div data-ui className={`enter [--enter-y:-4px] absolute top-[108px] left-3 max-h-[calc(100%-180px)] w-[240px] space-y-3 overflow-y-auto p-3 ${ISLAND}`} style={{ boxShadow: LIFT }} role="group" aria-label="Properties" onPointerDown={(e) => e.stopPropagation()}>
+        <div data-ui className={`enter [--enter-y:-4px] drawing-properties absolute top-[108px] left-3 max-h-[calc(100%-180px)] w-[240px] space-y-3 overflow-y-auto p-3 ${ISLAND}`} style={{ boxShadow: LIFT }} role="group" aria-label="Properties" onPointerDown={(e) => e.stopPropagation()}>
           {colored &&
             row(
               "Stroke",
@@ -1362,7 +1367,7 @@ export function Canvas({ page, onChange, images, saveImage, files: stored, saveF
                   <Icon name="group" />
                 </Btn>
                 <Btn small label="Lock in place (⇧⌘L)" onClick={() => lockSel(true)}>
-                  <Icon name="lock" />
+                  <Glyph name="lock" />
                 </Btn>
                 <Btn small label="Delete (Del)" onClick={deleteSel}>
                   <Icon name="trash" />
@@ -1372,12 +1377,13 @@ export function Canvas({ page, onChange, images, saveImage, files: stored, saveF
         </div>
       )}
 
-      {nothing && ready && (
+      {nothing && ready && tool==="select" && (
         <div className="enter-fade pointer-events-none absolute inset-0 grid place-items-center text-center font-mono text-[12px] text-muted">
           <div className="space-y-1.5">
             <Icon name="canvas" size={3} className="mx-auto opacity-30" />
-            <p>R box · O ellipse · D diamond · A arrow · P pen · T text</p>
-            <p>Double-click anywhere to write, scroll to pan, pinch or ⌘-scroll to zoom</p>
+            <p className="max-md:hidden">R box · O ellipse · D diamond · A arrow · P pen · T text</p>
+            <p className="md:hidden">Choose a tool to start. Pinch to zoom.</p>
+            <p className="max-md:hidden">Double-click anywhere to write, scroll to pan, pinch or ⌘-scroll to zoom</p>
           </div>
         </div>
       )}

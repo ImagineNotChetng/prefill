@@ -1,3 +1,4 @@
+import { Library, type LibraryView } from "./Library";
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Me } from "../api";
 import { useContextMenu } from "../ContextMenu";
@@ -13,7 +14,7 @@ import { drawingToText, textToDrawing } from "../notes/convert";
 import { parse } from "../notes/draw";
 import { childFolders, childPages, pathOf } from "../notes/tree";
 import type { Entry, Page } from "../notes/types";
-import { activePage, focusedLeaf, initialWorkspace, parseWorkspace, reduce } from "../notes/workspace";
+import { activePage, leaves, focusedLeaf, initialWorkspace, parseWorkspace, reduce } from "../notes/workspace";
 import { THEMES, setTheme, useTheme } from "../theme";
 import { formatBytes } from "../format";
 import { Dither, Loading } from "../ui";
@@ -66,9 +67,24 @@ const SAVE_LABEL: Record<SaveState["kind"], string> = {
 };
 
 /** A status-bar button that is only an icon. */
-function Cell({ icon, label, onClick, strong }: { icon: IconName; label: string; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void; strong?: boolean }) {
+function Cell({
+  icon,
+  label,
+  onClick,
+  strong,
+}: {
+  icon: IconName;
+  label: string;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  strong?: boolean;
+}) {
   return (
-    <button onClick={onClick} aria-label={label} title={label} className={`grid w-9 place-items-center hover:bg-ink hover:text-paper ${strong ? "bg-ink text-paper" : ""}`}>
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`grid w-9 place-items-center hover:bg-ink hover:text-paper ${strong ? "bg-ink text-paper" : ""}`}
+    >
       <Icon name={icon} />
     </button>
   );
@@ -105,6 +121,15 @@ export function Shell({
     }
   });
   const [sidebar, setSidebar] = useState(loadSidebar);
+  const [library, setLibrary] = useState<LibraryView | null>(null);
+  const [undo, setUndo] = useState("");
+  const [recent, setRecent] = useState<string[]>([]);
+  const importDest = useRef("");
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(""), 8000);
+    return () => clearTimeout(timer);
+  }, [undo]);
   const [palette, setPalette] = useState(false);
   const [paletteNew, setPaletteNew] = useState(0);
   const importInput = useRef<HTMLInputElement>(null);
@@ -149,7 +174,10 @@ export function Shell({
   const { plan } = me;
 
   const pagesById = useMemo(() => new Map(notes.pages.map((p) => [p.id, p])), [notes.pages]);
-  const pageKey = notes.pages.map((p) => p.id).sort().join();
+  const pageKey = notes.pages
+    .map((p) => p.id)
+    .sort()
+    .join();
 
   // pages that were deleted (here or on another device) close their tabs
   useEffect(() => {
@@ -160,6 +188,9 @@ export function Shell({
   const activeId = activePage(ws);
   const page = (activeId && pagesById.get(activeId)) || null;
 
+  useEffect(() => {
+    if (activeId && (!phone || phoneView === "page")) setRecent((prev) => [activeId, ...prev.filter((id) => id !== activeId)].slice(0, 25));
+  }, [activeId, phoneView, phone]);
   const open = (id: string) => {
     dispatch({ type: "open", page: id });
     showPage();
@@ -206,7 +237,8 @@ export function Shell({
         out.push(`${h} ${f.data.name}\n`);
         walk(f.id, depth + 1);
       }
-      for (const p of childPages(notes.pages, notes.notebooks, parent)) out.push(`${h} ${p.data.title || "Untitled"}\n\n${isCanvas(p.data) ? "(drawing)" : isPdfPage(p.data) ? exportOf(p.data).text : p.data.body}\n`);
+      for (const p of childPages(notes.pages, notes.notebooks, parent))
+        out.push(`${h} ${p.data.title || "Untitled"}\n\n${isCanvas(p.data) ? "(drawing)" : isPdfPage(p.data) ? exportOf(p.data).text : p.data.body}\n`);
     };
     walk(null, 0);
     download("prefill Notes export.md", out.join("\n"));
@@ -226,7 +258,9 @@ export function Shell({
     if (!items.length) return setFileSave({ busy: false, note: "There are no files to download." });
     setFileSave({ busy: true, note: "Getting ready…" });
     try {
-      const out = await saveAll(items, "prefill Notes files", (done, total) => setFileSave({ busy: true, note: `Downloading file ${Math.min(done + 1, total)} of ${total}. Keep this tab open.` }));
+      const out = await saveAll(items, "prefill Notes files", (done, total) =>
+        setFileSave({ busy: true, note: `Downloading file ${Math.min(done + 1, total)} of ${total}. Keep this tab open.` }),
+      );
       setFileSave(out.cancelled ? null : { busy: false, note: savedNote(out) });
     } catch {
       setFileSave({ busy: false, note: "Couldn't write the files. Check the space on your disk and try again." });
@@ -253,13 +287,15 @@ export function Shell({
       last = notes.createPage(folder, title, body);
     }
     if (last) open(last);
-    if (skipped) alert(`${skipped} file${skipped === 1 ? " was" : "s were"} skipped. Import takes PDFs up to 100 MB (25 MB where files are kept in records), and .md, .markdown and .txt files up to 5 MB.`);
+    if (skipped)
+      alert(
+        `${skipped} file${skipped === 1 ? " was" : "s were"} skipped. Import takes PDFs up to 100 MB (25 MB where files are kept in records), and .md, .markdown and .txt files up to 5 MB.`,
+      );
     if (importInput.current) importInput.current.value = "";
   }
 
-  async function removeActive() {
-    if (!page || !confirm(`Delete “${page.data.title || "Untitled"}”? This can't be undone.`)) return;
-    await notes.remove([page.id]);
+  function removeActive() {
+    if (page) setLibrary({ kind: "trash", ids: [page.id], name: page.data.title || "Untitled" });
   }
 
   const focusSidebar = () => {
@@ -278,6 +314,8 @@ export function Shell({
   // Keyboard. Alt combinations use the physical key (e.code), because on a Mac Alt+W types a symbol.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]") || e.defaultPrevented) return;
+      if (e.code === "KeyK" && e.target instanceof HTMLElement && e.target.isContentEditable) return;
       const g = focusedLeaf(ws);
       const mod = e.ctrlKey || e.metaKey;
       if (mod && !e.altKey && (e.code === "KeyK" || (e.shiftKey && e.code === "KeyP"))) {
@@ -288,10 +326,16 @@ export function Shell({
       if (e.key === "F6") {
         // F6 walks the regions: sidebar, editor, status bar
         e.preventDefault();
-        const regions = [...document.querySelectorAll<HTMLElement>('aside, section[aria-label^="Editor group"], footer')].filter((r) => r.offsetParent !== null);
+        const regions = [...document.querySelectorAll<HTMLElement>('aside, section[aria-label^="Editor group"], footer')].filter(
+          (r) => r.offsetParent !== null,
+        );
         const i = regions.findIndex((r) => r.contains(document.activeElement));
         const next = regions[(i + (e.shiftKey ? -1 : 1) + regions.length) % regions.length];
-        const target = next?.matches("aside") ? next.querySelector<HTMLElement>('[role="treeitem"], button') : next?.matches("footer") ? next.querySelector<HTMLElement>("button") : next?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+        const target = next?.matches("aside")
+          ? next.querySelector<HTMLElement>('[role="treeitem"], button')
+          : next?.matches("footer")
+            ? next.querySelector<HTMLElement>("button")
+            : next?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
         target?.focus();
         return;
       }
@@ -330,7 +374,12 @@ export function Shell({
       { label: me.user.email, icon: "user", disabled: true, onSelect: () => {} },
       "sep",
       { label: "Account and security", icon: "shield", onSelect: () => onOpenSecurity() },
-      { label: "Plan and storage", icon: "disk", hint: `${formatBytes(plan.storage_used_bytes)} of ${formatBytes(plan.storage_limit_bytes)}`, onSelect: () => onOpenSecurity("plan") },
+      {
+        label: "Plan and storage",
+        icon: "disk",
+        hint: `${formatBytes(plan.storage_used_bytes)} of ${formatBytes(plan.storage_limit_bytes)}`,
+        onSelect: () => onOpenSecurity("plan"),
+      },
       { label: "Signed-in devices", icon: "lock", onSelect: () => onOpenSecurity("devices") },
       { label: me.user.recovery_key_set ? "Recovery key" : "Make a recovery key", icon: "key", onSelect: () => onOpenSecurity("recovery") },
       "sep",
@@ -345,21 +394,69 @@ export function Shell({
   const commands: Command[] = [
     { id: "new-page", label: "New page", icon: "file-plus", hint: "Alt N", run: newPage },
     { id: "new-drawing", label: "New drawing", icon: "canvas", hint: "Alt D", run: newCanvas },
-    { id: "new-folder", label: "New folder", icon: "folder-plus", run: () => { setSidebar((s) => ({ ...s, open: true })); setPaletteNew((n) => n + 1); } },
+    {
+      id: "new-folder",
+      label: "New folder",
+      icon: "folder-plus",
+      run: () => {
+        setSidebar((s) => ({ ...s, open: true }));
+        setPaletteNew((n) => n + 1);
+      },
+    },
     { id: "focus-sidebar", label: "Focus the sidebar", icon: "sidebar", hint: "Alt F", run: focusSidebar },
     { id: "focus-editor", label: "Focus the editor", icon: "file", hint: "Alt E", run: focusEditor },
     { id: "sidebar", label: sidebar.open ? "Hide the sidebar" : "Show the sidebar", icon: "sidebar", hint: "Alt B", run: toggleSidebar },
-    ...(g0.active ? [
-      { id: "close", label: "Close this tab", icon: "x" as IconName, hint: "Alt W", run: () => dispatch({ type: "close", group: g0.id, page: g0.active! }) },
-      { id: "pin", label: g0.pinned.includes(g0.active) ? "Unpin this tab" : "Pin this tab", icon: "pin" as IconName, hint: "Alt P", run: () => dispatch({ type: "pin", group: g0.id, page: g0.active!, pinned: !g0.pinned.includes(g0.active!) }) },
-      { id: "split-r", label: "Split right", icon: "split-right" as IconName, hint: "Ctrl \\", run: () => dispatch({ type: "split", group: g0.id, edge: "right", id: crypto.randomUUID() }) },
-      { id: "split-d", label: "Split down", icon: "split-down" as IconName, hint: "Ctrl Shift \\", run: () => dispatch({ type: "split", group: g0.id, edge: "bottom", id: crypto.randomUUID() }) },
-    ] : []),
+    ...(g0.active
+      ? [
+          {
+            id: "close",
+            label: "Close this tab",
+            icon: "x" as IconName,
+            hint: "Alt W",
+            run: () => dispatch({ type: "close", group: g0.id, page: g0.active! }),
+          },
+          {
+            id: "pin",
+            label: g0.pinned.includes(g0.active) ? "Unpin this tab" : "Pin this tab",
+            icon: "pin" as IconName,
+            hint: "Alt P",
+            run: () => dispatch({ type: "pin", group: g0.id, page: g0.active!, pinned: !g0.pinned.includes(g0.active!) }),
+          },
+          {
+            id: "split-r",
+            label: "Split right",
+            icon: "split-right" as IconName,
+            hint: "Ctrl \\",
+            run: () => dispatch({ type: "split", group: g0.id, edge: "right", id: crypto.randomUUID() }),
+          },
+          {
+            id: "split-d",
+            label: "Split down",
+            icon: "split-down" as IconName,
+            hint: "Ctrl Shift \\",
+            run: () => dispatch({ type: "split", group: g0.id, edge: "bottom", id: crypto.randomUUID() }),
+          },
+        ]
+      : []),
     { id: "reopen", label: "Reopen closed tab", icon: "undo" as IconName, hint: "Alt Shift T", run: () => dispatch({ type: "reopen" }) },
     { id: "next", label: "Next tab", icon: "chevron-right", hint: "Alt ]", run: () => dispatch({ type: "cycle", delta: 1 }) },
     { id: "prev", label: "Previous tab", icon: "chevron-right" as IconName, hint: "Alt [", run: () => dispatch({ type: "cycle", delta: -1 }) },
-    ...(page ? [{ id: "export", label: "Export this page", icon: "download" as IconName, run: () => exportPage(page) }, { id: "delete", label: "Delete this page", icon: "trash" as IconName, run: () => void removeActive() }] : []),
-    ...(page && !isPdfPage(page.data) ? [{ id: "convert", label: isCanvas(page.data) ? "Make a text page from this drawing (copy)" : "Make a drawing from this page (copy)", icon: (isCanvas(page.data) ? "file" : "canvas") as IconName, run: () => convertPage(page) }] : []),
+    ...(page
+      ? [
+          { id: "export", label: "Export this page", icon: "download" as IconName, run: () => exportPage(page) },
+          { id: "delete", label: "Move this page to trash", icon: "trash" as IconName, run: () => void removeActive() },
+        ]
+      : []),
+    ...(page && !isPdfPage(page.data)
+      ? [
+          {
+            id: "convert",
+            label: isCanvas(page.data) ? "Make a text page from this drawing (copy)" : "Make a drawing from this page (copy)",
+            icon: (isCanvas(page.data) ? "file" : "canvas") as IconName,
+            run: () => convertPage(page),
+          },
+        ]
+      : []),
     { id: "import", label: "Import PDFs and markdown files…", icon: "archive", run: () => importInput.current?.click() },
     { id: "export-all", label: "Export everything as markdown", icon: "download", run: exportAll },
     { id: "download-files", label: "Download all files", icon: "download", run: () => void downloadFiles() },
@@ -387,6 +484,8 @@ export function Shell({
     if (shortcutDone.current || notes.status !== "ready") return;
     shortcutDone.current = true;
     const want = new URLSearchParams(location.search).get("new");
+    const linked = location.hash.slice(1);
+    if (linked && pagesById.has(linked)) open(linked);
     if (!want) return;
     history.replaceState(history.state, "", location.pathname);
     if (want === "page") newPage();
@@ -413,15 +512,26 @@ export function Shell({
 
   return (
     <div className="enter-fade flex h-dvh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-      <div
-        ref={body}
-        style={{ "--sb": `${sidebar.width}px` } as CSSProperties}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
-      >
-        <div className={`sidebar-shell relative flex min-h-0 flex-col max-md:flex-1 md:shrink-0 ${sidebar.open ? "md:w-[var(--sb)]" : "md:w-0"} ${phoneView === "page" ? "max-md:hidden" : ""}`}>
+      <div ref={body} style={{ "--sb": `${sidebar.width}px` } as CSSProperties} className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        <div
+          className={`sidebar-shell relative flex min-h-0 flex-col max-md:flex-1 md:shrink-0 ${sidebar.open ? "md:w-[var(--sb)]" : "md:w-0"} ${phoneView === "page" ? "max-md:hidden" : ""}`}
+        >
           <div className="flex min-h-0 flex-1 flex-col md:overflow-hidden">
             <div data-open={sidebar.open || phone} className="sidebar-slide flex min-h-0 flex-1 flex-col md:w-[var(--sb)] md:shrink-0">
-              <Sidebar onSettings={openSettings} onDropFiles={(f, folder) => void importFiles(f, folder ?? "")} notes={notes} activeId={activeId} onOpen={open} onOpenSide={openSide} onExportPage={exportPage} reveal={reveal} onCollapse={toggleSidebar} newFolder={paletteNew} />
+              <Sidebar
+                library={setLibrary}
+                search={() => setPalette(true)}
+                onSettings={openSettings}
+                onDropFiles={(f, folder) => void importFiles(f, folder ?? "")}
+                notes={notes}
+                activeId={activeId}
+                onOpen={open}
+                onOpenSide={openSide}
+                onExportPage={exportPage}
+                reveal={reveal}
+                onCollapse={toggleSidebar}
+                newFolder={paletteNew}
+              />
             </div>
           </div>
           <div className={`absolute inset-y-0 right-0 z-30 hidden ${sidebar.open ? "md:block" : ""}`}>
@@ -442,12 +552,86 @@ export function Shell({
         </div>
         <main className={`flex min-h-0 min-w-0 flex-1 flex-col ${phoneView === "list" ? "max-md:hidden" : ""}`}>
           <Workspace
-            ctx={{ ws, dispatch, pages: pagesById, folders: notes.notebooks, onEdit: (id, patch) => notes.editPage(id, patch), onNewPage: newPage, onNewCanvas: newCanvas, files: notes.files, saveFile: notes.createFile, onOpenPdf: openPdf, onImportFiles: (f) => void importFiles(f), createPage: (title) => notes.createPage("", title), createDrawing: () => notes.createCanvas("", "Untitled drawing"), images: notes.images, saveImage: notes.createImage, onReveal: showInSidebar, onExport: exportPage, sidebarOpen: sidebar.open, onToggleSidebar: toggleSidebar, phone, onBack: showList }}
+            ctx={{
+              library: setLibrary,
+              search: () => setPalette(true),
+              ws,
+              dispatch,
+              pages: pagesById,
+              folders: notes.notebooks,
+              onEdit: (id, patch) => notes.editPage(id, patch),
+              onNewPage: newPage,
+              onNewCanvas: newCanvas,
+              files: notes.files,
+              saveFile: notes.createFile,
+              onOpenPdf: openPdf,
+              onImportFiles: (f) => void importFiles(f),
+              createPage: (title) => notes.createPage("", title),
+              createDrawing: () => notes.createCanvas("", "Untitled drawing"),
+              images: notes.images,
+              saveImage: notes.createImage,
+              onReveal: showInSidebar,
+              onExport: exportPage,
+              sidebarOpen: sidebar.open,
+              onToggleSidebar: toggleSidebar,
+              phone,
+              onBack: showList,
+            }}
           />
         </main>
       </div>
 
-      <input ref={importInput} type="file" multiple accept=".pdf,application/pdf,.md,.markdown,.txt,text/markdown,text/plain" hidden aria-label="Import files" onChange={(e) => void importFiles(e.target.files)} />
+      <input
+        ref={importInput}
+        type="file"
+        multiple
+        accept=".pdf,application/pdf,.md,.markdown,.txt,text/markdown,text/plain"
+        hidden
+        aria-label="Import files"
+        onChange={(e) => {
+          void importFiles(e.target.files, importDest.current);
+          importDest.current = "";
+        }}
+      />
+      {library && (
+        <Library
+          key={typeof library === "string" ? library : library.kind}
+          view={library}
+          show={setLibrary}
+          notes={notes}
+          open={open}
+          recent={recent}
+          tabs={[...new Set(leaves(ws.root).flatMap((l) => l.tabs))]}
+          close={() => setLibrary(null)}
+          folder={() => {
+            if (phone) showList();
+            setSidebar((s) => ({ ...s, open: true }));
+            setPaletteNew((n) => n + 1);
+          }}
+          importFiles={(dest) => {
+            importDest.current = dest;
+            importInput.current?.click();
+          }}
+          trashed={setUndo}
+        />
+      )}
+      {undo && notes.trash.some((g) => g.id === undo) && (
+        <div
+          role="status"
+          className="fixed bottom-12 left-1/2 z-40 flex -translate-x-1/2 items-center gap-5 whitespace-nowrap bg-ink px-4 py-3 text-sm text-paper"
+        >
+          Moved to Trash{" "}
+          <button
+            className="underline"
+            onClick={() => {
+              notes.restore(undo);
+              setUndo("");
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
       {palette && <Palette pages={notes.pages} folders={notes.notebooks} commands={commands} onOpen={open} onClose={() => setPalette(false)} />}
 
       <footer className="flex h-[calc(2rem+env(safe-area-inset-bottom))] shrink-0 pb-[env(safe-area-inset-bottom)] items-stretch overflow-hidden border-t border-hair bg-side font-mono text-[12px] whitespace-nowrap [&>*]:shrink-0 [&>.crumb]:shrink">
@@ -456,22 +640,37 @@ export function Shell({
           <span className="sr-only">{saveText}</span>
         </span>
         {notes.save.kind === "error" && <span className="flex items-center px-2.5 text-ink">{notes.save.message}</span>}
-        {notes.save.kind === "error" && plan.storage_used_bytes >= plan.storage_limit_bytes && <Cell icon="disk" strong label="Out of storage: see plans" onClick={() => onOpenSecurity("plan")} />}
+        {notes.save.kind === "error" && plan.storage_used_bytes >= plan.storage_limit_bytes && (
+          <Cell icon="disk" strong label="Out of storage: see plans" onClick={() => onOpenSecurity("plan")} />
+        )}
 
         {page ? (
           <>
-            <span className="crumb flex min-w-0 max-w-[48ch] items-center max-sm:hidden gap-1.5 px-2.5 text-muted" title={[...where, page.data.title || "Untitled"].join(" / ")}>
+            <span
+              className="crumb flex min-w-0 max-w-[48ch] items-center max-sm:hidden gap-1.5 px-2.5 text-muted"
+              title={[...where, page.data.title || "Untitled"].join(" / ")}
+            >
               <Icon name="file" />
               <span className="truncate">
                 {where.map((n) => `${n} / `).join("")}
                 <span className="text-ink">{page.data.title || "Untitled"}</span>
               </span>
             </span>
-            <Readout className="max-sm:hidden" icon={isCanvas(page.data) ? "canvas" : "lines"} label={isCanvas(page.data) ? "Words in the drawing" : isPdfPage(page.data) ? "Words highlighted" : "Words"}>
+            <Readout
+              className="max-sm:hidden"
+              icon={isCanvas(page.data) ? "canvas" : "lines"}
+              label={isCanvas(page.data) ? "Words in the drawing" : isPdfPage(page.data) ? "Words highlighted" : "Words"}
+            >
               {wordsIn(page.data).toLocaleString()}
             </Readout>
-            <Cell icon="download" label={isCanvas(page.data) ? "Export this drawing as SVG" : isPdfPage(page.data) ? "Export highlights as markdown" : "Export this page as markdown"} onClick={() => exportPage(page)} />
-            <Cell icon="trash" label="Delete this page" onClick={() => void removeActive()} />
+            <Cell
+              icon="download"
+              label={
+                isCanvas(page.data) ? "Export this drawing as SVG" : isPdfPage(page.data) ? "Export highlights as markdown" : "Export this page as markdown"
+              }
+              onClick={() => exportPage(page)}
+            />
+            <Cell icon="trash" label="Move this page to trash" onClick={() => void removeActive()} />
           </>
         ) : (
           <>
@@ -486,8 +685,17 @@ export function Shell({
 
         <span className="!shrink min-w-0 flex-1" />
 
-        {!me.user.recovery_key_set && <Cell icon="key" strong label="You have no recovery key. If you forget your password your notes are lost. Make one." onClick={() => onOpenSecurity("recovery")} />}
-        <span className="contents max-sm:hidden"><Cell icon="archive" label="Export everything as one markdown file" onClick={exportAll} /></span>
+        {!me.user.recovery_key_set && (
+          <Cell
+            icon="key"
+            strong
+            label="You have no recovery key. If you forget your password your notes are lost. Make one."
+            onClick={() => onOpenSecurity("recovery")}
+          />
+        )}
+        <span className="contents max-sm:hidden">
+          <Cell icon="archive" label="Export everything as one markdown file" onClick={exportAll} />
+        </span>
         <button
           type="button"
           onClick={() => onOpenSecurity("plan")}
@@ -505,7 +713,11 @@ export function Shell({
           label={`Theme: ${THEMES.find((t) => t.id === theme)?.label}`}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
-            cm.at(r.left, r.top, THEMES.map((t) => ({ label: t.label, checked: t.id === theme, onSelect: () => setTheme(t.id) })));
+            cm.at(
+              r.left,
+              r.top,
+              THEMES.map((t) => ({ label: t.label, checked: t.id === theme, onSelect: () => setTheme(t.id) })),
+            );
           }}
         />
         <Readout icon="user" label={me.user.email} className="hidden max-w-[28ch] xl:flex">
@@ -515,7 +727,10 @@ export function Shell({
         <Cell icon="logout" label="Log out" onClick={logout} />
       </footer>
       {fileSave && (
-        <div role="status" className="fixed right-3 bottom-12 z-40 flex max-w-[360px] items-start gap-3 border border-ink bg-paper px-3 py-2 text-[13px] leading-[1.5]">
+        <div
+          role="status"
+          className="fixed right-3 bottom-12 z-40 flex max-w-[360px] items-start gap-3 border border-ink bg-paper px-3 py-2 text-[13px] leading-[1.5]"
+        >
           <span>{fileSave.note}</span>
           {!fileSave.busy && (
             <button type="button" aria-label="Dismiss" onClick={() => setFileSave(null)} className="px-1 text-muted hover:bg-ink hover:text-paper">

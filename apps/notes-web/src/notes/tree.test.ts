@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canMoveFolder, childFolders, childPages, descendants, pathOf, subtree, type Folder } from "./tree.ts";
+import { trashGroups, canMoveFolder, childFolders, childPages, descendants, pathOf, subtree, type Folder } from "./tree.ts";
 import type { Entry, Page } from "./types.ts";
 
 const folder = (id: string, name: string, parent: string | null = null): Folder => ({ id, version: 1, data: { type: "notebook", name, cover: 0, created: 0, parent } });
@@ -38,3 +38,15 @@ test("pathOf and subtree", () => {
 
 // ── workspace
 
+
+test("Trash keeps nested records together and separate deletions independent", () => {
+  const parent = folder("a", "Work");
+  const child = page("p", "Plan", "a");
+  const other = page("q", "Plan", "a");
+  parent.data.trash = child.data.trash = { group: "first", at: 1, name: "Work" };
+  other.data.trash = { group: "second", at: 2, name: "Plan" };
+  assert.deepEqual(trashGroups([parent, child, other, ...pages]), [
+    { ...other.data.trash, id: "second", ids: ["q"] },
+    { ...parent.data.trash, id: "first", ids: ["a", "p"] },
+  ].map(({group, ...row}) => row));
+});

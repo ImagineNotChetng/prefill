@@ -71,20 +71,23 @@ function Menu({ x, y, items, onClose }: Open & { onClose: () => void }) {
     document.addEventListener("keydown", key, true);
     addEventListener("blur", onClose);
     addEventListener("resize", onClose);
-    addEventListener("scroll", onClose, true);
+    const scroll = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    addEventListener("scroll", scroll, true);
     return () => {
       document.removeEventListener("pointerdown", down, true);
       document.removeEventListener("keydown", key, true);
       removeEventListener("blur", onClose);
       removeEventListener("resize", onClose);
-      removeEventListener("scroll", onClose, true);
+      removeEventListener("scroll", scroll, true);
       // give focus back, unless the chosen action already moved it (a new name box, a dialog)
       if (!document.activeElement || document.activeElement === document.body) before?.focus?.();
     };
   }, [onClose]);
 
   return createPortal(
-    <div ref={ref} role="menu" style={{ left: pos.left, top: pos.top, filter: "drop-shadow(3px 3px 0 var(--color-ink))" }} className="enter fixed z-50 min-w-[190px]" onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} role="menu" style={{ left: pos.left, top: pos.top, filter: "drop-shadow(3px 3px 0 var(--color-ink))" }} className="enter fixed z-50 min-w-[190px] max-w-[calc(100vw-12px)]" onContextMenu={(e) => e.preventDefault()}>
       <div className="notch-sm bg-ink p-[1px]">
         <div className="notch-sm max-h-[min(70dvh,560px)] overflow-y-auto bg-paper py-1">
           {items.map((item, i) =>
@@ -104,7 +107,7 @@ function Menu({ x, y, items, onClose }: Open & { onClose: () => void }) {
                 {item.icon ? <Icon name={item.icon} /> : <span className="w-4 shrink-0" />}
                 <span className="flex-1 truncate">{item.label}</span>
                 {item.checked && <Icon name="check" />}
-                {item.hint && <span className="font-mono text-[11px] opacity-60">{item.hint}</span>}
+                {item.hint && <span aria-hidden className="font-mono text-[11px] opacity-60">{item.hint}</span>}
               </button>
             ),
           )}

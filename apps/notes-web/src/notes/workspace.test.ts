@@ -138,3 +138,15 @@ test("a saved layout round-trips, and junk is refused", () => {
   for (const bad of [null, "", "{", "[]", '{"root":{"kind":"leaf"}}', '{"root":{"kind":"split","id":"s","dir":"row","children":[]}}'])
     assert.equal(parseWorkspace(bad), null);
 });
+
+test("Single editor merges duplicate tabs and keeps pins and focus", () => {
+  const w = run(
+    fresh(),
+    { type: "open", page: "a" },
+    { type: "pin", group: "g1", page: "a", pinned: true },
+    { type: "split", group: "g1", edge: "right", id: "g2" },
+    { type: "open", page: "b" },
+    { type: "single" },
+  );
+  assert.equal(show(w.root), "g2:^a,b*");
+});

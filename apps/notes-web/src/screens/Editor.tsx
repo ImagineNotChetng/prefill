@@ -1,26 +1,20 @@
-import { EditorContent, useEditor, type Editor as TipTap } from "@tiptap/react";
+import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
-import { useEffect, useRef } from "react";
+import { Formatting, type Tool } from "./Formatting";
+import { useEffect, useRef, useState } from "react";
 import { SlashCommand } from "./slash";
 import { DrawingEmbed, DrawingsCtx, type DrawingsApi } from "./drawing";
 import { Backlinks } from "./Backlinks";
 import { DropFiles, FileEmbed, PageLink, PageLinkPicker } from "./embeds";
 import type { Entry, Page } from "../notes/types";
 
-function setLink(e: TipTap) {
-  const previous = e.getAttributes("link").href as string | undefined;
-  const url = prompt("Link address (https://…)", previous ?? "https://");
-  if (url === null) return;
-  if (!url.trim() || url.trim() === "https://") e.chain().focus().extendMarkRange("link").unsetLink().run();
-  else e.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
-}
-
 export type EditorDrawings = DrawingsApi & { create: () => string; createPage: (title: string) => string };
 
 export function Editor({ page, onChange, drawings }: { page: Entry<Page>; onChange: (patch: Partial<Pick<Page, "title" | "body">>) => void; drawings: EditorDrawings }) {
+  const [tool, setTool] = useState<Tool | null>(null);
   const title = useRef<HTMLInputElement>(null);
   const { body } = page.data;
   /** The markdown we last handed up, so we can tell our own edits from ones that arrive from elsewhere. */
@@ -93,7 +87,7 @@ export function Editor({ page, onChange, drawings }: { page: Entry<Page>; onChan
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k" && editor.isFocused) {
         e.preventDefault();
-        setLink(editor);
+        setTool("Web link");
       }
     };
     addEventListener("keydown", onKey);
@@ -102,6 +96,7 @@ export function Editor({ page, onChange, drawings }: { page: Entry<Page>; onChan
 
   return (
     <DrawingsCtx.Provider value={drawings}>
+    {editor && <Formatting editor={editor} id={page.id} drawings={drawings} tool={tool} setTool={setTool}/>}
     <article className="enter-fade mx-auto max-w-[780px] px-6 pt-8 pb-16 sm:px-10 sm:pt-12">
       <input
         ref={title}

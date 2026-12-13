@@ -1,6 +1,8 @@
 /** What goes inside an encrypted record. The server never sees any of this. */
+type TrashMark = { group: string; at: number; name: string };
 export type Notebook = {
   type: "notebook";
+  trash?: TrashMark;
   name: string;
   /** Index into the cover patterns. */
   cover: number;
@@ -11,6 +13,8 @@ export type Notebook = {
 
 export type Page = {
   type: "page";
+  trash?: TrashMark;
+  starred?: boolean;
   notebook: string;
   title: string;
   /** The text (markdown), or for a canvas the drawing as JSON. */
@@ -46,6 +50,6 @@ export function isContent(value: unknown): value is Content {
   if (v.type === "notebook") return typeof v.name === "string";
   if (v.type === "page") return typeof v.notebook === "string" && typeof v.title === "string" && typeof v.body === "string";
   if (v.type === "file") return typeof v.name === "string" && typeof v.mime === "string" && typeof v.data === "string";
-  if (v.type === "image") return typeof v.data === "string" && v.data.startsWith("data:image/");
+  if (v.type === "image") return typeof v.data === "string" && (v.ext === true || v.data.startsWith("data:image/"));
   return false;
 }

@@ -70,3 +70,16 @@ export function subtree(folders: Folder[], pages: Entry<Page>[], id: string): { 
   const set = new Set(folderIds);
   return { folderIds, pageIds: pages.filter((p) => set.has(p.data.notebook)).map((p) => p.id) };
 }
+
+export const retention = 30 * 86400000;
+export function trashGroups(records: Entry<Notebook | Page>[]) {
+  const groups = new Map<string, { id: string; at: number; name: string; ids: string[] }>();
+  for (const { id, data } of records) {
+    const mark = data.trash;
+    if (!mark) continue;
+    const group = groups.get(mark.group) ?? { id: mark.group, at: mark.at, name: mark.name, ids: [] };
+    group.ids.push(id);
+    groups.set(group.id, group);
+  }
+  return [...groups.values()].sort((a, b) => b.at - a.at);
+}

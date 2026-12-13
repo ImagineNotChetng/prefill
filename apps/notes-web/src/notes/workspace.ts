@@ -42,6 +42,7 @@ export type Action =
   | { type: "split"; group: string; edge: Edge; id: string; page?: string; from?: string }
   | { type: "move"; page: string; from: string; to: string; index?: number }
   | { type: "resize"; split: string; sizes: number[] }
+  | { type: "single" }
   | { type: "equalize" }
   | { type: "reopen" }
   | { type: "prune"; exists: Set<string> };
@@ -250,6 +251,13 @@ export function reduce(w: Workspace, a: Action): Workspace {
     case "resize":
       return { ...w, root: resizeNode(w.root, a.split, a.sizes) };
 
+    case "single": {
+      const all = leaves(w.root);
+      const pinned = [...new Set(all.flatMap((l) => l.pinned))];
+      const tabs = [...new Set([...pinned, ...all.flatMap((l) => l.tabs)])];
+      const leaf = focusedLeaf(w);
+      return { ...w, root: { ...leaf, tabs, pinned, active: leaf.active ?? tabs[0] ?? null } };
+    }
     case "equalize": {
       const eq = (n: Node): Node => (n.kind === "leaf" ? n : { ...n, sizes: n.children.map(() => 1 / n.children.length), children: n.children.map(eq) });
       return { ...w, root: eq(w.root) };

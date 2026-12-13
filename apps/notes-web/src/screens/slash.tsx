@@ -10,7 +10,7 @@ export type Cmd = { icon: IconName; title: string; keywords: string; hint?: stri
 const line = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
 
 /** What `/` offers. Typing after the slash filters by title and keywords. */
-const COMMANDS: Cmd[] = [
+export const COMMANDS: Cmd[] = [
   { icon: "lines", title: "Text", keywords: "paragraph plain normal", run: (e, r) => line(e, r).setParagraph().run() },
   { icon: "h1", title: "Heading 1", keywords: "title h1 large", hint: "#", run: (e, r) => line(e, r).setHeading({ level: 1 }).run() },
   { icon: "h2", title: "Heading 2", keywords: "subtitle h2 medium", hint: "##", run: (e, r) => line(e, r).setHeading({ level: 2 }).run() },

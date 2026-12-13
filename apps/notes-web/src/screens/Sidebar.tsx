@@ -1,3 +1,4 @@
+import type {LibraryView} from "./Library";
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { useContextMenu, type MenuItem } from "../ContextMenu";
 import { Icon, type IconName } from "../icons";
@@ -67,6 +68,7 @@ function InlineInput({ icon, depth, initial = "", label, onSubmit, onCancel }: {
 }
 
 export function Sidebar({
+  library, search,
   notes,
   activeId,
   onOpen,
@@ -78,6 +80,7 @@ export function Sidebar({
   onDropFiles,
   onSettings,
 }: {
+  library:(view:LibraryView)=>void; search:()=>void;
   notes: Notes;
   /** Open the settings menu from the button at the bottom. */
   onSettings?: (e: React.MouseEvent<HTMLButtonElement>) => void;
@@ -165,14 +168,11 @@ export function Sidebar({
 
   async function removeFolder(f: Folder) {
     const { folderIds, pageIds } = subtree(folders, pages, f.id);
-    const what = pageIds.length || folderIds.length > 1 ? `“${f.data.name}” and everything in it (${pageIds.length} page${pageIds.length === 1 ? "" : "s"})` : `“${f.data.name}”`;
-    if (!confirm(`Delete ${what}? This can't be undone.`)) return;
-    await notes.remove([...pageIds, ...folderIds.slice().reverse()]);
+    library({ kind: "trash", name: f.data.name, ids: [...pageIds, ...folderIds.reverse()] });
   }
 
-  async function removePage(p: Entry<Page>) {
-    if (!confirm(`Delete “${p.data.title || "Untitled"}”? This can't be undone.`)) return;
-    await notes.remove([p.id]);
+  function removePage(p: Entry<Page>) {
+    library({ kind: "trash", name: p.data.title || "Untitled", ids: [p.id] });
   }
 
   // ── drag and drop: pages and folders move into folders (or back to the top level)
@@ -244,14 +244,23 @@ export function Sidebar({
 
   const pageMenu = (p: Entry<Page>): MenuItem[] => [
     { label: "Open", icon: "file", onSelect: () => onOpen(p.id) },
+    { label: p.data.starred ? "Remove from starred" : "Star page", onSelect: () => notes.star(p.id) },
+    { label: "Copy page link", icon: "copy", onSelect: () => void navigator.clipboard.writeText(location.origin + "/#" + p.id) },
     { label: "Open to the side", icon: "split-right", hint: "Ctrl \\", onSelect: () => onOpenSide(p.id) },
     "sep",
     { label: "Rename", icon: "edit", hint: "F2", onSelect: () => setRenaming(p.id) },
-    { label: "Duplicate", icon: "copy", onSelect: () => { const id = notes.duplicatePage(p.id); if (id) onOpen(id); } },
+    {
+      label: "Duplicate",
+      icon: "copy",
+      onSelect: () => {
+        const id = notes.duplicatePage(p.id);
+        if (id) onOpen(id);
+      },
+    },
     { label: "Move to…", icon: "folder", disabled: folders.length === 0, onSelect: () => moveMenu({ kind: "page", p }) },
     { label: isCanvas(p.data) ? "Export as SVG" : "Export as markdown", icon: "download", onSelect: () => onExportPage(p) },
     "sep",
-    { label: "Delete", icon: "trash", hint: "Del", onSelect: () => void removePage(p) },
+    { label: "Move to trash", icon: "trash", hint: "Del", onSelect: () => void removePage(p) },
   ];
 
   const folderMenu = (f: Folder): MenuItem[] => [
@@ -262,7 +271,7 @@ export function Sidebar({
     { label: "Rename", icon: "edit", hint: "F2", onSelect: () => setRenaming(f.id) },
     { label: "Move to…", icon: "folder", onSelect: () => moveMenu({ kind: "folder", f }) },
     "sep",
-    { label: "Delete", icon: "trash", hint: "Del", onSelect: () => void removeFolder(f) },
+    { label: "Move to trash", icon: "trash", hint: "Del", onSelect: () => void removeFolder(f) },
   ];
 
   const rootMenu: MenuItem[] = [
@@ -324,7 +333,7 @@ export function Sidebar({
     }
     const active = p.id === activeId;
     return (
-      <li key={p.id} role="none">
+      <li key={p.id} role="none" className={active ? "flex bg-ink text-paper" : "flex"}>
         <button
           role="treeitem"
           data-page-id={p.id}
@@ -338,12 +347,23 @@ export function Sidebar({
           aria-current={active ? "page" : undefined}
           onClick={() => onOpen(p.id)}
           onContextMenu={(e) => showMenu(e, pageMenu(p))}
-          onKeyDown={rowKeys(() => setRenaming(p.id), () => void removePage(p), (x, y) => ((menuAt.current = { x, y }), cm.at(x, y, pageMenu(p))))}
+          onKeyDown={rowKeys(
+            () => setRenaming(p.id),
+            () => void removePage(p),
+            (x, y) => ((menuAt.current = { x, y }), cm.at(x, y, pageMenu(p))),
+          )}
           style={pad(depth)}
-          className={`flex h-7 pointer-coarse:h-10 pointer-coarse:text-[15px] w-full cursor-grab items-center gap-2 pr-2 text-left text-[13.5px] active:cursor-grabbing ${drag?.id === p.id ? "opacity-40" : ""} ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
+          className={`flex h-7 pointer-coarse:h-10 pointer-coarse:text-[15px] min-w-0 flex-1 cursor-grab items-center gap-2 pr-2 text-left text-[13.5px] active:cursor-grabbing ${drag?.id === p.id ? "opacity-40" : ""} ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
         >
           <Icon name={isCanvas(p.data) ? "canvas" : "file"} />
           <span className="truncate">{p.data.title || <span className={active ? "opacity-60" : "text-muted"}>Untitled</span>}</span>
+        </button>
+        <button
+          className="w-8 shrink-0 text-xs pointer-coarse:w-11"
+          aria-label={"Options for " + (p.data.title || "Untitled")}
+          onClick={(e) => showMenu(e, pageMenu(p))}
+        >
+          •••
         </button>
       </li>
     );
@@ -395,6 +415,7 @@ export function Sidebar({
             <IconBtn icon="file-plus" label={`New page in ${f.data.name}`} onClick={() => startCreate(f.id, "page")} />
             <IconBtn icon="folder-plus" label={`New folder in ${f.data.name}`} onClick={() => startCreate(f.id, "folder")} />
           </span>
+          <button className="h-7 w-8 shrink-0 text-xs pointer-coarse:size-11" aria-label={"Options for "+f.data.name} onClick={e=>showMenu(e,folderMenu(f))}>•••</button>
         </div>
         {isOpen && <ul role="group" className="enter [--enter-y:-4px]">{renderChildren(f.id, depth + 1)}</ul>}
       </li>
@@ -440,14 +461,19 @@ export function Sidebar({
           onDrop={(e) => drop(e, null)}
           className={`min-h-0 flex-1 overflow-y-auto px-1 pb-2 ${over === ROOT ? "bg-hair/40 outline-2 -outline-offset-2 outline-ink outline-dashed" : ""}`}
         >
+          <div className="space-y-1 border-b border-hair px-2 py-3 text-[13px]">
+            <div className="mb-2 flex gap-2"><button onClick={search} className="action flex-1 bg-paper"><Icon name="search"/>Search notes</button><button className="action primary" onClick={()=>library("New")}>+ New</button></div>
+            {(["Starred","Recently opened","Trash"] as const).map(name=><button key={name} onClick={()=>library(name)} className="flex min-h-8 w-full items-center gap-2 px-2 text-left hover:bg-hair/60 pointer-coarse:min-h-10"><span aria-hidden className="w-4 text-center">{name==="Starred"?"☆":<Icon name={name==="Trash"?"trash":"undo"}/>}</span>{name}{name==="Trash"&&notes.trash.length>0&&<span className="ml-auto text-muted">{notes.trash.length}</span>}</button>)}
+          </div>
+          <h2 className="mb-1 mt-4 px-2 text-xs text-muted">Pages and folders</h2>
           <ul role="tree" aria-label="Pages and folders">
             {renderChildren(null, 0)}
           </ul>
           {empty && (
             <div className="grid place-items-center gap-3 px-4 py-10 text-muted">
-              <Icon name="folder-plus" size={2} />
+              <button className="action" onClick={()=>library("New")}>Create your first note</button>
               <button onClick={() => startCreate(null, "folder")} className="underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink" aria-label="New folder">
-                <Icon name="plus" />
+                New folder
               </button>
             </div>
           )}
