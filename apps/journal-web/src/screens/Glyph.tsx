@@ -1,17 +1,17 @@
-// Each unit is one pixel on the 9 × 9 grid.
+// Center one-pixel strokes on the pixel grid, independent of the button size.
 export function Glyph({ name }: { name: keyof typeof paths }) {
   return (
-    <svg aria-hidden width="18" height="18" viewBox="0 0 9 9" fill="currentColor" shapeRendering="crispEdges">
+    <svg aria-hidden width="15" height="15" viewBox="-0.5 -0.5 15 15" fill="none" stroke="currentColor" strokeLinecap="square" shapeRendering="crispEdges">
       <path d={paths[name]} />
     </svg>
   );
 }
+
 const paths = {
-  insert: "M4 0h1v1H4ZM4 1h1v1H4ZM4 2h1v1H4ZM4 3h1v1H4ZM0 4h9v1H0ZM4 5h1v1H4ZM4 6h1v1H4ZM4 7h1v1H4ZM4 8h1v1H4Z",
-  text: "M0 0h9v1H0ZM0 1h1v1H0ZM4 1h1v1H4ZM8 1h1v1H8ZM0 2h1v1H0ZM4 2h1v1H4ZM8 2h1v1H8ZM4 3h1v1H4ZM4 4h1v1H4ZM4 5h1v1H4ZM4 6h1v1H4ZM4 7h1v1H4ZM2 8h5v1H2Z",
-  undo: "M3 0h1v1H3ZM2 1h1v1H2ZM1 2h1v1H1ZM0 3h7v1H0ZM1 4h1v1H1ZM7 4h1v1H7ZM2 5h1v1H2ZM8 5h1v1H8ZM3 6h1v1H3ZM8 6h1v1H8ZM7 7h1v1H7ZM3 8h4v1H3Z",
-  pen: "M6 0h2v1H6ZM5 1h1v1H5ZM8 1h1v1H8ZM4 2h1v1H4ZM6 2h1v1H6ZM8 2h1v1H8ZM3 3h1v1H3ZM7 3h1v1H7ZM2 4h1v1H2ZM6 4h1v1H6ZM1 5h1v1H1ZM5 5h1v1H5ZM1 6h2v1H1ZM4 6h1v1H4ZM0 7h1v1H0ZM3 7h1v1H3ZM0 8h3v1H0Z",
-  eraser:
-    "M5 0h2v1H5ZM4 1h1v1H4ZM7 1h1v1H7ZM3 2h1v1H3ZM8 2h1v1H8ZM2 3h1v1H2ZM8 3h1v1H8ZM1 4h1v1H1ZM3 4h1v1H3ZM7 4h1v1H7ZM0 5h1v1H0ZM4 5h1v1H4ZM6 5h1v1H6ZM1 6h1v1H1ZM5 6h1v1H5ZM2 7h1v1H2ZM4 7h1v1H4ZM3 8h6v1H3Z",
-  redo: "M5 0h1v1H5ZM6 1h1v1H6ZM7 2h1v1H7ZM2 3h7v1H2ZM1 4h1v1H1ZM7 4h1v1H7ZM0 5h1v1H0ZM6 5h1v1H6ZM0 6h1v1H0ZM5 6h1v1H5ZM1 7h1v1H1ZM2 8h4v1H2Z",
+  insert: "M7 1V13M1 7H13",
+  text: "M1 4V1H13V4M7 1V13M4 13H10",
+  undo: "M5 1L1 5L5 9M1 5H10L13 8V10L10 13H6",
+  redo: "M9 1L13 5L9 9M13 5H4L1 8V10L4 13H8",
+  pen: "M1 13L2 9L10 1H11L13 3V4L5 12ZM8 3L11 6M2 9L5 12",
+  eraser: "M5 13L1 9V8L8 1H9L13 5V6L6 13ZM4 5L9 10M5 13H13",
 };
