@@ -1,3 +1,4 @@
+import { Actions, type Action } from "./Actions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Me } from "../api";
 import { usePhone } from "../device";
@@ -18,7 +19,7 @@ import { Sidebar, type Place } from "./Sidebar";
 type View =
   | { kind: "home" }
   | { kind: "page"; id: string; day?: string }
-  | { kind: "calendar"; focus?: string }
+  | { kind: "calendar"; focus?: string; journal?: string }
   | { kind: "new"; name: string }
   | { kind: "edit"; id: string }
   | { kind: "settings" };
@@ -46,6 +47,30 @@ export function Desk({
   const [showList, setShowList] = useState(startIn !== "settings");
   const [sidebar, setSidebar] = useState(true);
   const [searching, setSearching] = useState(false);
+  const [action, setAction] = useState<Action | null>(null);
+  const [undo, setUndo] = useState("");
+  const [notice, setNotice] = useState("");
+  const [filter, setFilter] = useState("Recent");
+  const previous = useRef<View>({ kind: "home" });
+  const details = (id: string) => {
+    previous.current = view;
+    show({ kind: "edit", id });
+  };
+  const browse = (id: string) => show({ kind: "calendar", journal: id });
+  const search = (kind = "Recent") => {
+    setFilter(kind);
+    setSearching(true);
+  };
+  const trashed = (id: string) => {
+    store.moveToTrash(id);
+    setUndo(id);
+    setNotice("");
+  };
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(""), 8000);
+    return () => clearTimeout(t);
+  }, [undo]);
   const [today, setToday] = useState(() => new Date());
 
   // "Today" follows the date if the tab stays open past midnight.
@@ -86,6 +111,7 @@ export function Desk({
   todayKey.current = goToday;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearching((v) => !v);
@@ -131,7 +157,7 @@ export function Desk({
 
   let main: ReactNode;
   if (view.kind === "new" || editing) {
-    const back = () => (editing ? openToday(editing.id) : home());
+    const back = () => (editing && previous.current.kind !== "home" ? show(previous.current) : home());
     const { pages, prompts, colour } = store.settings;
     const start: JournalPick = editing ? editing.data : { ...NEW_JOURNAL, pages, prompts, colour, name: view.kind === "new" ? view.name : "" };
     main = (
@@ -146,13 +172,15 @@ export function Desk({
           store.editJournal(editing.id, pick);
           back();
         }}
-        onDelete={editing ? () => (void store.removeJournal(editing.id), home()) : undefined}
+        onDelete={editing ? () => (trashed(editing.id), home()) : undefined}
       />
     );
   } else if (view.kind === "settings") {
     main = <Settings me={me} store={store} onBack={home} onAccount={(section) => onOpenSecurity(section, "settings")} />;
   } else if (view.kind === "calendar") {
-    main = <Calendar key={view.focus ?? "now"} store={store} today={today} focus={view.focus} onOpen={openDay} />;
+    main = (
+      <Calendar key={(view.focus ?? "now") + view.journal} initialJournal={view.journal} store={store} today={today} focus={view.focus} onOpen={openDay} />
+    );
   } else if (opened) {
     main = (
       <Editor
@@ -162,25 +190,38 @@ export function Desk({
         day={openedDay}
         onDay={(day) => setView({ kind: "page", id: opened.id, day })}
         onBack={() => setShowList(true)}
-        onDetails={() => show({ kind: "edit", id: opened.id })}
+        onDetails={() => setAction({ kind: "journal", id: opened.id })}
+        onEntry={(id) => setAction({ kind: "entry", id })}
+        onToday={() => openToday(opened.id)}
         onToggleSidebar={() => setSidebar(true)}
         sidebarOpen={sidebar}
       />
     );
   } else {
-    main = store.journals.length === 0 ? <Empty onDaily={() => show({ kind: "new", name: "Daily" })} onOwn={newJournal} /> : null;
+    main = onDesk.length === 0 ? <Empty onDaily={() => show({ kind: "new", name: "Daily" })} onOwn={newJournal} /> : null;
   }
 
   // The page's own bar has the back and show-sidebar buttons; other screens get them here.
   const bare = view.kind !== "page";
   // Words on the page in view, for the status bar.
-  const words = view.kind === "page" ? store.pages.filter((p) => p.data.journal === view.id && p.data.day === view.day).reduce((n, p) => n + wordCount(p.data.body), 0) : null;
-  const written = opened ? pageDays(store.pages.filter((p) => p.data.journal === opened.id).map((p) => p.data.day), localDay(today), false).length : null;
+  const words =
+    view.kind === "page"
+      ? store.pages.filter((p) => p.data.journal === view.id && p.data.day === view.day).reduce((n, p) => n + wordCount(p.data.body), 0)
+      : null;
+  const written = opened
+    ? pageDays(
+        store.pages.filter((p) => p.data.journal === opened.id).map((p) => p.data.day),
+        localDay(today),
+        false,
+      ).length
+    : null;
 
   return (
     <div className="enter-fade flex h-dvh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className={`sidebar-shell flex min-h-0 flex-col overflow-hidden max-md:flex-1 md:shrink-0 md:border-r md:border-hair ${sidebar ? "md:w-[260px]" : "md:w-0 md:border-r-0"} ${showList ? "" : "max-md:hidden"}`}>
+        <div
+          className={`sidebar-shell flex min-h-0 flex-col overflow-hidden max-md:flex-1 md:shrink-0 md:border-r md:border-hair ${sidebar ? "md:w-[260px]" : "md:w-0 md:border-r-0"} ${showList ? "" : "max-md:hidden"}`}
+        >
           <div data-open={sidebar || phone} className="sidebar-slide flex min-h-0 flex-1 flex-col md:w-[260px] md:shrink-0">
             <Sidebar
               store={store}
@@ -190,12 +231,14 @@ export function Desk({
               activeDay={openedDay}
               onToday={goToday}
               onCalendar={() => show({ kind: "calendar" })}
-              onSearch={() => setSearching(true)}
+              onSearch={search}
+              onTrash={() => setAction({ kind: "trash", id: "" })}
+              onBrowse={browse}
               onSettings={() => show({ kind: "settings" })}
               onNew={newJournal}
               onOpenJournal={openJournal}
               onOpenDay={openDay}
-              onDetails={(id) => show({ kind: "edit", id })}
+              onDetails={(id) => setAction({ kind: "journal", id })}
               onCollapse={() => setSidebar(false)}
             />
           </div>
@@ -226,7 +269,47 @@ export function Desk({
         onLogout={onLogout}
       />
 
-      {searching && <Search store={store} today={today} onClose={() => setSearching(false)} onOpen={openDay} onGoto={(day) => show({ kind: "calendar", focus: day })} />}
+      {action && (
+        <Actions
+          key={action.id}
+          action={action}
+          store={store}
+          close={() => setAction(null)}
+          open={openDay}
+          browse={browse}
+          details={details}
+          home={home}
+          today={openToday}
+          trashed={trashed}
+        />
+      )}
+      {undo && store.trash.some((item) => item.id === undo) && (
+        <div role="status" className="fixed bottom-14 left-1/2 z-40 flex w-max max-w-[90vw] -translate-x-1/2 gap-4 bg-ink px-4 py-3 text-sm text-paper">
+          {notice || "Moved to Trash"}
+          {!notice && (
+            <button
+              className="underline"
+              onClick={() => {
+                const err = store.restore(undo);
+                if (err) setNotice(err);
+                else setUndo("");
+              }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+      {searching && (
+        <Search
+          initial={filter}
+          store={store}
+          today={today}
+          onClose={() => setSearching(false)}
+          onOpen={openDay}
+          onGoto={(day) => show({ kind: "calendar", focus: day })}
+        />
+      )}
     </div>
   );
 }
@@ -275,12 +358,22 @@ function StatusBar({
       )}
       <span className="min-w-0 flex-1" />
       {!me.user.recovery_key_set && (
-        <button type="button" onClick={onRecovery} title="If you forget your password, your journals are lost without a recovery key." className="flex items-center gap-2 bg-ink px-2.5 text-paper">
+        <button
+          type="button"
+          onClick={onRecovery}
+          title="If you forget your password, your journals are lost without a recovery key."
+          className="flex items-center gap-2 bg-ink px-2.5 text-paper"
+        >
           <Icon name="key" />
           <span className="max-sm:sr-only">No recovery key</span>
         </button>
       )}
-      <button type="button" onClick={onPlan} title={`${plan.name} plan. Open plan and storage.`} className="flex items-center gap-2 px-2.5 text-muted hover:bg-hair/60 hover:text-ink">
+      <button
+        type="button"
+        onClick={onPlan}
+        title={`${plan.name} plan. Open plan and storage.`}
+        className="flex items-center gap-2 px-2.5 text-muted hover:bg-hair/60 hover:text-ink"
+      >
         <Icon name="disk" />
         {formatBytes(plan.storage_used_bytes)} of {formatBytes(plan.storage_limit_bytes)}
       </button>
@@ -297,7 +390,13 @@ function StatusBar({
           </option>
         ))}
       </select>
-      <button type="button" onClick={onLogout} title={`Log out ${me.user.email}`} aria-label="Log out" className="flex w-9 shrink-0 items-center justify-center text-muted hover:bg-hair/60 hover:text-ink">
+      <button
+        type="button"
+        onClick={onLogout}
+        title={`Log out ${me.user.email}`}
+        aria-label="Log out"
+        className="flex w-9 shrink-0 items-center justify-center text-muted hover:bg-hair/60 hover:text-ink"
+      >
         <Icon name="logout" />
       </button>
     </footer>

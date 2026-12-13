@@ -126,11 +126,11 @@ export function JournalForm({
             <div role="alert" className="flex flex-col gap-3 border border-ink bg-side px-3.5 py-3 text-[13px] leading-[1.5]">
               <p>
                 Delete <strong>{start.name || "this journal"}</strong>
-                {used > 0 ? ` and its ${used} ${used === 1 ? "page" : "pages"}` : ""} from every device? This can't be undone.
+                {used > 0 ? ` and its ${used} ${used === 1 ? "page" : "pages"}` : ""} and move them to Trash? You can restore them later.
               </p>
               <div className="flex gap-2">
                 <ToolButton primary type="button" onClick={onDelete}>
-                  Delete it
+                  Move to trash
                 </ToolButton>
                 <ToolButton type="button" onClick={() => setConfirming(false)}>
                   Keep it

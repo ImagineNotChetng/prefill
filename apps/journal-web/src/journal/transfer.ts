@@ -1,5 +1,5 @@
 /** Export to Markdown and files, and import from dated text files. Pure, so it can be tested. */
-import { strokePath } from "./media.ts";
+import { inks, strokePath } from "./media.ts";
 import type { FileRec, Page, Stroke } from "./types";
 
 // ── Markdown
@@ -57,7 +57,9 @@ export function pageMarkdown(pages: Page[], files: Map<string, FileRec>): string
 /** A doodle as a standalone SVG, drawn on a page 600 pixels wide. */
 export function doodleSvg(strokes: Stroke[], width = 600): string {
   const height = Math.max(100, ...strokes.flatMap((s) => s.pts.filter((_, i) => i % 2))) + 20;
-  const paths = strokes.map((s) => `<path d="${strokePath(s, width)}" fill="none" stroke="#0b0b0b" stroke-width="${s.w}" stroke-linecap="square"/>`).join("");
+  const paths = strokes
+    .map((s) => `<path d="${strokePath(s, width)}" fill="none" stroke="${s.ink ? inks[s.ink] : "#0b0b0b"}" stroke-width="${s.w}" stroke-linecap="square"/>`)
+    .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">${paths}</svg>\n`;
 }
 

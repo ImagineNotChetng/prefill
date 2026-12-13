@@ -1,3 +1,6 @@
+import { Glyph } from "./Glyph";
+import { Dialog } from "./Dialog";
+import { destinationError } from "../journal/entries";
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type TouchEvent } from "react";
 import { caretAfter, createHistory, type Change } from "../journal/history";
 import type { AddProblem } from "../journal/store";
@@ -5,6 +8,7 @@ import { clock, dayToDate, localDay, pageDate, pageDays, PEN_LABEL, promptFor } 
 import type { Journals } from "../journal/store";
 import { MAX_PRINTS, PENS, type Entry, type Page, type Pen, type Stroke } from "../journal/types";
 import { IconBtn } from "../ui";
+
 import { DoodleLayer, type DrawTool } from "./Doodle";
 import { PrintLayer } from "./Prints";
 import { journalTitle, shortDay } from "./Sidebar";
@@ -41,6 +45,8 @@ export function Editor({
   onDay,
   onBack,
   onDetails,
+  onEntry,
+  onToday,
   onToggleSidebar,
   sidebarOpen,
 }: {
@@ -51,6 +57,8 @@ export function Editor({
   /** Phones only: back to the list. */
   onBack: () => void;
   onDetails: () => void;
+  onEntry: (id: string) => void;
+  onToday: () => void;
   onToggleSidebar: () => void;
   sidebarOpen: boolean;
 }) {
@@ -73,6 +81,18 @@ export function Editor({
     todayWritable,
   );
 
+  // A previously unwritten date is a draft until the first edit.
+  if (day && !days.includes(day) && !destinationError(entry, day, today, store.pages)) {
+    days.push(day);
+    days.sort();
+  }
+  const [panel, setPanel] = useState<"Insert" | "Go to date" | "Removed attachments" | null>(null);
+  const [jump, setJump] = useState(today);
+  const [promptOffset, setPromptOffset] = useState(0);
+  const [size, setSize] = useState(2);
+  const [ink, setInk] = useState<Stroke["ink"]>();
+  const [retry, setRetry] = useState<File[]>([]);
+  const [savingFiles, setSavingFiles] = useState(false);
   const asked = day ? days.indexOf(day) : -1;
   const index = asked < 0 ? days.length - 1 : asked;
   const [turn, setTurn] = useState<"next" | "back" | null>(null);
@@ -112,12 +132,25 @@ export function Editor({
     if (!canWrite || !files.length) return;
     setProblems([]);
     const width = sheet.current?.clientWidth ?? 600;
-    setProblems(await store.addFiles(id, right, files, width));
+    setSavingFiles(true);
+    try {
+      const errors = await store.addFiles(id, right, files, width);
+      setProblems(errors);
+      setRetry(files.filter((f) => errors.some((e) => e.name === f.name)));
+    } finally {
+      setSavingFiles(false);
+    }
   };
-  const pickFiles = () => {
+  const pickFiles = (accept = "*/*", camera = false) => {
     if (!canWrite) return;
     if (prints.length >= MAX_PRINTS) return setProblems([{ name: "This page", why: `A page holds ${MAX_PRINTS} prints. Take one off to add another.` }]);
-    picker.current?.click();
+    if (picker.current) {
+      picker.current.accept = accept;
+      if (camera) picker.current.setAttribute("capture", "environment");
+      else picker.current.removeAttribute("capture");
+      picker.current.multiple = !camera;
+      picker.current.click();
+    }
   };
   const onDrop = (e: DragEvent) => {
     setDropping(false);
@@ -174,6 +207,7 @@ export function Editor({
   keys.current = { go, setPen, index, setDraw, pickFiles, draw, canWrite };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal="true"]')) return;
       // Cmd or Ctrl Z undoes, with Shift (or Ctrl Y) redoes. Other fields, like a caption, keep their own.
       const key = e.key.toLowerCase();
       if ((e.metaKey || e.ctrlKey) && !e.altKey && (key === "z" || key === "y")) {
@@ -224,7 +258,10 @@ export function Editor({
   const of = j.pages ? ` of ${j.pages}` : "";
   const page = rightPages[0]?.data;
   // A page grows to hold whatever is stuck or drawn low down on it.
-  const low = page ? Math.max(0, ...(page.prints ?? []).map((p) => p.y + 360), ...(page.doodle ?? []).flatMap((s) => s.pts.filter((_, i) => i % 2).map((y) => y + 80))) : 0;
+  const low = page
+    ? Math.max(0, ...(page.prints ?? []).map((p) => p.y + 360), ...(page.doodle ?? []).flatMap((s) => s.pts.filter((_, i) => i % 2).map((y) => y + 80)))
+    : 0;
+  const jumpError = mine.some((p) => p.data.day === jump) ? "" : destinationError(entry, jump, today, store.pages);
   const heading = right ? dayToDate(right).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "";
 
   return (
@@ -242,8 +279,16 @@ export function Editor({
           <button type="button" onClick={onDetails} title="Journal details" className="min-w-0 truncate text-muted hover:text-ink">
             {journalTitle(j)}
           </button>
-          <span className="text-muted max-sm:hidden">/</span>
-          <span className="font-medium max-sm:hidden">{right ? shortDay(right) : ""}</span>
+          <button
+            onClick={() => {
+              setJump(right ?? today);
+              setPanel("Go to date");
+            }}
+            className="shrink-0 font-medium hover:underline"
+            aria-label="Go to date"
+          >
+            {right ? shortDay(right) : "Date"} ▾
+          </button>
         </p>
         <IconBtn icon="chevron-left" label="Previous page" disabled={index <= 0} onClick={() => go(index - 1)} />
         <span className="px-1 font-mono text-[12px] whitespace-nowrap text-muted max-lg:hidden">
@@ -251,31 +296,19 @@ export function Editor({
           {of}
         </span>
         <IconBtn icon="chevron-right" label="Next page" disabled={index >= days.length - 1} onClick={() => go(index + 1)} />
-        {canWrite && (
-          <div className="flex items-center gap-1 max-md:w-full max-md:justify-end max-md:border-t max-md:border-hair">
-            <span aria-hidden className="mx-1 h-4 w-px bg-hair max-md:hidden" />
-            <IconBtn icon="undo" label="Undo (Ctrl or Cmd Z)" disabled={!history.canUndo(right)} onClick={() => rewind("undo")} />
-            <IconBtn icon="undo" label="Redo (Shift Ctrl or Cmd Z)" disabled={!history.canRedo(right)} onClick={() => rewind("redo")} className="[&>svg]:-scale-x-100" />
-            <select
-              aria-label="Pen (keys 1 to 5)"
-              title="Pen (keys 1 to 5)"
-              value={pen}
-              onChange={(e) => (setPen(e.target.value as Pen), area.current?.focus())}
-              className="h-7 cursor-pointer border-0 bg-transparent px-1 text-[13px] hover:bg-hair/60 pointer-coarse:h-10"
-            >
-              {PENS.map((p) => (
-                <option key={p} value={p}>
-                  {PEN_LABEL[p]}
-                </option>
-              ))}
-            </select>
-            <IconBtn icon="pen" label="Doodle (D)" pressed={draw === "doodle"} onClick={() => setDraw(draw === "doodle" ? null : "doodle")} />
-            <IconBtn icon="eraser" label="Eraser (E)" pressed={draw === "eraser"} onClick={() => setDraw(draw === "eraser" ? null : "eraser")} />
-            <IconBtn icon="image" label={`Add a photo or file, P (${prints.length} of ${MAX_PRINTS} on this page)`} disabled={prints.length >= MAX_PRINTS} onClick={pickFiles} />
-          </div>
+        {writable && right !== today && (
+          <button className="action" onClick={onToday}>
+            Today
+          </button>
+        )}
+        {rightPages[0] && (
+          <button className="h-10 px-2 text-sm" aria-label="Entry options" onClick={() => onEntry(rightPages[0].id)}>
+            {page?.starred ? "★ " : ""}•••
+          </button>
         )}
         <input
           ref={picker}
+          aria-label="Add attachment"
           type="file"
           multiple
           hidden
@@ -288,6 +321,183 @@ export function Editor({
         />
       </header>
 
+      {canWrite && (
+        <div className="relative z-20 my-3">
+          <div className="tool-dock" role="toolbar" aria-label="Journal tools">
+            <button
+              aria-label="Write"
+              title="Write"
+              aria-pressed={!draw}
+              onClick={() => {
+                setDraw(null);
+                area.current?.focus();
+              }}
+            >
+              <Glyph name="text" />
+              <span className="max-md:hidden">Write</span>
+            </button>
+            <button aria-label="Draw" title="Draw (D)" aria-pressed={draw === "doodle"} onClick={() => setDraw("doodle")}>
+              <Glyph name="pen" />
+              <span className="max-md:hidden">Draw</span>
+            </button>
+            <button aria-label="Erase" title="Erase (E)" aria-pressed={draw === "eraser"} onClick={() => setDraw("eraser")}>
+              <Glyph name="eraser" />
+            </button>
+            <i />
+            <button aria-label="Insert" title="Insert" className="insert-tool" onClick={() => setPanel("Insert")}>
+              <Glyph name="insert" />
+              <span>Insert</span>
+            </button>
+            <i />
+            <button aria-label="Undo" title="Undo" disabled={!history.canUndo(right)} onClick={() => rewind("undo")}>
+              <Glyph name="undo" />
+            </button>
+            <button aria-label="Redo" title="Redo" disabled={!history.canRedo(right)} onClick={() => rewind("redo")}>
+              <Glyph name="redo" />
+            </button>
+            {!draw && (
+              <>
+                <i />
+                <select aria-label="Writing pen" value={pen} onChange={(e) => setPen(e.target.value as Pen)}>
+                  {PENS.map((p) => (
+                    <option key={p} value={p}>
+                      {PEN_LABEL[p]}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+          </div>
+          {draw === "doodle" && (
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
+              <label>
+                Width{" "}
+                <select className="h-9 border border-hair bg-paper px-1" value={size} onChange={(e) => setSize(Number(e.target.value))}>
+                  {[1, 2, 4, 6].map((w) => (
+                    <option key={w} value={w}>
+                      {w} px
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Ink{" "}
+                <select
+                  className="h-9 border border-hair bg-paper px-1"
+                  value={ink ?? ""}
+                  onChange={(e) => setInk((e.target.value || undefined) as Stroke["ink"])}
+                >
+                  <option value="">Default</option>
+                  <option value="blue">Blue</option>
+                  <option value="red">Red</option>
+                  <option value="green">Green</option>
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
+      )}
+      {panel === "Go to date" && (
+        <Dialog title={panel} close={() => setPanel(null)}>
+          <form
+            className="grid gap-3 p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!jumpError) {
+                onDay(jump);
+                setPanel(null);
+              }
+            }}
+          >
+            <label>
+              Date
+              <input type="date" required max={today} value={jump} onChange={(e) => setJump(e.target.value)} />
+            </label>
+            {jumpError && <p role="alert">{jumpError}</p>}
+            <button className="action primary" disabled={!!jumpError}>
+              Open date
+            </button>
+          </form>
+        </Dialog>
+      )}
+      {panel === "Insert" && (
+        <Dialog title="Insert" close={() => setPanel(null)}>
+          {[
+            ["Photo", "image/*"],
+            ["Camera", "image/*"],
+            ["Video", "video/*"],
+            ["Audio", "audio/*"],
+            ["File", "*/*"],
+          ].map(([label, accept]) => (
+            <button
+              key={label}
+              className="choice"
+              disabled={savingFiles || prints.length >= MAX_PRINTS}
+              onClick={() => {
+                setPanel(null);
+                setDraw(null);
+                pickFiles(accept, label === "Camera");
+              }}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            className="choice border-t border-hair"
+            onClick={() => {
+              if (j.prompts) setPromptOffset((x) => x + 1);
+              store.editJournal(id, { prompts: true });
+              setPanel(null);
+              setDraw(null);
+            }}
+          >
+            Writing prompt
+          </button>
+          {!!page?.removed?.length && (
+            <button className="choice" onClick={() => setPanel("Removed attachments")}>
+              Removed attachments ({page.removed.length})
+            </button>
+          )}
+          <p className="p-4 text-xs text-muted">
+            {prints.length} of {MAX_PRINTS} attachments used. Drag a print to move it. Select it to resize, tilt or add a caption.
+          </p>
+        </Dialog>
+      )}
+      {panel === "Removed attachments" && (
+        <Dialog title={panel} close={() => setPanel(null)}>
+          {page?.removed?.map((x) => (
+            <div key={x.file} className="space-y-2 p-4">
+              <p>{store.files.get(x.file)?.data.name}</p>
+              <button
+                className="action"
+                disabled={prints.length >= MAX_PRINTS}
+                onClick={() => {
+                  store.restorePrint(rightPages[0].id, x.file);
+                  setPanel(null);
+                }}
+              >
+                Restore
+              </button>
+              <button
+                className="action"
+                onClick={() => {
+                  if (confirm("Delete this removed attachment permanently?")) {
+                    void store.discardPrint(rightPages[0].id, x.file);
+                    setPanel(null);
+                  }
+                }}
+              >
+                Delete permanently
+              </button>
+            </div>
+          ))}
+        </Dialog>
+      )}
+      {savingFiles && (
+        <p role="status" className="text-center text-xs">
+          Saving attachments…
+        </p>
+      )}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <article
           ref={sheet}
@@ -307,10 +517,13 @@ export function Editor({
           {right ? (
             <>
               <h1 className="flex h-12 items-baseline text-[26px] font-semibold tracking-[-0.02em]">{heading}</h1>
-              {j.prompts && right === today && canWrite && (
+              {j.prompts && canWrite && (
                 <p className="group text-[13.5px] leading-8 text-muted">
-                  {promptFor(right)}{" "}
-                  <button type="button" onClick={() => store.editJournal(id, { prompts: false })} className="underline opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100">
+                  {promptFor(right, promptOffset)}{" "}
+                  <button className="underline" onClick={() => setPromptOffset((n) => n + 1)}>
+                    Another prompt
+                  </button>{" "}
+                  <button type="button" onClick={() => store.editJournal(id, { prompts: false })} className="underline">
                     Hide prompts
                   </button>
                 </p>
@@ -320,6 +533,7 @@ export function Editor({
                   ref={area}
                   key={right}
                   autoFocus={right === today}
+                  readOnly={!!draw}
                   aria-label={right === today ? "Today's entry" : `Entry for ${pageDate(right)}`}
                   className={`ink ink-${pen}`}
                   value={page?.body ?? ""}
@@ -339,12 +553,17 @@ export function Editor({
                 strokes={page?.doodle ?? []}
                 tool={canWrite ? draw : null}
                 editable={canWrite}
+                size={size}
+                ink={ink}
                 penAlways
                 onChange={(value: Stroke[]) => write({ field: "doodle", value })}
               />
               <PrintLayer key={`p-${right}`} store={store} journal={id} day={right} prints={prints} colour={j.colour} editable={canWrite && !draw} />
               {dropping && (
-                <div aria-hidden className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center border-2 border-dashed border-ink bg-paper/70 font-mono text-[13px]">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center border-2 border-dashed border-ink bg-paper/70 font-mono text-[13px]"
+                >
                   Drop to add it to this page
                 </div>
               )}
@@ -355,6 +574,11 @@ export function Editor({
                       <span className="font-medium">{p.name}:</span> {p.why}
                     </p>
                   ))}
+                  {!!retry.length && (
+                    <button type="button" className="action mr-3" onClick={() => void add(retry)}>
+                      Retry
+                    </button>
+                  )}
                   <button type="button" onClick={() => setProblems([])} className="mt-1 underline">
                     Dismiss
                   </button>

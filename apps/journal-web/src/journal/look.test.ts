@@ -114,3 +114,31 @@ test("search terms, matching and snippets", () => {
   assert.equal(firstLine("one two three four five", 12), "one two…");
   assert.equal(firstLine("\nFirst line\nsecond"), "First line");
 });
+
+import { destinationError, entryText } from "./entries.ts";
+import type { Entry, Journal, Page } from "./types.ts";
+
+test("entry destinations protect existing writing and enforce real local days and volume limits", () => {
+  const j = { id: "daily", data: { pages: 96 } } as Entry<Journal>;
+  const today = "2026-03-01";
+  const page = { id: "first", data: { day: today, journal: j.id } } as Entry<Page>;
+  assert.match(destinationError(j, today, today, [page]), /already/);
+  assert.equal(destinationError(j, today, today, [page], page.id), "");
+  assert.match(destinationError(j, "2026-02-29", today, []), /previous/);
+  assert.match(destinationError(j, "2026-03-02", today, []), /previous/);
+  const full = Array.from({ length: 96 }, (_, i) => ({ id: String(i), data: { journal: j.id, day: localDay(new Date(2025, 0, i + 1)) } }) as Entry<Page>);
+  assert.match(destinationError(j, today, today, full), /full/);
+  assert.equal(destinationError(j, today, today, full, "0"), "");
+  full[0].data.trashed = 1;
+  assert.equal(destinationError(j, today, today, full), "");
+  j.data.shelved = 1;
+  assert.match(destinationError(j, today, today, []), /desk/);
+});
+
+test("journal search includes attached filenames and captions and skips removed prints", () => {
+  const page = { body: "Walk", prints: [{ file: "leaf", caption: "Oak" }], removed: [{ file: "private" }] } as Page;
+  assert.equal(
+    entryText(page, (id) => id + ".png"),
+    "Walk Oak leaf.png",
+  );
+});

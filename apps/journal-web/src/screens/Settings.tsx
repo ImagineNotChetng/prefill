@@ -156,7 +156,7 @@ function Switch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void
 }
 
 /** Everything, saved by this device: Markdown, one file per day, plus the original files. */
-function ExportAll({ store }: { store: Journals }) {
+export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; journal?: string; day?: string }) {
   const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false });
 
   async function run() {
@@ -166,18 +166,21 @@ function ExportAll({ store }: { store: Journals }) {
     const used = new Set<string>();
     const text = (name: string, body: string, date: Date) => entries.push({ name, date, load: async () => enc.encode(body) });
     for (const j of store.journals) {
+      if (journal && journal !== j.id) continue;
       let folder = safeName(`${j.data.name}${j.data.volume > 1 ? ` vol ${j.data.volume}` : ""}`);
       while (used.has(folder)) folder += " (2)";
       used.add(folder);
       const byDay = new Map<string, Entry<Page>[]>();
-      for (const p of store.pages) if (p.data.journal === j.id) byDay.set(p.data.day, [...(byDay.get(p.data.day) ?? []), p]);
+      for (const p of store.pages)
+        if (p.data.journal === j.id && (!onlyDay || p.data.day === onlyDay)) byDay.set(p.data.day, [...(byDay.get(p.data.day) ?? []), p]);
       for (const [day, list] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
         const pages = list.sort((a, b) => a.data.created - b.data.created).map((p) => p.data);
         const recs = new Map<string, FileRec>();
-        for (const p of pages) for (const x of p.prints ?? []) {
-          const f = store.files.get(x.file);
-          if (f) recs.set(x.file, f.data);
-        }
+        for (const p of pages)
+          for (const x of p.prints ?? []) {
+            const f = store.files.get(x.file);
+            if (f) recs.set(x.file, f.data);
+          }
         const date = new Date(pages[0].updated);
         text(`${folder}/${day}.md`, pageMarkdown(pages, recs), date);
         let n = 0;
@@ -195,7 +198,9 @@ function ExportAll({ store }: { store: Journals }) {
     }
     if (!entries.length) return setState({ busy: false, note: "There's nothing to export yet." });
     try {
-      const out = await saveAll(entries, `prefill-journal-${new Date().toISOString().slice(0, 10)}`, (done, total) => setState({ busy: true, note: `Saving ${Math.min(done + 1, total)} of ${total}. Keep this tab open.` }));
+      const out = await saveAll(entries, `prefill-journal-${new Date().toISOString().slice(0, 10)}`, (done, total) =>
+        setState({ busy: true, note: `Saving ${Math.min(done + 1, total)} of ${total}. Keep this tab open.` }),
+      );
       setState({ busy: false, note: savedNote(out) });
     } catch {
       setState({ busy: false, note: "Couldn't write the files. Check the space on your disk and try again." });
@@ -203,7 +208,10 @@ function ExportAll({ store }: { store: Journals }) {
   }
 
   return (
-    <Row label="Export everything" hint="Markdown, one file per day, plus the original photos and files, into a folder or as zips. Decrypted on this device.">
+    <Row
+      label={onlyDay ? "Export entry" : journal ? "Export journal" : "Export everything"}
+      hint="Markdown, one file per day, plus the original photos and files, into a folder or as zips. Decrypted on this device."
+    >
       <div className="flex flex-col items-start gap-1.5 sm:items-end">
         <ToolButton onClick={run} disabled={state.busy}>
           {state.busy ? "Exporting…" : "Export"}

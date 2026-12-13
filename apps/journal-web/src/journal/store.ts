@@ -1,3 +1,4 @@
+import {destinationError} from "./entries";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { api, ApiError, errorMessage } from "../api";
 import { vault } from "../crypto/client";
@@ -245,7 +246,7 @@ export function useJournals() {
     if (!j.pages || j.shelved) return id;
     const day = localDay(today);
     const days = new Set<string>();
-    for (const e of entries.current.values()) if (isPage(e) && e.data.journal === id) days.add(e.data.day);
+    for (const e of entries.current.values()) if (isPage(e) && !e.data.trashed && e.data.journal === id) days.add(e.data.day);
     if (days.size < j.pages || days.has(day)) return id;
     const next = create({ ...j, volume: j.volume + 1, series: j.series ?? id, shelved: undefined, created: Date.now() });
     editJournal(id, { shelved: Date.now() });
@@ -254,7 +255,7 @@ export function useJournals() {
 
   /** Write a day's page: the first change makes the page, later ones edit it. */
   function writePage(journal: string, day: string, patch: { body?: string; pen?: Pen; prints?: Print[]; doodle?: Stroke[] }): string {
-    const have = [...entries.current.values()].find((e): e is Entry<Page> => isPage(e) && e.data.journal === journal && e.data.day === day);
+    const have = pageFor(journal, day);
     if (have) {
       edit<Page>(have.id, (p) => ({ ...p, ...patch, updated: Date.now() }));
       return have.id;
@@ -263,7 +264,9 @@ export function useJournals() {
   }
 
   const pageFor = (journal: string, day: string) =>
-    [...entries.current.values()].find((e): e is Entry<Page> => isPage(e) && e.data.journal === journal && e.data.day === day);
+    [...entries.current.values()]
+      .filter((e): e is Entry<Page> => isPage(e) && !e.data.trashed && e.data.journal === journal && e.data.day === day)
+      .sort((a, b) => a.data.created - b.data.created)[0];
 
   /** Change the prints on a day's page. */
   function setPrints(journal: string, day: string, change: (prints: Print[]) => Print[]) {
@@ -344,9 +347,22 @@ export function useJournals() {
 
   /** Take a print off a page. Its file goes too, unless another copy of the page still shows it. */
   function removePrint(journal: string, day: string, file: string) {
-    setPrints(journal, day, (ps) => ps.filter((p) => p.file !== file));
-    const used = [...entries.current.values()].some((e) => isPage(e) && e.data.prints?.some((p) => p.file === file));
-    if (!used) void remove([file]);
+    const page = pageFor(journal, day);
+    const print = page?.data.prints?.find((p) => p.file === file);
+    if (!page || !print || developing.current.has(file)) return;
+    edit<Page>(page.id, (p) => ({ ...p, prints: p.prints?.filter((x) => x.file !== file), removed: [...(p.removed ?? []), print] }));
+  }
+  function restorePrint(id: string, file: string) {
+    edit<Page>(id, (p) => {
+      const print = p.removed?.find((x) => x.file === file);
+      if (!print || (p.prints?.length ?? 0) >= MAX_PRINTS) return p;
+      return { ...p, prints: [...(p.prints ?? []), print], removed: p.removed?.filter((x) => x.file !== file) };
+    });
+  }
+  async function discardPrint(id: string, file: string) {
+    edit<Page>(id, (p) => ({ ...p, removed: p.removed?.filter((x) => x.file !== file) }));
+    await flush(id);
+    if (!dirty.current.has(id)) await removeUnused([file]);
   }
 
   /** Give a deleted file's room back. If the bucket can't be reached it is remembered and retried. */
@@ -379,21 +395,68 @@ export function useJournals() {
         if (external) void freeBlob(id);
       } catch (e) {
         setState({ save: { kind: "error", message: errorMessage(e) } });
-        await pull().catch(() => {}); // put back whatever the server still has
+        if (!entries.current.has(id)) entries.current.set(id, entry);
+        await pull().catch(() => {});
+        return false;
       }
     }
+    return true;
   }
 
-  /** A journal and every page in it. */
-  const removeJournal = (id: string) => {
-    const pages = [...entries.current.values()].filter((e): e is Entry<Page> => isPage(e) && e.data.journal === id);
-    const files = pages.flatMap((p) => p.data.prints?.map((x) => x.file) ?? []);
-    return remove([id, ...pages.map((p) => p.id), ...files]);
-  };
-
   const all = [...entries.current.values()];
-  const journals = all.filter(isJournal).sort((a, b) => a.data.created - b.data.created);
-  const pages: Entry<Page>[] = all.filter(isPage);
+  const allJournals = all.filter(isJournal);
+  const allPages = all.filter(isPage);
+  const journals = allJournals.filter((j) => !j.data.trashed).sort((a, b) => a.data.created - b.data.created);
+  const active = new Set(journals.map((j) => j.id));
+  const pages = allPages.filter((p) => !p.data.trashed && active.has(p.data.journal));
+  const trash = [...allJournals.filter((j) => j.data.trashed), ...allPages.filter((p) => p.data.trashed && active.has(p.data.journal))];
+  const printsOf = (p: Page) => [...(p.prints ?? []), ...(p.removed ?? [])];
+  async function removeUnused(files: string[]) {
+    const used = new Set([...entries.current.values()].filter(isPage).flatMap((p) => printsOf(p.data).map((x) => x.file)));
+    await remove([...new Set(files)].filter((id) => !used.has(id)));
+  }
+  async function purge(id: string) {
+    const item = entries.current.get(id);
+    if (!item || !(isJournal(item) || isPage(item)) || !item.data.trashed) return;
+    const targets = isPage(item) ? [item] : allPages.filter((p) => p.data.journal === id);
+    const files = targets.flatMap((p) => printsOf(p.data).map((x) => x.file));
+    await flushAll();
+    if (dirty.current.size || !item.data.trashed) return;
+    if (await remove([...new Set([...targets.map((p) => p.id), id])])) await removeUnused(files);
+  }
+  function relocate(id: string, journal: string, day: string, copy: boolean) {
+    const source = entries.current.get(id);
+    if (!source || !isPage(source) || source.data.trashed) return false;
+    if (
+      destinationError(
+        journals.find((j) => j.id === journal),
+        day,
+        localDay(new Date()),
+        pages,
+        copy ? undefined : id,
+      )
+    )
+      return false;
+    const next = { ...source.data, journal, day, updated: Date.now() };
+    if (copy) create({ ...next, starred: false, removed: undefined, created: Date.now() });
+    else edit<Page>(id, () => next);
+    return true;
+  }
+  function restore(id: string, journal?: string, day?: string) {
+    const item = entries.current.get(id);
+    if (!item) return;
+    if (isPage(item)) {
+      const issue = destinationError(
+        journals.find((j) => j.id === (journal ?? item.data.journal)),
+        day ?? item.data.day,
+        localDay(new Date()),
+        pages,
+      );
+      if (issue) return issue;
+      return edit<Page>(id, (p) => ({ ...p, journal: journal ?? p.journal, day: day ?? p.day, trashed: undefined }));
+    }
+    edit<Journal | Page>(id, (p) => ({ ...p, trashed: undefined }));
+  }
   const files = new Map(all.filter(isFile).map((e) => [e.id, e as Entry<FileRec>]));
   const settingsEntry = all.filter(isSettings).sort((a, b) => b.data.updated - a.data.updated)[0];
   const settings: Settings = { ...DEFAULT_SETTINGS, ...settingsEntry?.data };
@@ -434,7 +497,14 @@ export function useJournals() {
     setPrints,
     addFiles,
     removePrint,
-    removeJournal,
+    restorePrint,
+    discardPrint,
+    trash,
+    restore,
+    purge,
+    relocate,
+    star: (id: string) => edit<Page>(id, (p) => ({ ...p, starred: !p.starred })),
+    moveToTrash: (id: string) => edit<Journal | Page>(id, (p) => ({ ...p, trashed: Date.now() })),
   };
 }
 

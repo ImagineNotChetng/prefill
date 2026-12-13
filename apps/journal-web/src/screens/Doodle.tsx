@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { GRID, LINE, snap, touches, strokePath } from "../journal/media";
 import type { Stroke } from "../journal/types";
 
+import {inks} from "../journal/media";
 export type DrawTool = "doodle" | "eraser";
 
 /**
@@ -11,12 +12,16 @@ export type DrawTool = "doodle" | "eraser";
  */
 export function DoodleLayer({
   strokes,
+  size = LINE,
+  ink,
   tool,
   editable,
   penAlways,
   onChange,
 }: {
   strokes: Stroke[];
+  size?: number;
+  ink?: Stroke["ink"];
   tool: DrawTool | null;
   editable: boolean;
   /** Draw with a stylus whatever tool is picked. */
@@ -58,7 +63,7 @@ export function DoodleLayer({
     drawing.current = { mode, id: e.pointerId };
     svg.current?.setPointerCapture(e.pointerId);
     const p = at(e);
-    if (mode === "doodle") setLive([...strokes, { w: LINE, pts: [round(snap(p.x) / width), snap(p.y)] }]);
+    if (mode === "doodle") setLive([...strokes, { w: size, ink, pts: [round(snap(p.x) / width), snap(p.y)] }]);
     else setLive(strokes.filter((s) => !touches(s, width, p.x, p.y)));
   };
   penStart.current = (e) => {
@@ -113,7 +118,15 @@ export function DoodleLayer({
       onPointerCancel={up}
     >
       {shown.map((s, i) => (
-        <path key={i} d={strokePath(s, width)} fill="none" stroke="var(--color-ink)" strokeWidth={s.w} strokeLinecap="square" strokeLinejoin="miter" />
+        <path
+          key={i}
+          d={strokePath(s, width)}
+          fill="none"
+          stroke={s.ink ? inks[s.ink] : "var(--color-ink)"}
+          strokeWidth={s.w}
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+        />
       ))}
     </svg>
   );

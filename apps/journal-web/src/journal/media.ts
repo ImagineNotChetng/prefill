@@ -79,3 +79,5 @@ export function touches(s: Stroke, width: number, x: number, y: number, r = ERAS
   return false;
 }
 
+
+export const inks = { blue: "#5079cf", red: "#d95154", green: "#339572" };

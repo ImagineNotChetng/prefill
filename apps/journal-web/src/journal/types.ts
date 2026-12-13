@@ -13,6 +13,7 @@ export type PageCount = (typeof PAGE_COUNTS)[number];
 
 export type Journal = {
   type: "journal";
+  trashed?: number;
   name: string;
   cover: Cover;
   size: Size;
@@ -40,6 +41,9 @@ export type Journal = {
 /** One dated page. `day` is the local calendar date it belongs to, as YYYY-MM-DD. */
 export type Page = {
   type: "page";
+  trashed?: number;
+  starred?: boolean;
+  removed?: Print[];
   journal: string;
   day: string;
   body: string;
@@ -68,13 +72,13 @@ export const MAX_PRINTS = 4;
  * of the page's width (0 to 1); `y` is the top in pixels from the top of the page; `tilt` is degrees.
  * The caption doubles as the picture's alt text.
  */
-export type Print = { file: string; style: PrintStyle; stick: Stick; x: number; y: number; tilt: number; caption?: string };
+export type Print = { scale?: number; file: string; style: PrintStyle; stick: Stick; x: number; y: number; tilt: number; caption?: string };
 
 /**
  * A pencil line drawn on a page: points as [x, y] pairs flattened, x as a share of the page's
  * width and y in pixels from the top, so a drawing keeps its place when the page is wider or narrower.
  */
-export type Stroke = { w: number; pts: number[] };
+export type Stroke = { ink?: "blue"|"red"|"green"; w: number; pts: number[] };
 
 /** A file's bytes: inline as base64, or (`ext`) encrypted in object storage under the record's own id. */
 export type FileRec = { type: "file"; name: string; mime: string; size: number; data: string; ext?: boolean; created: number };

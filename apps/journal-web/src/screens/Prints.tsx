@@ -55,6 +55,32 @@ export function PrintLayer({
   const [picked, setPicked] = useState<string | null>(null);
   const [captioning, setCaptioning] = useState<string | null>(null);
   const phone = usePhone();
+  const [last, setLast] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!last) return;
+    const timer = setTimeout(() => setLast(""), 8000);
+    return () => clearTimeout(timer);
+  }, [last]);
+  const remove = (file: string) => {
+    if (store.developing.has(file)) return;
+    setPicked(null);
+    setLast(file);
+    store.removePrint(journal, day, file);
+  };
+  const page = store.pages.find((p) => p.data.journal === journal && p.data.day === day);
+  const download = async (file: string) => {
+    const rec = store.files.get(file)?.data;
+    if (!rec) return;
+    try {
+      const a = document.createElement("a");
+      a.href = await fileUrl(file, rec);
+      a.download = rec.name;
+      a.click();
+    } catch {
+      setError("Couldn’t download the file. Try again.");
+    }
+  };
 
   useLayoutEffect(() => {
     const el = layer.current;
@@ -95,7 +121,7 @@ export function PrintLayer({
               developing={store.developing.get(p.file)}
               day={day}
               width={width}
-              scale={scale}
+              scale={scale*(p.scale??1)}
               colour={colour}
               editable={editable}
               picked={picked === p.file}
@@ -107,14 +133,16 @@ export function PrintLayer({
                 change(p.file, { caption: caption.trim() || undefined });
               }}
               onChange={(patch) => change(p.file, patch)}
-              onRemove={() => (setPicked(null), store.removePrint(journal, day, p.file))}
+              onRemove={() => remove(p.file)}
             />
           </li>
         ))}
       </ul>
-      {editable && current && (
+      {last && page?.data.removed?.some(p=>p.file===last) && <div role="status" className="pointer-events-auto fixed bottom-16 left-1/2 z-40 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 bg-ink px-4 py-3 text-sm text-paper">Attachment removed <button className="underline" onClick={()=>{store.restorePrint(page.id,last);setLast("")}}>Undo</button></div>}
+      {error&&<button className="pointer-events-auto fixed bottom-14 z-40 bg-paper p-2" onClick={()=>setError("")}>{error}</button>}
+      {editable && current && !captioning && (
         <PrintBar
-          print={current}
+          print={current} onDownload={()=>void download(current.file)}
           phone={phone}
           onChange={(patch) => {
             change(current.file, patch);
@@ -123,7 +151,7 @@ export function PrintLayer({
             if (patch.stick) store.editJournal(journal, { stick: patch.stick });
           }}
           onCaption={() => setCaptioning(current.file)}
-          onRemove={() => (setPicked(null), store.removePrint(journal, day, current.file))}
+          onRemove={() => remove(current.file)}
           onDone={() => (setPicked(null), setCaptioning(null))}
         />
       )}
@@ -512,6 +540,7 @@ function CaptionInput({ initial, onDone }: { initial: string; onDone: (caption: 
 
 /** Restyle the picked print: next to it on a computer, a sheet from the bottom on a phone. */
 function PrintBar({
+  onDownload,
   print,
   phone,
   onChange,
@@ -525,10 +554,38 @@ function PrintBar({
   onCaption: () => void;
   onRemove: () => void;
   onDone: () => void;
+  onDownload: () => void;
 }) {
   const chip = (on: boolean) => `h-8 border border-ink px-2.5 text-[13px] font-medium ${on ? "bg-ink text-paper" : "bg-paper text-ink"}`;
   const groups = (
     <>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <label>
+          Size{" "}
+          <select className="h-9 border border-hair bg-paper px-1" value={print.scale ?? 1} onChange={(e) => onChange({ scale: Number(e.target.value) })}>
+            {[0.6, 0.8, 1, 1.2].map((k) => (
+              <option key={k} value={k}>
+                {Math.round(k * 100)}%
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Tilt{" "}
+          <input
+            className="w-20 align-middle accent-ink"
+            type="range"
+            min="-30"
+            max="30"
+            step="0.5"
+            value={print.tilt}
+            onChange={(e) => onChange({ tilt: Number(e.target.value) })}
+          />
+        </label>
+        <button className={chip(false)} onClick={onDownload}>
+          Download
+        </button>
+      </div>
       <fieldset className="flex flex-wrap items-center gap-1.5">
         <legend className={phone ? "mb-1.5 font-mono text-[12px] text-muted" : "sr-only"}>Print it as</legend>
         {PRINT_STYLES.map((s) => (
@@ -554,15 +611,15 @@ function PrintBar({
         data-print-bar
         role="dialog"
         aria-label="Print"
-        className="pointer-events-auto fixed inset-x-0 bottom-0 z-40 flex flex-col gap-4 border-t border-ink bg-paper px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] shadow-[0_-3px_0_var(--color-ink)]"
+        className="pointer-events-auto fixed inset-x-0 bottom-0 z-40 flex max-h-[60dvh] flex-col gap-3 overflow-auto border-t border-ink bg-paper px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] shadow-[0_-3px_0_var(--color-ink)]"
       >
         {groups}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button type="button" className={chip(false)} onClick={onCaption}>
             {print.caption ? "Edit caption" : "Add caption"}
           </button>
           <button type="button" className={chip(false)} onClick={onRemove}>
-            Take off the page
+            Remove
           </button>
           <button type="button" className={`${chip(true)} ml-auto`} onClick={onDone}>
             Done
@@ -576,8 +633,7 @@ function PrintBar({
       data-print-bar
       role="toolbar"
       aria-label="Print"
-      className="pointer-events-auto absolute z-30 flex flex-wrap items-center gap-3 border border-ink bg-paper px-2 py-1.5 shadow-[3px_3px_0_var(--color-ink)]"
-      style={{ left: `clamp(0px, ${print.x * 100}%, calc(100% - 520px))`, top: Math.max(0, print.y - 56) }}
+      className="pointer-events-auto fixed bottom-14 left-1/2 z-30 flex w-max max-w-[92vw] -translate-x-1/2 flex-wrap items-center gap-3 rounded-xl border border-hair bg-paper px-3 py-2 shadow-[3px_3px_0_var(--color-ink)]"
     >
       {groups}
       <button type="button" className={chip(false)} onClick={onCaption}>

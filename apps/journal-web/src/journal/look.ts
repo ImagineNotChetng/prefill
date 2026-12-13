@@ -116,11 +116,11 @@ const PROMPTS = [
 ];
 
 /** The same question for the same day on every device. */
-export function promptFor(day: string): string {
+export function promptFor(day: string, offset=0): string {
   const d = dayToDate(day);
   const start = new Date(d.getFullYear(), 0, 0);
   const n = Math.round((d.getTime() - start.getTime()) / 86400000);
-  return PROMPTS[n % PROMPTS.length];
+  return PROMPTS[(n+offset) % PROMPTS.length];
 }
 
 // ── browsing: the calendar, On this day and search. All of it runs on decrypted pages in the browser.

@@ -1,3 +1,4 @@
+import {destinationError} from "../journal/entries";
 import { useMemo, useState } from "react";
 import { currentRun, dayToDate, firstLine, localDay, longestRun, MONTH_NAMES, monthGrid, monthTitle, pageDate, wordCount } from "../journal/look";
 import type { Journals } from "../journal/store";
@@ -22,10 +23,26 @@ export function seriesList(journals: Entry<Journal>[]): { key: string; name: str
  * Browse by date, like a journal's contents page: a month grid where a dot means a page
  * was written, the day's first lines underneath, a year of squares, and On this day.
  */
-export function Calendar({ store, today, focus, onOpen }: { store: Journals; today: Date; focus?: string; onOpen: (journal: string, day: string) => void }) {
+export function Calendar({
+  store,
+  today,
+  focus,
+  initialJournal,
+  onOpen,
+}: {
+  initialJournal?: string;
+  store: Journals;
+  today: Date;
+  focus?: string;
+  onOpen: (journal: string, day: string) => void;
+}) {
   const todayKey = localDay(today);
   const weekStart = store.settings.weekStart;
-  const [filter, setFilter] = useState<string>("all");
+  const [filter, setFilter] = useState<string>(() => {
+    const j = store.journals.find((j) => j.id === initialJournal);
+    return j ? seriesOf(j) : "all";
+  });
+  const [target, setTarget] = useState(initialJournal);
   const [mode, setMode] = useState<"month" | "year">("month");
   const [selected, setSelected] = useState(focus ?? todayKey);
   const [month, setMonth] = useState(() => {
@@ -57,6 +74,8 @@ export function Calendar({ store, today, focus, onOpen }: { store: Journals; tod
   const shift = (n: number) =>
     mode === "month" ? setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1)) : setMonth(new Date(month.getFullYear() + n, month.getMonth(), 1));
 
+  const eligible = store.journals.filter((j) => (filter === "all" || seriesOf(j) === filter) && !destinationError(j, selected, todayKey, store.pages));
+  const destination = eligible.find((j) => j.id === target) ?? eligible[0];
   const monthKey = localDay(month).slice(0, 7);
   const inMonth = pages.filter((p) => p.data.day.startsWith(monthKey));
   const stats = {
@@ -110,37 +129,61 @@ export function Calendar({ store, today, focus, onOpen }: { store: Journals; tod
       )}
 
       <div className="flex flex-col gap-5">
-          {mode === "month" ? (
-            <MonthGrid month={month} today={todayKey} selected={selected} byDay={byDay} weekStart={weekStart} onPick={pick} />
-          ) : (
-            <YearGrid year={month.getFullYear()} today={todayKey} byDay={byDay} weekStart={weekStart} onPick={(d) => (pick(d), setMode("month"))} />
-          )}
-          {mode === "year" && (
-            <p className="font-mono text-[12px] text-muted">
-              {yearDays.length} {yearDays.length === 1 ? "day" : "days"} written in {yearKey} · longest run {longestRun(yearDays)} days · pick a square to see that day
-            </p>
-          )}
-          {mode === "month" && (
-            <section aria-label={pageDate(selected)} className="flex flex-col gap-2">
-              {(byDay.get(selected) ?? []).length === 0 ? (
-                <p className="font-mono text-[12.5px] text-muted">{pageDate(selected)} · nothing written</p>
-              ) : (
-                (byDay.get(selected) ?? []).map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => onOpen(p.data.journal, p.data.day)}
-                    className="flex flex-col gap-1 border-b border-hair px-1 py-3 text-left hover:bg-side"
-                  >
-                    <span className="font-mono text-[12px] text-muted">
-                      {pageDate(p.data.day)} · {nameOf(p)}
-                    </span>
-                    <span className="text-[14.5px] leading-[1.45]">{firstLine(p.data.body) || "Nothing written yet."}</span>
-                  </button>
-                ))
-              )}
-            </section>
-          )}
+        {mode === "month" ? (
+          <MonthGrid month={month} today={todayKey} selected={selected} byDay={byDay} weekStart={weekStart} onPick={pick} />
+        ) : (
+          <YearGrid year={month.getFullYear()} today={todayKey} byDay={byDay} weekStart={weekStart} onPick={(d) => (pick(d), setMode("month"))} />
+        )}
+        {mode === "year" && (
+          <p className="font-mono text-[12px] text-muted">
+            {yearDays.length} {yearDays.length === 1 ? "day" : "days"} written in {yearKey} · longest run {longestRun(yearDays)} days · pick a square to see
+            that day
+          </p>
+        )}
+        {mode === "month" && (
+          <section aria-label={pageDate(selected)} className="flex flex-col gap-2">
+            {destination && (
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Write in journal"
+                  className="h-10 max-w-full border border-hair bg-paper px-2 text-sm"
+                  value={destination.id}
+                  onChange={(e) => setTarget(e.target.value)}
+                >
+                  {eligible.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.data.name}
+                      {j.data.volume > 1 ? " " + j.data.volume : ""}
+                    </option>
+                  ))}
+                </select>
+                <button className="action primary" onClick={() => onOpen(destination.id, selected)}>
+                  + Write an entry
+                </button>
+              </div>
+            )}
+            {(byDay.get(selected) ?? []).length === 0 ? (
+              <p className="font-mono text-[12.5px] text-muted">
+                {pageDate(selected)} ·{" "}
+                {selected > todayKey ? "Future date" : !destination ? "Choose an active journal with space for a new entry." : "Nothing written yet."}
+              </p>
+            ) : (
+              (byDay.get(selected) ?? []).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onOpen(p.data.journal, p.data.day)}
+                  className="flex flex-col gap-1 border-b border-hair px-1 py-3 text-left hover:bg-side"
+                >
+                  <span className="font-mono text-[12px] text-muted">
+                    {pageDate(p.data.day)} · {nameOf(p)}
+                  </span>
+                  <span className="text-[14.5px] leading-[1.45]">{firstLine(p.data.body) || "Nothing written yet."}</span>
+                </button>
+              ))
+            )}
+          </section>
+        )}
       </div>
 
       {mode === "month" && (
