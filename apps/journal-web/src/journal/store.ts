@@ -1,3 +1,4 @@
+import { matchesSave } from "./copies";
 import {destinationError} from "./entries";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { api, ApiError, errorMessage } from "../api";
@@ -94,8 +95,10 @@ export function useJournals() {
   const refused = useRef(new Map<string, unknown>());
   const touch = () => bump();
 
-  /** Pull everything after the cursor. `force` applies the server's copy even over unsaved edits. */
-  const pull = useCallback(async (force?: string) => {
+  // Polling can advance past a dirty record before its write reports a conflict.
+  const pendingRemote = useRef(new Map<string, Entry>());
+  const uncertain = useRef(new Map<string, Set<string>>());
+  const pull = useCallback(async () => {
     for (;;) {
       const page = await api.listRecords(cursor.current);
       const live = page.records.filter((r) => !r.deleted);
@@ -108,7 +111,8 @@ export function useJournals() {
       }
       const byId = new Map(live.map((r, i) => [r.id, opened[i]]));
       for (const r of page.records) {
-        const keepLocal = dirty.current.has(r.id) && r.id !== force;
+        const keepLocal = dirty.current.has(r.id);
+        if (r.version <= (entries.current.get(r.id)?.version ?? 0)) continue;
         if (r.deleted) {
           if (keepLocal) continue;
           entries.current.delete(r.id);
@@ -116,11 +120,15 @@ export function useJournals() {
           continue;
         }
         const data = byId.get(r.id);
-        if (!isContent(data) || keepLocal) continue;
+        if (!isContent(data)) continue;
+        if (keepLocal) {
+          if (r.version > (pendingRemote.current.get(r.id)?.version ?? 0))
+            pendingRemote.current.set(r.id, { id: r.id, version: r.version, data });
+          continue;
+        }
         entries.current.set(r.id, { id: r.id, version: r.version, data });
-        if (r.id === force) dirty.current.delete(r.id);
       }
-      cursor.current = page.next;
+      cursor.current = Math.max(cursor.current, page.next);
       if (!page.more) break;
     }
     touch();
@@ -152,9 +160,23 @@ export function useJournals() {
   }, [pull]);
 
   // ── saving
-  async function conflict(id: string, mine: Content) {
-    await pull(id); // adopt what the other device saved
-    const theirs = entries.current.get(id);
+  async function conflict(id: string) {
+    await pull();
+    const mine = dirty.current.get(id); // includes typing during the request
+    const theirs = pendingRemote.current.get(id);
+    if (!mine) return;
+    if (!theirs) throw new Error("Could not load the latest record");
+    pendingRemote.current.delete(id);
+    const ownSave = matchesSave(theirs.data, mine, uncertain.current.get(id));
+    uncertain.current.delete(id);
+    if (ownSave) {
+      entries.current.set(id, { ...theirs, data: mine });
+      if (matchesSave(theirs.data, mine)) dirty.current.delete(id);
+      else schedule(id);
+      return;
+    }
+    entries.current.set(id, theirs);
+    dirty.current.delete(id);
     if ((mine.type === "journal" || mine.type === "settings") && theirs && theirs.data.type === mine.type) {
       theirs.data = { ...theirs.data, ...mine } as Content;
       dirty.current.set(id, theirs.data);
@@ -174,14 +196,26 @@ export function useJournals() {
       const res = await api.putRecord(id, entry.version, await vault.sealRecord(id, mine));
       const now = entries.current.get(id);
       if (now) now.version = res.version;
+      uncertain.current.delete(id);
+      const remote = pendingRemote.current.get(id);
+      if (remote && remote.version <= res.version) pendingRemote.current.delete(id);
+      else if (remote && dirty.current.get(id) === mine) {
+        entries.current.set(id, remote);
+        pendingRemote.current.delete(id);
+      }
       // Changed again while this was in flight? Keep it dirty and save again.
       if (dirty.current.get(id) === mine) dirty.current.delete(id);
       else schedule(id);
       setState({ save: dirty.current.size ? { kind: "saving" } : { kind: "saved" } });
     } catch (e) {
       if (e instanceof ApiError && e.code === "version_conflict") {
-        dirty.current.delete(id);
-        await conflict(id, mine);
+        try {
+          await conflict(id);
+        } catch {
+          setState({ save: { kind: "offline" } });
+          timers.current.set(id, setTimeout(() => void flush(id), RETRY_MS));
+          return;
+        }
         setState({ save: dirty.current.size ? { kind: "saving" } : { kind: "saved" } });
       } else if (e instanceof ApiError && e.code === "record_deleted") {
         entries.current.delete(id);
@@ -192,6 +226,11 @@ export function useJournals() {
         refused.current.set(id, e);
         setState({ save: { kind: "error", message: errorMessage(e) } });
       } else {
+        const attempts = uncertain.current.get(id) ?? new Set<string>();
+        // Bound memory during prolonged outages. Unknown drafts still get preserved.
+        attempts.add(JSON.stringify(mine));
+        if (attempts.size > 5) attempts.delete(attempts.values().next().value!);
+        uncertain.current.set(id, attempts);
         setState({ save: { kind: "offline" } });
         timers.current.set(id, setTimeout(() => void flush(id), RETRY_MS));
       }
@@ -383,6 +422,8 @@ export function useJournals() {
       await chains.current.get(id); // let an in-flight save land first, so the version is right
       const entry = entries.current.get(id);
       dirty.current.delete(id);
+      uncertain.current.delete(id);
+      pendingRemote.current.delete(id);
       entries.current.delete(id);
       touch();
       const external = !!entry && isFile(entry) && !!entry.data.ext;

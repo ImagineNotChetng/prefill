@@ -1,3 +1,4 @@
+import { hasPageContent } from "../journal/copies";
 import { Glyph } from "./Glyph";
 import { Dialog } from "./Dialog";
 import { destinationError } from "../journal/entries";
@@ -546,7 +547,7 @@ export function Editor({
                 <Body page={rightPages[0]} />
               )}
               {rightPages.slice(1).map((p) => (
-                <Also key={p.id} page={p} />
+                <Also key={p.id} page={p} onEntry={onEntry} />
               ))}
               <DoodleLayer
                 key={`d-${right}`}
@@ -601,12 +602,13 @@ function Body({ page }: { page?: Entry<Page> }) {
   return <p className={`ink ink-${page.data.pen ?? "fountain"} break-words whitespace-pre-wrap`}>{page.data.body}</p>;
 }
 
-/** A second copy of a day, kept when two devices wrote the same page at once. */
-function Also({ page }: { page: Entry<Page> }) {
+function Also({ page, onEntry }: { page: Entry<Page>; onEntry: (id: string) => void }) {
+  if (!hasPageContent(page.data)) return null;
   return (
     <div className="mt-8 border-t border-dashed border-ink pt-2">
-      <p className="font-mono text-[11px] leading-6 text-muted">Also written on another device at {clock(page.data.updated)}</p>
-      <Body page={page} />
+      <p className="font-mono text-[11px] leading-6 text-muted">Additional copy saved at {clock(page.data.updated)}</p>
+      {page.data.body.trim() && <Body page={page} />}
+      <button className="text-sm underline" onClick={() => onEntry(page.id)}>Copy options</button>
     </div>
   );
 }

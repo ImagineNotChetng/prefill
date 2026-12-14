@@ -1,3 +1,4 @@
+import { hasPageContent } from "./copies.ts";
 /** Export to Markdown and files, and import from dated text files. Pure, so it can be tested. */
 import { inks, strokePath } from "./media.ts";
 import type { FileRec, Page, Stroke } from "./types";
@@ -39,7 +40,8 @@ export function pageMarkdown(pages: Page[], files: Map<string, FileRec>): string
   const parts = [`# ${longDate(day)}`];
   let n = 0;
   pages.forEach((page, i) => {
-    if (i) parts.push("---", "*Also written on another device*");
+    if (i && !hasPageContent(page)) return;
+    if (i) parts.push("---", "*Additional copy*");
     if (page.body.trim()) parts.push(page.body.trim());
     for (const p of page.prints ?? []) {
       const rec = files.get(p.file);

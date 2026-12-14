@@ -1,3 +1,4 @@
+import { matchesSave } from "./copies.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dayFromName, doodleSvg, importBody, pageMarkdown, printFileName, safeName } from "./transfer.ts";
@@ -28,4 +29,25 @@ test("imported files are dated by their names", () => {
   assert.equal(dayFromName("notes.md"), null);
   assert.equal(importBody("# Friday 11 December 2026\n\nFirst frost.\n"), "First frost.");
   assert.equal(importBody("# Groceries\nmilk"), "# Groceries\nmilk");
+});
+
+test("empty extra pages leave no divider, but drawings and other drafts survive", () => {
+  const first = page({ body: "One" });
+  const blank = page({ body: " \n" });
+  assert.equal(pageMarkdown([first, blank], new Map()), pageMarkdown([first], new Map()));
+  const drawing = page({ doodle: [{ w: 2, pts: [1, 2] }] });
+  const md = pageMarkdown([first, blank, drawing, page({ body: "Two" })], new Map());
+  assert.match(md, /doodle-3.svg/);
+  assert.match(md, /Additional copy\*\n\nTwo/);
+});
+
+test("recognize an unacknowledged save without treating divergent edits as local", () => {
+  const old = page({ body: "One" });
+  const current = page({ body: "One more" });
+  const attempts = new Set([JSON.stringify(old)]);
+  assert.ok(matchesSave({ ...current }, current));
+  assert.ok(matchesSave(old, current, attempts));
+  assert.ok(!matchesSave(old, current));
+  assert.ok(!matchesSave({ ...old, starred: true }, current, attempts));
+  assert.ok(!matchesSave(page({ body: "Other" }), current, attempts));
 });
