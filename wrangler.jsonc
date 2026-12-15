@@ -11,8 +11,12 @@
 		"not_found_handling": "404-page"
 	},
 	// Served at the apex. The prefill.here zone is on the same Cloudflare account,
-	// so the first deploy creates the DNS record and certificate.
-	"routes": [{ "pattern": "prefill.here", "custom_domain": true }],
+	// so the first deploy creates the DNS record and certificate. The old Learn
+	// hostname stays here only to redirect to prefill.here/learn/.
+	"routes": [
+		{ "pattern": "prefill.here", "custom_domain": true },
+		{ "pattern": "learn.prefill.here", "custom_domain": true }
+	],
 	"workers_dev": false,
 	"preview_urls": false
 }

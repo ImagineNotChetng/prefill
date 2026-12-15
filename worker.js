@@ -16,13 +16,15 @@ function appFor(pathname) {
   return APPS.find(({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
-function isOriginRequest(request, url) {
-  return request.method !== "GET" && request.method !== "HEAD";
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // The old Learn address redirects to its path on the apex.
+    if (url.hostname === "learn.prefill.here") {
+      return Response.redirect(`https://prefill.here/learn${url.pathname}${url.search}`, 308);
+    }
+
     const app = appFor(url.pathname);
 
     if (app) {
