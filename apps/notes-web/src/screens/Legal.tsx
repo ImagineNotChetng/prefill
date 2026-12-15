@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Logo } from "../ui";
+import { appPath } from "../base";
 
 /**
  * Terms and privacy, public (no login). These describe what the product does today, in plain words.
@@ -15,7 +16,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
       <header className="border-b border-hair">
         <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between gap-4 px-5">
           <Logo />
-          <a href="/" className="text-[13px] font-medium underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink">Back to the app</a>
+          <a href={appPath("/")} className="text-[13px] font-medium underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink">Back to the app</a>
         </div>
       </header>
       <main className="mx-auto max-w-[720px] px-5 py-12 text-[15px] leading-[1.65]">

@@ -33,8 +33,8 @@ Not yet.
 
 ## Links
 
-- [prefill Notes](https://notes.prefill.here/)
+- [prefill Notes](https://prefill.here/notes/)
 - [Source code](https://github.com/sahil0x01/prefill-notes)
-- [Privacy policy](https://notes.prefill.here/privacy)
-- [Terms](https://notes.prefill.here/terms)
+- [Privacy policy](https://prefill.here/notes/privacy)
+- [Terms](https://prefill.here/notes/terms)
 - [All prefill apps](https://prefill.here/)

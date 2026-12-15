@@ -379,4 +379,30 @@ export class Vault {
   isUnlocked() {
     return this.#accountKey !== null;
   }
+
+  /** The unlocked account key, for handing it to another prefill app in this same tab. Null when locked. */
+  async handOver(): Promise<string | null> {
+    await sodium.ready;
+    return this.#accountKey ? enc(this.#accountKey) : null;
+  }
+
+  /** Take an account key another prefill app handed over, if it opens this account's wrapped private key. */
+  async adoptAccountKey(encoded: string, wrappedPrivateKey: string): Promise<boolean> {
+    await sodium.ready;
+    let key: Uint8Array;
+    try {
+      key = dec(encoded);
+    } catch {
+      return false;
+    }
+    const check = key.length === 32 ? open(key, "private-key", dec(wrappedPrivateKey)) : null;
+    if (!check) {
+      sodium.memzero(key);
+      return false;
+    }
+    sodium.memzero(check);
+    if (this.#accountKey) sodium.memzero(this.#accountKey);
+    this.#accountKey = key;
+    return true;
+  }
 }

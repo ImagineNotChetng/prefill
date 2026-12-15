@@ -2,14 +2,17 @@
 // It only ever stores the app's own code (hashed /assets/*, icons) and the last app shell.
 // Notes are never cached here: they come from /api, encrypted, and this worker never touches /api.
 // The landing page shares this host, so anything that isn't the app is left to the network.
+const BASE = new URL("./", self.location.href).pathname; // e.g. "/notes/" — set from where this worker lives
 const VERSION = "v1";
 const ASSETS = `prefill-notes-assets-${VERSION}`;
 const SHELL = `prefill-notes-shell-${VERSION}`;
 const SHELL_KEY = "/__app-shell";
-const STATIC = ["/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"];
+const STATIC = ["manifest.webmanifest", "favicon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"].map((f) => BASE + f);
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(ASSETS).then((c) => c.addAll(STATIC)).then(() => self.skipWaiting()));
+  // Refresh install icons without evicting the offline app shell and its bundles.
+  const files = STATIC.map((url) => new Request(url, { cache: "reload" }));
+  e.waitUntil(caches.open(ASSETS).then((c) => c.addAll(files)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -25,8 +28,8 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/bugs/")) return;
+  if (url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
+  if (url.pathname.startsWith(BASE + "api/") || url.pathname.startsWith(BASE + "bugs/")) return;
 
   // Page loads: always ask the network (the server decides landing page or app), and keep the
   // latest app shell so the app still opens offline.
@@ -48,7 +51,7 @@ self.addEventListener("fetch", (e) => {
   }
 
   // Hashed build files never change: cache first. Icons and the manifest: cache, refresh behind.
-  const hashed = url.pathname.startsWith("/assets/");
+  const hashed = url.pathname.startsWith(BASE + "assets/");
   if (!hashed && !STATIC.includes(url.pathname)) return;
   e.respondWith(
     caches.open(ASSETS).then(async (c) => {

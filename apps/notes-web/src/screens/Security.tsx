@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { appPath } from "../base";
 import { useEffect } from "react";
 import { api, errorMessage, type Billing, type DeviceSession, type Me, type PlanInfo } from "../api";
 import { formatBytes, formatPrice } from "../format";
@@ -198,6 +199,19 @@ function PlanCard({ me, onChanged, onBack }: { me: Me; onChanged: (me: Me) => vo
     api.billing().then(setBilling, () => setBilling(null));
   }, [me.plan.id]);
 
+  // Pressing Back from the payment page can restore this page from the browser's back-forward
+  // cache with `busy` still set from before the navigation. Clear it so Upgrade works again.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setBusy(null);
+      setError(null);
+      api.billing().then(setBilling, () => {});
+    };
+    addEventListener("pageshow", onShow);
+    return () => removeEventListener("pageshow", onShow);
+  }, []);
+
   const cur = billing?.current;
   const used = cur?.storage_used_bytes ?? me.plan.storage_used_bytes;
   const full = used >= limit;
@@ -366,7 +380,7 @@ function DeleteAccount({ me }: { me: Me }) {
         await api.deleteAccount(key);
         await vault.lock();
         localStorage.clear();
-        location.assign("/signup");
+        location.assign(appPath("/signup"));
         return;
       }
     } catch (err) {

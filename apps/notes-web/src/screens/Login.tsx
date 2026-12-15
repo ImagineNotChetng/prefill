@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, errorMessage, type Me } from "../api";
 import { vault } from "../crypto/client";
 import { AuthPage, Button, Field, FormError } from "../ui";
+import { appPath } from "../base";
 
 export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => void; goSignup: () => void; goRecover: () => void }) {
   const [email, setEmail] = useState("");
@@ -29,13 +30,13 @@ export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => voi
 
   return (
     <AuthPage
-      title="Log in"
+      title="Sign in to prefill Notes"
       subtitle="Your password unlocks your notes in this browser. We never see it."
       footer={
         <>
           New here?{" "}
           <a
-            href="/signup"
+            href={appPath("/signup")}
             onClick={(e) => {
               e.preventDefault();
               goSignup();
@@ -51,7 +52,7 @@ export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => voi
         <Field label="Email" type="email" name="email" autoComplete="username" inputMode="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         <Field label="Password" type="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <a
-          href="/recover"
+          href={appPath("/recover")}
           onClick={(e) => {
             e.preventDefault();
             goRecover();
@@ -62,7 +63,7 @@ export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => voi
         </a>
         <div aria-live="polite">{error && <FormError>{error}</FormError>}</div>
         <Button type="submit" busy={busy}>
-          {busy ? "Unlocking…" : "Log in"}
+          {busy ? "Unlocking…" : "Sign in"}
         </Button>
       </form>
     </AuthPage>

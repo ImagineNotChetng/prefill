@@ -7,6 +7,9 @@ import type { useNotes } from "../notes/store";
 import { isCanvas } from "../notes/page";
 import { canMoveFolder, childFolders, childPages, pathOf, subtree, type Folder } from "../notes/tree";
 import type { Entry, Page } from "../notes/types";
+import { AppMenu } from "../AppMenu";
+import { BASE } from "../base";
+import { NotesArt } from "./EmptyArt";
 import { Logo } from "../ui";
 
 type Notes = ReturnType<typeof useNotes>;
@@ -14,13 +17,14 @@ type Creating = { parent: string | null; kind: "page" | "canvas" | "folder" };
 type Drag = { kind: "page" | "folder"; id: string };
 const ROOT = "\u0000root";
 
+
 const INDENT = 14;
 const pad = (depth: number) => ({ paddingLeft: 8 + depth * INDENT });
 
 const quiet = "text-muted hover:text-ink";
 
 /** Small icon-only button used for row actions. */
-function IconBtn({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+function IconBtn({ icon, label, onClick }: { icon: IconName; label: string; onClick: (e: React.MouseEvent<HTMLButtonElement>) => void }) {
   return (
     <button
       type="button"
@@ -28,7 +32,7 @@ function IconBtn({ icon, label, onClick }: { icon: IconName; label: string; onCl
       title={label}
       onClick={(e) => {
         e.stopPropagation();
-        onClick();
+        onClick(e);
       }}
       className={`grid size-7 place-items-center hover:bg-hair ${quiet}`}
     >
@@ -47,7 +51,7 @@ function InlineInput({ icon, depth, initial = "", label, onSubmit, onCancel }: {
     else onSubmit(name);
   };
   return (
-    <li role="none">
+    <li >
       <div style={pad(depth)} className="flex h-7 pointer-coarse:h-10 items-center gap-2 pr-2">
         <Icon name={icon} />
         <input
@@ -245,7 +249,7 @@ export function Sidebar({
   const pageMenu = (p: Entry<Page>): MenuItem[] => [
     { label: "Open", icon: "file", onSelect: () => onOpen(p.id) },
     { label: p.data.starred ? "Remove from starred" : "Star page", onSelect: () => notes.star(p.id) },
-    { label: "Copy page link", icon: "copy", onSelect: () => void navigator.clipboard.writeText(location.origin + "/#" + p.id) },
+    { label: "Copy page link", icon: "copy", onSelect: () => void navigator.clipboard.writeText(location.origin + BASE + "#" + p.id) },
     { label: "Open to the side", icon: "split-right", hint: "Ctrl \\", onSelect: () => onOpenSide(p.id) },
     "sep",
     { label: "Rename", icon: "edit", hint: "F2", onSelect: () => setRenaming(p.id) },
@@ -282,7 +286,7 @@ export function Sidebar({
 
   /** Move focus to the next or previous visible row of the tree. */
   const moveRow = (e: KeyboardEvent, delta: number | "first" | "last") => {
-    const rows = [...(e.currentTarget.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])];
+    const rows = [...(e.currentTarget.closest('nav[aria-label="Pages and folders"]')?.querySelectorAll<HTMLElement>("[data-tree-row]") ?? [])];
     const i = rows.indexOf(e.currentTarget as HTMLElement);
     const to = delta === "first" ? 0 : delta === "last" ? rows.length - 1 : i + delta;
     rows[Math.max(0, Math.min(rows.length - 1, to))]?.focus();
@@ -333,12 +337,10 @@ export function Sidebar({
     }
     const active = p.id === activeId;
     return (
-      <li key={p.id} role="none" className={active ? "flex bg-ink text-paper" : "flex"}>
+      <li key={p.id}  className={active ? "flex bg-ink text-paper" : "flex"}>
         <button
-          role="treeitem"
+          data-tree-row
           data-page-id={p.id}
-          aria-level={depth + 1}
-          aria-selected={active}
           draggable
           onDragStart={(e) => dragStart(e, "page", p.id, p.data.title || "Untitled")}
           onDragEnd={dragEnd}
@@ -388,15 +390,14 @@ export function Sidebar({
     }
     const isOpen = open.has(f.id);
     return (
-      <li key={f.id} role="none" className={over === f.id ? "bg-hair/60 outline-2 -outline-offset-2 outline-ink outline-dashed" : ""}>
+      <li key={f.id}  className={over === f.id ? "bg-hair/60 outline-2 -outline-offset-2 outline-ink outline-dashed" : ""}>
         <div
           className={`group flex items-center hover:bg-hair/50 ${drag?.id === f.id ? "opacity-40" : ""}`}
           onDragOver={(e) => dragOver(e, f.id)}
           onDrop={(e) => drop(e, f.id)}
         >
           <button
-            role="treeitem"
-            aria-level={depth + 1}
+            data-tree-row
             aria-expanded={isOpen}
             draggable
             onDragStart={(e) => dragStart(e, "folder", f.id, f.data.name)}
@@ -417,7 +418,7 @@ export function Sidebar({
           </span>
           <button className="h-7 w-8 shrink-0 text-xs pointer-coarse:size-11" aria-label={"Options for "+f.data.name} onClick={e=>showMenu(e,folderMenu(f))}>•••</button>
         </div>
-        {isOpen && <ul role="group" className="enter [--enter-y:-4px]">{renderChildren(f.id, depth + 1)}</ul>}
+        {isOpen && <ul  className="enter [--enter-y:-4px]">{renderChildren(f.id, depth + 1)}</ul>}
       </li>
     );
   }
@@ -445,15 +446,26 @@ export function Sidebar({
   return (
     <aside className="flex min-h-0 flex-1 flex-col bg-side">
       <div className="@container flex h-10 shrink-0 items-center justify-between gap-2 border-b border-hair pr-2 pl-4">
-        <Logo tagClass="hidden @[300px]:inline" />
+        <span className="flex min-w-0 items-center gap-2">
+          <Logo tagClass="hidden" />
+          <AppMenu current="notes" />
+        </span>
         <span className="flex shrink-0">
-          <IconBtn icon="file-plus" label="New page" onClick={() => startCreate(null, "page")} />
-          <IconBtn icon="canvas" label="New drawing" onClick={() => startCreate(null, "canvas")} />
-          <IconBtn icon="folder-plus" label="New folder" onClick={() => startCreate(null, "folder")} />
+          <IconBtn
+            icon="plus"
+            label="New page, drawing or folder"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              cm.at(r.left, r.bottom + 4, [
+                { label: "New page", icon: "file", onSelect: () => startCreate(null, "page") },
+                { label: "New drawing", icon: "canvas", onSelect: () => startCreate(null, "canvas") },
+                { label: "New folder", icon: "folder", onSelect: () => startCreate(null, "folder") },
+              ]);
+            }}
+          />
           <span className="contents max-md:hidden"><IconBtn icon="sidebar" label="Hide the sidebar (Alt B)" onClick={onCollapse} /></span>
         </span>
       </div>
-
         <nav
           aria-label="Pages and folders"
           onContextMenu={(e) => showMenu(e, rootMenu)}
@@ -466,13 +478,26 @@ export function Sidebar({
             {(["Starred","Recently opened","Trash"] as const).map(name=><button key={name} onClick={()=>library(name)} className="flex min-h-8 w-full items-center gap-2 px-2 text-left hover:bg-hair/60 pointer-coarse:min-h-10"><span aria-hidden className="w-4 text-center">{name==="Starred"?"☆":<Icon name={name==="Trash"?"trash":"undo"}/>}</span>{name}{name==="Trash"&&notes.trash.length>0&&<span className="ml-auto text-muted">{notes.trash.length}</span>}</button>)}
           </div>
           <h2 className="mb-1 mt-4 px-2 text-xs text-muted">Pages and folders</h2>
-          <ul role="tree" aria-label="Pages and folders">
+          <ul aria-label="Pages and folders">
             {renderChildren(null, 0)}
           </ul>
           {empty && (
-            <div className="grid place-items-center gap-3 px-4 py-10 text-muted">
-              <button className="action" onClick={()=>library("New")}>Create your first note</button>
-              <button onClick={() => startCreate(null, "folder")} className="underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink" aria-label="New folder">
+            <div className="relative mx-3 mt-4 overflow-hidden border border-dashed border-hair px-4 pb-5 pt-6 text-center text-muted">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-70 [background-image:radial-gradient(var(--color-hair)_1px,transparent_1.2px)] [background-size:12px_12px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]"
+              />
+              <NotesArt className="relative mx-auto mb-3 h-auto w-[132px] text-ink drop-shadow-[3px_3px_0_var(--color-hair)]" />
+              <p className="relative text-[13px] font-medium text-ink">No pages yet</p>
+              <p className="relative mt-1 text-[12px] leading-[1.5] text-muted">Start with a note, a drawing, or a folder to keep things tidy.</p>
+              <button className="action primary relative mt-4 min-h-9 w-full justify-center" onClick={() => library("New")}>
+                Create your first note
+              </button>
+              <button
+                onClick={() => startCreate(null, "folder")}
+                className="relative mt-3 text-[12.5px] text-muted underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink"
+                aria-label="New folder"
+              >
                 New folder
               </button>
             </div>

@@ -121,9 +121,9 @@ function Logo() {
         <img src="/favicon.svg" alt="" width={20} height={20} className="[image-rendering:pixelated]" />
         <span className="text-[16px] font-semibold tracking-tight">prefill</span>
       </a>
-      <a href="#" className="text-[16px] font-semibold tracking-tight text-muted transition-colors duration-100 hover:text-ink">
+      <span aria-current="page" className="text-[16px] font-semibold tracking-tight text-muted transition-colors duration-100 hover:text-ink">
         Notes
-      </a>
+      </span>
     </span>
   );
 }
@@ -386,9 +386,9 @@ function YouVsServer() {
 /* ── part of prefill ─────────────────────────────────────────────── */
 
 const SUITE: { name: string; host: string; here?: boolean }[] = [
-  { name: "Notes", host: "notes.prefill.here", here: true },
-  { name: "Journal", host: "journal.prefill.here" },
-  { name: "Tasks", host: "tasks.prefill.here" },
+  { name: "Notes", host: "prefill.here/notes", here: true },
+  { name: "Journal", host: "prefill.here/journal" },
+  { name: "Tasks", host: "prefill.here/tasks" },
 ];
 
 function PartOfPrefill() {
@@ -411,7 +411,7 @@ function PartOfPrefill() {
           {SUITE.map((app) => (
             <li key={app.name} className={`notch flex p-[1px] ${app.here ? "bg-ink" : "bg-hair"}`}>
               <a
-                href={app.here ? "#" : `https://${app.host}`}
+                href={app.here ? undefined : `https://${app.host}`}
                 aria-current={app.here ? "page" : undefined}
                 className={`notch flex w-full flex-col gap-1 p-5 ${app.here ? "bg-paper" : "bg-side hover:bg-paper"}`}
               >
@@ -622,9 +622,9 @@ function Footer() {
       <Container className="flex flex-col gap-3 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between">
         <Logo />
         <nav aria-label="prefill apps" className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <a href="#" className="text-ink">Notes</a>
-          <a href="https://journal.prefill.here" className="transition-colors duration-100 hover:text-ink">Journal</a>
-          <a href="https://tasks.prefill.here" className="transition-colors duration-100 hover:text-ink">Tasks</a>
+          <span aria-current="page" className="text-ink">Notes</span>
+          <a href="https://prefill.here/journal" className="transition-colors duration-100 hover:text-ink">Journal</a>
+          <a href="https://prefill.here/tasks" className="transition-colors duration-100 hover:text-ink">Tasks</a>
           <a href={HOME_URL} className="transition-colors duration-100 hover:text-ink">All apps</a>
         </nav>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">

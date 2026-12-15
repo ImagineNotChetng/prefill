@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { appPath } from "../base";
 import { api, errorMessage, type Me } from "../api";
 import { vault, type Recovered } from "../crypto/client";
 import { AuthPage, Button, Field, FormError } from "../ui";
@@ -64,7 +65,7 @@ export function Recover({ onDone, goLogin }: { onDone: (me: Me) => void; goLogin
         subtitle="Your old recovery key no longer works. Save this one before you continue."
         recoveryKey={pending.recovered.recoveryKey}
         email={email}
-        actionLabel="Reset password and log in"
+        actionLabel="Reset password and sign in"
         busyLabel="Resetting…"
         busy={busy}
         error={error}
@@ -85,14 +86,14 @@ export function Recover({ onDone, goLogin }: { onDone: (me: Me) => void; goLogin
         <>
           Remembered it?{" "}
           <a
-            href="/login"
+            href={appPath("/login")}
             onClick={(e) => {
               e.preventDefault();
               goLogin();
             }}
             className="font-medium text-ink underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink"
           >
-            Log in
+            Sign in
           </a>
         </>
       }

@@ -251,23 +251,28 @@ psql "$DATABASE_URL" -c "\copy (select email, plan, created_at from prefill_note
 
 ## Deploy
 
-Production runs on the prefill VPS, next to the code and track stacks, on one host,
-<https://notes.prefill.here>: the landing page at `/` for visitors, the Notes app (`/login`,
-`/signup`, and `/` once signed in) and its API under `/api`. Add an A/AAAA record for that host
-before the first deploy. Notes brings no Caddy or Postgres of its own:
+Production runs on the prefill VPS, next to the code and track stacks, at
+<https://prefill.here/notes/>: Notes is built with `/notes/` as its base path, and the shared
+Caddy strips that prefix before requests reach the Notes containers. The old
+`notes.prefill.here` address redirects to the new path. Notes brings no Caddy or Postgres of
+its own:
 
-- `deploy/compose.prod.yml` runs `notes-web` (the landing page), `notes-app` (the
-  Notes app) and `notes-api` on the code stack's network, `prefill-code-prod_default`.
-  The two web containers are static files behind a small Caddy each; the app's has a
-  stricter CSP (`deploy/app.Caddyfile`) that allows WebAssembly for libsodium.
-- The shared Caddy (`/opt/prefill-code/Caddyfile`) terminates HTTPS and routes
-  `/api/*` to `notes-api`, `/bugs/*` to Bugsink's ingest, the landing page's own files
-  (`/landing-assets/*`, `/demo/*`) and `/` for people without a session cookie to `notes-web`,
-  and everything else to `notes-app`. The site block is in `deploy/shared-caddy.Caddyfile`.
-- Notes, files and the waitlist are stored in schema `prefill_notes` of the shared Postgres.
+- `deploy/compose.prod.yml` runs `notes-web` (the old landing-page image, still built but no
+  longer routed), `notes-app` (the Notes app under `/notes/`) and `notes-api` on the code
+  stack's network, `prefill-code-prod_default`. The app container is static files behind a
+  small Caddy; it has a stricter CSP (`deploy/app.Caddyfile`) that allows WebAssembly for
+  libsodium.
+- The shared Caddy (`/opt/prefill-code/Caddyfile`) terminates HTTPS. Import the
+  `prefill_notes` snippet from `deploy/shared-caddy.Caddyfile` inside the `prefill.here` site
+  block: `/notes/*` is routed with the prefix stripped to `accounts-api` (auth, account,
+  billing), `notes-api` (other `/api/*`), Bugsink (`/bugs/*`) and `notes-app` (everything else,
+  including `/notes/assets/*`). The edge in front of `prefill.here` must send `/notes`,
+  `/notes/*` (and the sibling `/journal*`, `/tasks*` paths) to this VPS.
+- Notes and files are stored in schema `prefill_notes` of the shared Postgres.
 - Sign-in, plans and billing are the shared account service, `accounts-api`
   ([prefill-accounts](https://github.com/sahil0x01/prefill-accounts)), on the same network.
-  The shared Caddy sends `/api/auth/*`, `/api/account`, `/api/account/*`, `/api/billing` and `/api/billing/*` to it.
+  The shared Caddy sends `/notes/api/auth/*`, `/notes/api/account`, `/notes/api/account/*`,
+  `/notes/api/billing` and `/notes/api/billing/*` to it with `X-Prefill-App: notes`.
 
 On the server, `/opt/prefill-notes/.env` (mode 600) holds
 `DATABASE_URL=postgres://prefill_notes:<password>@postgres:5432/prefill` and `INTERNAL_TOKEN`
@@ -276,14 +281,14 @@ On the server, `/opt/prefill-notes/.env` (mode 600) holds
 ```bash
 cd /opt/prefill-notes && git pull --ff-only
 docker compose --env-file .env -f deploy/compose.prod.yml up -d --build
-curl -fsS https://notes.prefill.here/api/health
+curl -fsS https://prefill.here/notes/api/health
 ```
 
 **Error tracking.** Point it at Bugsink (or Sentry) and uncaught errors, panics, failed
 requests and anything the API logs at `error` arrive as reports. Set `SENTRY_DSN` for the API,
 and `VITE_SENTRY_DSN` plus `TRACKER_ORIGIN` for the app (the DSN is baked into the app image, so
 rebuild it; leave `TRACKER_ORIGIN` empty when the DSN is on the app's own host, as in production, where
-the shared Caddy forwards `/bugs/*` to Bugsink, so the DSN is `https://<key>@notes.prefill.here/bugs/<id>`;
+the shared Caddy forwards `/notes/bugs/*` to Bugsink, so the DSN is `https://<key>@prefill.here/notes/bugs/<id>`;
 otherwise it is the tracker's address, added to the page's CSP). Unset, nothing
 is sent and nothing extra is loaded. Reports never contain note text, titles, file names, keys,
 request bodies, cookies, query strings, IP addresses or emails: only the error, its stack, the
@@ -293,8 +298,8 @@ the server's and the browser's report, so one failure can be followed across all
 screen shows a short report code a user can send you. Source maps are not uploaded, so browser
 stack traces are minified.
 
-The shared Caddy needs the updated site blocks too: copy
-`deploy/shared-caddy.Caddyfile` into `/opt/prefill-code/Caddyfile` and reload it.
+The shared Caddy needs the updated snippet too: copy
+`deploy/shared-caddy.Caddyfile` into `/opt/prefill-code/Caddyfile`, import `prefill_notes` in the `prefill.here` site block and reload it. The notes browser app is built for the `/notes/` base path; `R2` bucket CORS must allow `https://prefill.here`.
 
 The code stack's nightly backup dumps the whole shared database, so it covers
 the waitlist.

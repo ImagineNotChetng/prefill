@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api";
+import { appPath } from "../base";
 import { AuthPage, Button, Dither, FormError } from "../ui";
 
 type Status = "checking" | "done" | { error: string };
@@ -23,7 +24,7 @@ export function VerifyLink({ kind = "verify" }: { kind?: "verify" | "email-chang
       if (tried.current.has(token)) return;
       tried.current.add(token);
       // Take the token out of the address bar and history right away.
-      history.replaceState(null, "", kind === "verify" ? "/verify" : "/confirm-email");
+      history.replaceState(null, "", appPath(kind === "verify" ? "/verify" : "/confirm-email"));
       setStatus("checking");
       (kind === "verify" ? api.verifyEmail(token) : api.confirmEmailChange(token)).then(
         () => setStatus("done"),
@@ -48,19 +49,19 @@ export function VerifyLink({ kind = "verify" }: { kind?: "verify" | "email-chang
   }
   if (status === "done") {
     return (
-      <AuthPage title={kind === "verify" ? "Email verified" : "Email address changed"} subtitle={kind === "verify" ? "You're all set. Your account is ready." : "Use your new address the next time you log in."}>
-        <Button type="button" onClick={() => location.assign("/")}>
+      <AuthPage title={kind === "verify" ? "Email verified" : "Email address changed"} subtitle={kind === "verify" ? "You're all set. Your account is ready." : "Use your new address the next time you sign in."}>
+        <Button type="button" onClick={() => location.assign(appPath("/"))}>
           Continue
         </Button>
       </AuthPage>
     );
   }
   return (
-    <AuthPage title="That link didn't work" subtitle={kind === "verify" ? "Log in and we'll send you a new one." : "Ask for a new link from Account, Email address."}>
+    <AuthPage title="That link didn't work" subtitle={kind === "verify" ? "Sign in and we'll send you a new one." : "Ask for a new link from Account, Email address."}>
       <div className="flex flex-col gap-4">
         <FormError>{status.error}</FormError>
-        <Button type="button" onClick={() => location.assign("/")}>
-          Go to log in
+        <Button type="button" onClick={() => location.assign(appPath("/"))}>
+          Go to sign in
         </Button>
       </div>
     </AuthPage>

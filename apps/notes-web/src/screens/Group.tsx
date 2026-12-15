@@ -11,6 +11,7 @@ import { Canvas } from "./Canvas";
 const PdfReader = lazy(() => import("./PdfReader").then((m) => ({ default: m.PdfReader })));
 import { isCanvas, isPdfPage } from "../notes/page";
 import { backlinks } from "../notes/links";
+import { NotesArt } from "./EmptyArt";
 
 export type GroupCtx = {
   library: (view: LibraryView) => void;
@@ -468,21 +469,33 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
               />
             )
           ) : (
-            <div className="grid h-full min-h-[40dvh] place-items-center text-muted">
-              <div className="flex flex-col items-center gap-5">
-                <h2 className="text-lg font-semibold text-ink">What would you like to create?</h2>
-                <div className="flex flex-wrap justify-center gap-2 text-ink">
-                  <button className="action primary" onClick={ctx.onNewPage}>
+            <div className="relative flex h-full min-h-[520px] items-center justify-center overflow-hidden px-6 py-12 text-muted">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-80 [background-image:radial-gradient(var(--color-hair)_1px,transparent_1.2px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_74%)]"
+              />
+              <div className="relative flex w-full max-w-[540px] flex-col items-center text-center">
+                <NotesArt className="mb-6 h-auto w-[232px] max-w-full text-ink drop-shadow-[5px_5px_0_var(--color-hair)]" />
+                <p className="mb-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Notes · a fresh page</p>
+                <h2 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] text-ink max-md:text-[24px]">What would you like to create?</h2>
+                <p className="mt-3 max-w-[400px] text-[14.5px] leading-[1.65] text-muted">
+                  Start with a blank note, sketch it out on a drawing, or bring in a PDF. Everything stays encrypted in this browser.
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-2.5 text-ink">
+                  <button className="action primary min-h-9 px-4" onClick={ctx.onNewPage}>
                     Blank note
                   </button>
-                  <button className="action" onClick={ctx.onNewCanvas}>
+                  <button className="action min-h-9 px-4" onClick={ctx.onNewCanvas}>
                     New drawing
                   </button>
-                  <button className="action" onClick={() => ctx.library("New")}>
-                    Templates & import
+                  <button className="action min-h-9 px-4" onClick={() => ctx.library("New")}>
+                    Templates &amp; import
                   </button>
                 </div>
-                <button className="text-sm underline" onClick={() => ctx.library("Recently opened")}>
+                <button
+                  className="mt-5 text-[13px] text-muted underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink"
+                  onClick={() => ctx.library("Recently opened")}
+                >
                   Recently opened
                 </button>
               </div>

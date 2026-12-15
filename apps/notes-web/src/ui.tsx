@@ -1,4 +1,5 @@
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { BASE } from "./base";
 
 /** The standard loading mark: a small animated dither. Colour follows the text around it. */
 export function Dither({ className = "size-4" }: { className?: string }) {
@@ -24,7 +25,7 @@ export function Loading({ label }: { label: string }) {
 export function Logo({ tagClass = "" }: { tagClass?: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <img src="/favicon.svg" alt="" width={20} height={20} className="[image-rendering:pixelated]" />
+      <img src={`${BASE}favicon.svg`} alt="" width={20} height={20} className="[image-rendering:pixelated]" />
       <span className="text-[16px] font-semibold tracking-tight">prefill</span>
       <span className={`font-mono text-[12px] text-muted ${tagClass}`}>Notes</span>
     </span>
