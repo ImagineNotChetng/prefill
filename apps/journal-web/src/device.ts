@@ -1,3 +1,4 @@
+import { BASE } from "./base";
 import { useSyncExternalStore } from "react";
 
 /** Phones get a one-thing-at-a-time layout: the page list, or one page. */
@@ -100,7 +101,7 @@ export function installLongPress() {
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+    navigator.serviceWorker.register(`${BASE}sw.js`, { scope: BASE }).catch(() => {
       /* private mode or blocked: the app works the same without it */
     });
   });

@@ -121,9 +121,9 @@ function Logo() {
         <img src="/favicon.svg" alt="" width={20} height={20} className="[image-rendering:pixelated]" />
         <span className="text-[16px] font-semibold tracking-tight">prefill</span>
       </a>
-      <a href="#" className="text-[16px] font-semibold tracking-tight text-muted transition-colors duration-100 hover:text-ink">
+      <span aria-current="page" className="text-[16px] font-semibold tracking-tight text-muted transition-colors duration-100 hover:text-ink">
         {P.name}
-      </a>
+      </span>
     </span>
   );
 }
@@ -342,9 +342,9 @@ function YouVsServer() {
 /* ── part of prefill ─────────────────────────────────────────────── */
 
 const SUITE = [
-  { name: "Notes", host: "notes.prefill.here" },
-  { name: "Journal", host: "journal.prefill.here" },
-  { name: "Tasks", host: "tasks.prefill.here" },
+  { name: "Notes", host: "prefill.here/notes" },
+  { name: "Journal", host: "prefill.here/journal" },
+  { name: "Tasks", host: "prefill.here/tasks" },
 ];
 
 function PartOfPrefill() {
@@ -365,7 +365,7 @@ function PartOfPrefill() {
             const here = app.name === P.name;
             return (
               <li key={app.name} className={`notch flex p-[1px] ${here ? "bg-ink" : "bg-hair"}`}>
-                <a href={here ? "#" : `https://${app.host}`} aria-current={here ? "page" : undefined} className={`notch flex w-full flex-col gap-1 p-5 ${here ? "bg-paper" : "bg-side hover:bg-paper"}`}>
+                <a href={here ? undefined : `https://${app.host}`} aria-current={here ? "page" : undefined} className={`notch flex w-full flex-col gap-1 p-5 ${here ? "bg-paper" : "bg-side hover:bg-paper"}`}>
                   <span className="text-[20px] font-semibold tracking-[-0.02em]">{app.name}</span>
                   <span className="font-mono text-[12px] text-muted">{app.host}</span>
                 </a>

@@ -128,15 +128,19 @@ differ only in storage, counted across all apps. Plans and Polar billing live in
 
 ## Deploy
 
-Production runs on the prefill VPS at <https://journal.prefill.here>, next to the other
-stacks. Journal brings no Caddy or Postgres of its own:
+Production runs on the prefill VPS at <https://prefill.here/journal/>, next to the other
+stacks. Journal is built with `/journal/` as its base path; the shared Caddy strips that prefix
+and the old `journal.prefill.here` address redirects to the new path. Journal brings no Caddy
+or Postgres of its own:
 
 - `deploy/compose.prod.yml` runs `journal-app` (static files behind a small Caddy with a strict
   CSP, `deploy/app.Caddyfile`) and `journal-api` on the code stack's network.
 - Sign-in, plans and billing are the shared account service, `accounts-api`, on the same network.
-- The shared Caddy routes `/api/auth/*`, `/api/account`, `/api/account/*`, `/api/billing` and `/api/billing/*` to `accounts-api`,
-  other `/api/*` to `journal-api`, `/bugs/*` to Bugsink and everything else
-  to `journal-app`. Copy `deploy/shared-caddy.Caddyfile` into `/opt/prefill-code/Caddyfile`.
+- Import the `prefill_journal` snippet from `deploy/shared-caddy.Caddyfile` inside the
+  `prefill.here` site block of the shared Caddyfile: `/journal/*` goes (prefix stripped) to
+  `accounts-api` for auth/account/billing, to `journal-api` for other `/api/*`, to Bugsink for
+  `/bugs/*`, and to `journal-app` for everything else. The edge in front of `prefill.here` must
+  send `/journal` and `/journal/*` to this VPS.
 
 On the server, `/opt/prefill-journal/.env` (mode 600) holds
 `DATABASE_URL=postgres://prefill_journal:<password>@postgres:5432/prefill` and `INTERNAL_TOKEN`
@@ -145,7 +149,7 @@ On the server, `/opt/prefill-journal/.env` (mode 600) holds
 ```bash
 cd /opt/prefill-journal && git pull --ff-only
 docker compose --env-file .env -f deploy/compose.prod.yml up -d --build
-curl -fsS https://journal.prefill.here/api/health
+curl -fsS https://prefill.here/journal/api/health
 ```
 
 **Backups.** `deploy/backup.sh` dumps the Journal schema and keeps the newest 14;

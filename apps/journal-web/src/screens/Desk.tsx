@@ -106,6 +106,11 @@ export function Desk({
     setView({ kind: "page", id: store.openForToday(daily.id, today), day: localDay(today) });
   }, [store.status, view.kind, daily?.id, phone]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // With no journals yet, open on the welcome page (even on a phone, where the list otherwise comes first).
+  useEffect(() => {
+    if (store.status === "ready" && onDesk.length === 0) setShowList(false);
+  }, [store.status, onDesk.length]);
+
   // Ctrl K (or Cmd K) searches from anywhere, T opens today's page, Alt B hides the sidebar.
   const todayKey = useRef(goToday);
   todayKey.current = goToday;
@@ -405,13 +410,41 @@ function StatusBar({
 
 function Empty({ onDaily, onOwn }: { onDaily: () => void; onOwn: () => void }) {
   return (
-    <section className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
-      <p className="max-w-[320px] text-[14px] leading-[1.55] text-muted">Start with one journal. A Daily gets one page a day, whatever happened.</p>
-      <div className="flex flex-wrap justify-center gap-2.5">
-        <ToolButton primary onClick={onDaily}>
-          Start a Daily journal
-        </ToolButton>
-        <ToolButton onClick={onOwn}>Make my own</ToolButton>
+    <section className="relative flex min-h-[520px] w-full flex-1 items-center justify-center overflow-hidden px-6 py-12 text-muted">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-80 [background-image:radial-gradient(var(--color-hair)_1px,transparent_1.2px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_74%)]"
+      />
+      <div className="relative flex w-full max-w-[560px] flex-col items-center text-center">
+        <svg
+          viewBox="0 0 34 22"
+          aria-hidden="true"
+          shapeRendering="crispEdges"
+          className="mb-6 h-auto w-[248px] max-w-full text-ink drop-shadow-[5px_5px_0_var(--color-hair)]"
+        >
+          <g transform="translate(1 1)" fill="var(--color-hair)" opacity=".85">
+            <path d="M5 6h11v12H5zM18 6h11v12H18z" />
+            <path d="M4 5h26v1H4zM4 18h26v1H4zM4 5h1v14H4zM29 5h1v14h-1zM25 3h2v6h-2zM4 5h26v14H4z" />
+          </g>
+          <path fill="var(--color-paper)" d="M5 6h11v12H5zM18 6h11v12H18z" />
+          <path
+            fill="currentColor"
+            d="M25 3h2v8h-2zM4 5h26v1H4zM4 18h26v1H4zM4 5h1v14H4zM29 5h1v14h-1zM16 5h2v14h-2zM6 7h8v1H6zM6 9h9v1H6zM6 11h7v1H6zM6 13h8v1H6zM6 15h5v1H6zM19 7h4v1h-4zM19 9h8v1h-8zM19 11h5v1h-5zM19 13h7v1h-7zM19 15h4v1h-4zM2 7h1v3H2zM1 8h3v1H1zM31 10h1v3h-1zM30 11h3v1h-3zM32 4h1v1h-1zM1 15h1v1H1z"
+          />
+        </svg>
+        <p className="mb-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Journal · your first pages</p>
+        <h2 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] text-ink max-md:text-[24px]">Start with one journal.</h2>
+        <p className="mt-3 max-w-[390px] text-[14.5px] leading-[1.65] text-muted">
+          A Daily gives you one fresh page every day, whatever happened. Or make your own and shape it how you like.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <ToolButton primary onClick={onDaily} className="h-10 px-4">
+            Start a Daily journal
+          </ToolButton>
+          <ToolButton onClick={onOwn} className="h-10 px-4">
+            Make my own
+          </ToolButton>
+        </div>
       </div>
     </section>
   );

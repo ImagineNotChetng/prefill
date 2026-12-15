@@ -3,10 +3,12 @@ import { Icon, type IconName } from "../icons";
 import { dayToDate, firstLine, localDay, onThisDay } from "../journal/look";
 import type { Journals } from "../journal/store";
 import type { Entry, Journal, Page } from "../journal/types";
+import { AppMenu } from "../AppMenu";
 import { IconBtn, Logo } from "../ui";
 
 /** A journal with more days than this lists the newest; the rest are a click away in the calendar. */
 const RECENT = 30;
+
 
 export const journalTitle = (j: Journal) => `${j.name || "Untitled"}${j.volume > 1 ? ` ${j.volume}` : ""}`;
 
@@ -117,14 +119,16 @@ export function Sidebar({
   return (
     <aside className="flex min-h-0 flex-1 flex-col bg-side">
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-hair pr-2 pl-4">
-        <Logo />
+        <span className="flex min-w-0 items-center gap-2">
+          <Logo tagClass="hidden" />
+          <AppMenu current="journal" />
+        </span>
         <span className="flex shrink-0">
           <span className="contents max-md:hidden">
             <IconBtn icon="sidebar" label="Hide the sidebar (Alt B)" onClick={onCollapse} />
           </span>
         </span>
       </div>
-
       <nav aria-label="Journals" className="min-h-0 flex-1 overflow-y-auto px-1 py-1.5">
         <Nav icon="file" label="Today" hint="T" active={place === "today"} onClick={onToday} />
         <Nav icon="grid" label="Calendar" active={place === "calendar"} onClick={onCalendar} />

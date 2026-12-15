@@ -16,3 +16,12 @@ const page = (
 if (root.hasChildNodes()) hydrateRoot(root, page);
 else createRoot(root).render(page);
 countVisit();
+
+// Production serves the app's worker and install assets on this same origin.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // The page still works when the browser blocks service workers.
+    });
+  });
+}

@@ -32,12 +32,12 @@ export function Mark({ size = 22, inverted = false }: { size?: number; inverted?
   );
 }
 
-export function Logo() {
+export function Logo({ tagClass = "" }: { tagClass?: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Mark size={20} />
       <span className="text-[16px] font-semibold tracking-tight">prefill</span>
-      <span className="font-mono text-[12px] text-muted">Journal</span>
+      <span className={`font-mono text-[12px] text-muted ${tagClass}`}>Journal</span>
     </span>
   );
 }

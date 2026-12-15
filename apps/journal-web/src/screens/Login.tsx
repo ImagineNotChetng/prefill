@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, errorMessage, type Me } from "../api";
 import { vault } from "../crypto/client";
 import { AuthPage, Button, Field, FormError } from "../ui";
+import { appPath } from "../base";
 
 export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => void; goSignup: () => void; goRecover: () => void }) {
   const [email, setEmail] = useState("");
@@ -36,7 +37,7 @@ export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => voi
         <>
           New to prefill Journal?{" "}
           <a
-            href="/signup"
+            href={appPath("/signup")}
             onClick={(e) => {
               e.preventDefault();
               goSignup();
@@ -58,7 +59,7 @@ export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => voi
         <p className="border border-ink bg-side px-3.5 py-3 text-[13px] leading-[1.5]">
           Forgot your password? Your <strong>recovery key</strong> is the only way back in. We can't reset it, because we never see your journals.{" "}
           <a
-            href="/recover"
+            href={appPath("/recover")}
             onClick={(e) => {
               e.preventDefault();
               goRecover();

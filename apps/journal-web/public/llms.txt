@@ -37,8 +37,8 @@ Yes. Export everything as Markdown, one file per day, with your photos, files an
 
 ## Links
 
-- [prefill Journal](https://journal.prefill.here/)
+- [prefill Journal](https://prefill.here/journal/)
 - [Source code](https://github.com/sahil0x01/prefill-journal)
-- [Privacy policy](https://journal.prefill.here/privacy)
-- [Terms](https://journal.prefill.here/terms)
+- [Privacy policy](https://prefill.here/journal/privacy)
+- [Terms](https://prefill.here/journal/terms)
 - [All prefill apps](https://prefill.here/)

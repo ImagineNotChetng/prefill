@@ -1,8 +1,8 @@
-# Production stack for journal.prefill.here on the prefill VPS.
+# Production stack for prefill.here/journal/ on the prefill VPS.
 #
 # Runs the Journal app and the Journal API. Both join the code stack's network
 # (prefill-code-prod_default), where:
-#   - the shared Caddy routes journal.prefill.here to them (deploy/shared-caddy.Caddyfile)
+#   - the shared Caddy routes prefill.here/journal/* to them (prefix stripped) (deploy/shared-caddy.Caddyfile)
 #   - the shared Postgres is `postgres`; Journal's tables live in schema prefill_journal
 #   - the shared prefill account service is `accounts-api` (from the prefill-accounts repo), which
 #     owns sign-in, plans, billing and storage usage for every prefill app

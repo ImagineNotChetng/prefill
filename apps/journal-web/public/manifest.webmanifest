@@ -2,9 +2,9 @@
   "name": "prefill Journal",
   "short_name": "Journal",
   "description": "Journals that feel like paper, encrypted in your browser before they're saved.",
-  "id": "/",
-  "start_url": "/",
-  "scope": "/",
+  "id": "/journal/",
+  "start_url": "/journal/",
+  "scope": "/journal/",
   "display": "standalone",
   "display_override": [
     "window-controls-overlay",
@@ -18,25 +18,25 @@
   ],
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/journal/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/journal/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable-512.png",
+      "src": "/journal/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/favicon.svg",
+      "src": "/journal/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }
@@ -44,10 +44,10 @@
   "shortcuts": [
     {
       "name": "Today's page",
-      "url": "/?today=1",
+      "url": "/journal/?today=1",
       "icons": [
         {
-          "src": "/icon-192.png",
+          "src": "/journal/icon-192.png",
           "sizes": "192x192"
         }
       ]
