@@ -15,10 +15,11 @@ const entry = await getEntry('glossary', id);
 if (!entry) throw new Error(`<Term id="${id}"> has no file src/content/glossary/${id}.md`);
 // Undefined for a draft term in a production build: the words show without a link.
 const t = (await glossary()).get(id);
+import { withBase } from '../../lib/paths';
 ---
 
 {t ? (
-  <a class="term" href={t.url} title={t.data.short}>{Astro.slots.has('default') ? <slot /> : t.data.term}</a>
+  <a class="term" href={withBase(t.url)} title={t.data.short}>{Astro.slots.has('default') ? <slot /> : t.data.term}</a>
 ) : Astro.slots.has('default') ? (
   <slot />
 ) : (

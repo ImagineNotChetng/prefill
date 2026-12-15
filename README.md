@@ -2,8 +2,9 @@
 
 A place for long, hands-on series. Everything on it is written by hand.
 
-Live at **https://learn.prefill.here**. Built with Astro, MDX, KaTeX and Pagefind, served as static
-files from a Cloudflare Worker. It looks and works like prefill Notes: a sidebar, a command palette
+Live at **https://prefill.here/learn/**. Built with Astro, MDX, KaTeX and Pagefind, served as static
+files from a Cloudflare Worker. `base: '/learn'` in `astro.config.mjs` puts every page, asset and
+search URL under `/learn`; use `withBase()` from `src/lib/paths.ts` for in-site links and assets. It looks and works like prefill Notes: a sidebar, a command palette
 and a narrow reading column.
 
 ```bash
@@ -176,7 +177,10 @@ npm run deploy
 ```
 
 This builds the site and uploads it to the `prefill-learn` Worker, which serves
-**learn.prefill.here** (set in `wrangler.jsonc` under `routes`). To check a deploy without
+**prefill.here/learn/** (set in `wrangler.jsonc` under `routes`). `astro.config.mjs` must keep
+`base: '/learn'` in step with that route. The build runs `scripts/fix-assets-root.mjs` so the
+generated static-assets config points at `dist/client` (Workers Assets resolves `/learn/...`
+literally against that directory). To check a deploy without
 uploading: `npm run build && npx wrangler deploy --dry-run`.
 
 ---

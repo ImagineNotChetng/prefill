@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import { allTerms, letterOf, type TermView } from '../../lib/glossary';
 import { allSeries } from '../../lib/series';
+import { withBase } from '../../lib/paths';
 
 const terms = await allTerms();
 const groups = new Map<string, TermView[]>();
@@ -32,13 +33,13 @@ const letters = [...groups.keys()].sort((a, b) => (a === '#' ? -1 : b === '#' ? 
           {groups.get(k)!.map((t) => (
             <div id={t.id}>
               <dt>
-                <a href={t.url}>{t.data.term}</a>
+                <a href={withBase(t.url)}>{t.data.term}</a>
                 {t.data.draft && <em>draft</em>}
               </dt>
               <dd>
                 <span>{t.data.short}</span>
                 {t.lessons[0] && (
-                  <a class="meta" href={t.lessons[0].url}>{many ? `${t.lessons[0].series} · ${t.lessons[0].n}` : `Lesson ${t.lessons[0].n}`}</a>
+                  <a class="meta" href={withBase(t.lessons[0].url)}>{many ? `${t.lessons[0].series} · ${t.lessons[0].n}` : `Lesson ${t.lessons[0].n}`}</a>
                 )}
               </dd>
             </div>

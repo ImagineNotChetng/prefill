@@ -5,6 +5,7 @@ import LessonRows from '../../components/LessonRows.astro';
 import { lessonComponents } from '../../components/lesson';
 import '../../styles/lesson.css';
 import { glossary, type TermView } from '../../lib/glossary';
+import { withBase } from '../../lib/paths';
 
 export async function getStaticPaths() {
   return [...(await glossary()).values()].map((t) => ({ params: { term: t.id }, props: { t } }));
@@ -16,7 +17,7 @@ const hasBody = !!t.entry.body?.trim();
 const d = t.data;
 ---
 
-<Base title={d.term} description={d.short} schema={{ '@type': 'DefinedTerm', name: d.term, alternateName: d.aliases, description: d.short, url: new URL(t.url, Astro.site).href, inDefinedTermSet: new URL('/glossary/', Astro.site).href }} search crumbs={[{ label: 'learn', href: '/' }, { label: 'Glossary', href: '/glossary/' }, { label: d.term }]}>
+<Base title={d.term} description={d.short} schema={{ '@type': 'DefinedTerm', name: d.term, alternateName: d.aliases, description: d.short, url: new URL(withBase(t.url), Astro.site).href, inDefinedTermSet: new URL(withBase('/glossary/'), Astro.site).href }} search crumbs={[{ label: 'learn', href: '/' }, { label: 'Glossary', href: '/glossary/' }, { label: d.term }]}>
   <div class="page">
     <article data-pagefind-body>
       <header>
@@ -43,7 +44,7 @@ const d = t.data;
     {t.see.length > 0 && (
       <section class="block" aria-labelledby="see-h">
         <header class="block__head"><h2 id="see-h">See also</h2></header>
-        <p class="chips">{t.see.map((s) => <a class="tag" href={s.url} title={s.data.short}>{s.data.term}</a>)}</p>
+        <p class="chips">{t.see.map((s) => <a class="tag" href={withBase(s.url)} title={s.data.short}>{s.data.term}</a>)}</p>
       </section>
     )}
   </div>

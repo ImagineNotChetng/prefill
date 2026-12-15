@@ -6,6 +6,7 @@ import { lessonComponents } from '../../components/lesson';
 import '../../styles/lesson.css';
 import { allSeries, pad, type LessonView, type SeriesView } from '../../lib/series';
 import { termsOf } from '../../lib/glossary';
+import { withBase } from '../../lib/paths';
 
 export async function getStaticPaths() {
   return (await allSeries()).flatMap((s) => s.lessons.map((l) => ({ params: { series: s.id, lesson: l.slug }, props: { s, l } })));
@@ -28,10 +29,10 @@ const fmt = (date: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', m
     '@type': 'TechArticle',
     headline: d.title,
     description: d.summary,
-    url: new URL(l.url, Astro.site).href,
+    url: new URL(withBase(l.url), Astro.site).href,
     datePublished: d.date?.toISOString(),
     dateModified: (d.updated ?? d.date)?.toISOString(),
-    isPartOf: { '@type': 'CreativeWorkSeries', name: s.data.title, url: new URL(s.url, Astro.site).href },
+    isPartOf: { '@type': 'CreativeWorkSeries', name: s.data.title, url: new URL(withBase(s.url), Astro.site).href },
     author: { '@type': 'Organization', name: 'prefill', url: 'https://prefill.here/' },
     license: 'https://creativecommons.org/licenses/by/4.0/',
     position: l.n,
@@ -50,7 +51,7 @@ const fmt = (date: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', m
         <p class="page__lead">{d.summary}</p>
         {terms.length > 0 && (
           <p class="chips" data-pagefind-ignore>
-            {terms.map((t) => <a class="tag tag--term" href={t.url} title={t.data.short}>{t.data.term}</a>)}
+            {terms.map((t) => <a class="tag tag--term" href={withBase(t.url)} title={t.data.short}>{t.data.term}</a>)}
           </p>
         )}
       </header>
@@ -103,13 +104,13 @@ const fmt = (date: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', m
         </div>
         <nav class="pager" aria-label="Previous and next lesson">
           {prev ? (
-            <a href={prev.url} data-prev>
+            <a href={withBase(prev.url)} data-prev>
               <span><PixelIcon name="arrow-left" size={1} /> Previous <kbd>[</kbd></span>
               <strong>{prev.data.title}</strong>
             </a>
           ) : <span></span>}
           {next && (
-            <a href={next.url} data-next class="pager__next">
+            <a href={withBase(next.url)} data-next class="pager__next">
               <span><kbd>]</kbd> Next <PixelIcon name="arrow" size={1} /></span>
               <strong>{next.data.title}</strong>
             </a>

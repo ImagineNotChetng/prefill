@@ -10,29 +10,35 @@ import { codeFrame } from './src/lib/code-frame.mjs';
 
 const PREACT_DEPS = ['preact', 'preact/hooks', 'preact/jsx-runtime', 'preact/devtools', 'preact/debug'];
 
+// prefill learn is served at prefill.here/learn. Everything in src/ goes through withBase()
+// (src/lib/paths.ts), so moving it to another path or its own host means changing this one line.
+const base = '/learn';
+
 // Every page is prerendered to static HTML and served from Workers Static
 // Assets. The Cloudflare adapter stays so a route can opt into on-demand
 // rendering later with `export const prerender = false`.
 export default defineConfig({
-  // Used for canonical and Open Graph URLs.
-  site: 'https://learn.prefill.here',
+  // Served at prefill.here/learn. `site` is the origin for canonical and Open Graph URLs; `base`
+  // is the path prefix every link, asset and search result is built under.
+  site: 'https://prefill.here',
+  base,
   // URLs from the old course/library layout. Nothing was published under
   // them, so the index routes are enough.
   redirects: {
-    '/subjects': '/',
-    '/courses': '/',
-    '/library': '/',
-    '/concepts': '/',
-    '/labs': '/',
-    '/widgets': '/',
-    '/graph': '/',
-    '/review': '/',
-    '/updates': '/',
-    '/bibliography': '/papers/',
-    '/search': '/',
-    '/notes': '/',
-    '/projects': '/',
-    '/paths': '/',
+    '/subjects': `${base}/`,
+    '/courses': `${base}/`,
+    '/library': `${base}/`,
+    '/concepts': `${base}/`,
+    '/labs': `${base}/`,
+    '/widgets': `${base}/`,
+    '/graph': `${base}/`,
+    '/review': `${base}/`,
+    '/updates': `${base}/`,
+    '/bibliography': `${base}/papers/`,
+    '/search': `${base}/`,
+    '/notes': `${base}/`,
+    '/projects': `${base}/`,
+    '/paths': `${base}/`,
   },
   // `compile` optimizes images at build time, and sessions are off, so the
   // Worker needs no KV namespace or Images binding.

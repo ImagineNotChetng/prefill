@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import PixelIcon from '../components/PixelIcon.astro';
 import LessonRows from '../components/LessonRows.astro';
 import { allSeries, pad, plural } from '../lib/series';
+import { withBase } from '../lib/paths';
 
 const series = await allSeries();
 ---
@@ -11,7 +12,7 @@ const series = await allSeries();
   schema={{
     '@type': 'WebSite',
     name: 'prefill learn',
-    url: 'https://learn.prefill.here/',
+    url: new URL(withBase('/'), Astro.site).href,
     publisher: { '@type': 'Organization', name: 'prefill', url: 'https://prefill.here/' },
     license: 'https://creativecommons.org/licenses/by/4.0/',
   }}
@@ -31,13 +32,13 @@ const series = await allSeries();
     {series.map((s) => (
       <section class="block" aria-labelledby={`${s.id}-h`}>
         <header class="block__head">
-          <h2 id={`${s.id}-h`}><a href={s.url}>{s.data.title}</a></h2>
+          <h2 id={`${s.id}-h`}><a href={withBase(s.url)}>{s.data.title}</a></h2>
           <p class="muted">{s.data.tagline}</p>
         </header>
         {s.lessons.length > 0 && (
           <>
             <div class="block__actions" data-progress={s.lessons.map((l) => l.key).join(' ')}>
-              <a class="btn notch-sm" href={s.lessons[0]!.url} data-continue={JSON.stringify(s.lessons.map((l) => [l.key, l.url, `${pad(l.n)} ${l.data.title}`]))}>
+              <a class="btn notch-sm" href={withBase(s.lessons[0]!.url)} data-continue={JSON.stringify(s.lessons.map((l) => [l.key, withBase(l.url), `${pad(l.n)} ${l.data.title}`]))}>
                 <span data-continue-label>Start</span>
                 <PixelIcon name="arrow" size={2} />
               </a>
@@ -45,15 +46,14 @@ const series = await allSeries();
               <span class="count"><span data-progress-count>0</span> of {plural(s.lessons.length, 'lesson')}</span>
             </div>
             <LessonRows lessons={s.lessons.slice(0, 8)} />
-            {s.lessons.length > 8 && <a class="link" href={s.url}>All {s.lessons.length} lessons</a>}
+            {s.lessons.length > 8 && <a class="link" href={withBase(s.url)}>All {s.lessons.length} lessons</a>}
           </>
         )}
       </section>
     ))}
 
     <p class="meta license">
-      Writing <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a> · Code
-      <a href="https://github.com/sahil0x01/prefill-learn/blob/main/LICENSE">MIT</a>
+      Writing <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a> · Code <a href="https://github.com/sahil0x01/prefill-learn/blob/main/LICENSE">MIT</a>
     </p>
   </div>
 </Base>

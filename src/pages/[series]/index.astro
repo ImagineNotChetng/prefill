@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import LessonRows from '../../components/LessonRows.astro';
 import { allSeries, formatMinutes, plural, type SeriesView } from '../../lib/series';
+import { withBase } from '../../lib/paths';
 
 export async function getStaticPaths() {
   return (await allSeries()).map((s) => ({ params: { series: s.id }, props: { s } }));
@@ -10,7 +11,7 @@ export async function getStaticPaths() {
 const { s } = Astro.props as { s: SeriesView };
 ---
 
-<Base title={s.data.title} description={s.data.summary} schema={{ '@type': 'CreativeWorkSeries', name: s.data.title, description: s.data.summary, url: new URL(s.url, Astro.site).href }} crumbs={[{ label: 'learn', href: '/' }, { label: s.data.title }]}>
+<Base title={s.data.title} description={s.data.summary} schema={{ '@type': 'CreativeWorkSeries', name: s.data.title, description: s.data.summary, url: new URL(withBase(s.url), Astro.site).href }} crumbs={[{ label: 'learn', href: '/' }, { label: s.data.title }]}>
   <div class="page">
     <h1 class="page__title">{s.data.title}</h1>
     <p class="page__lead">{s.data.summary}</p>

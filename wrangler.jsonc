@@ -10,10 +10,10 @@
 		// Serve the built 404.html for paths that don't match an asset.
 		"not_found_handling": "404-page"
 	},
-	// Served at learn.prefill.here. The prefill.here zone must be on the same
-	// Cloudflare account that `wrangler whoami` shows. Cloudflare creates the
-	// DNS record and certificate on the first deploy.
-	"routes": [{ "pattern": "learn.prefill.here", "custom_domain": true }],
+	// Served at prefill.here/learn. The prefill.here zone must be on the same
+	// Cloudflare account that `wrangler whoami` shows. This Worker only handles
+	// /learn*; the prefill-home Worker keeps the rest of prefill.here.
+	"routes": [{ "pattern": "prefill.here/learn*", "zone_name": "prefill.here" }],
 	// Only the custom domain serves the site, not *.workers.dev.
 	"workers_dev": false,
 	"preview_urls": false,

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { allSeries, pad } from '../lib/series';
+import { withBase } from '../lib/paths';
 
 const series = await allSeries();
 const groups = series.map((s) => ({
@@ -22,7 +23,7 @@ const total = groups.reduce((t, g) => t + g.parts.reduce((u, p) => u + p.items.l
 
     {groups.filter((g) => g.parts.length > 0).map(({ s, parts }) => (
       <section class="grp" id={s.id} aria-labelledby={`${s.id}-h`}>
-        <h2 id={`${s.id}-h`}><a href={s.url}>{s.data.title}</a></h2>
+        <h2 id={`${s.id}-h`}><a href={withBase(s.url)}>{s.data.title}</a></h2>
         {
           parts.map(({ p, items }) => (
             <div class="grp__part">
@@ -35,7 +36,7 @@ const total = groups.reduce((t, g) => t + g.parts.reduce((u, p) => u + p.items.l
                       <span class="paper__by">{[paper.authors, paper.year].filter(Boolean).join(', ')}</span>
                       {paper.note && <span class="paper__note">{paper.note}</span>}
                     </a>
-                    <a class="paper__lesson meta" href={l.url}>Lesson {pad(l.n, 3)} · {l.data.title}</a>
+                    <a class="paper__lesson meta" href={withBase(l.url)}>Lesson {pad(l.n, 3)} · {l.data.title}</a>
                   </li>
                 ))}
               </ol>

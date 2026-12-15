@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { render } from 'astro:content';
 import { allSeries } from '../lib/series';
 import { allTerms, termsOf } from '../lib/glossary';
+import { withBase } from '../lib/paths';
 
 /**
  * Every lesson and glossary term with its title, summary and headings: the palette's list,
@@ -13,7 +14,7 @@ export const GET: APIRoute = async () => {
     series.flatMap((s) =>
       s.lessons.map(async (l) => ({
         kind: 'lesson',
-        url: l.url,
+        url: withBase(l.url),
         title: l.data.title,
         summary: l.data.summary,
         meta: `${s.data.title} · ${l.n}`,
@@ -24,7 +25,7 @@ export const GET: APIRoute = async () => {
   );
   const terms = (await allTerms()).map((t) => ({
     kind: 'term',
-    url: t.url,
+    url: withBase(t.url),
     title: t.data.term,
     summary: t.data.short,
     meta: 'glossary',

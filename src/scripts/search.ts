@@ -1,6 +1,7 @@
 // The search palette (Ctrl/Cmd K or /). Full text comes from Pagefind, which is built with the
 // site; in `npm run dev`, or if it can't load, titles, headings and summaries are searched instead.
-/** A lesson or glossary term, from /search-index.json. */
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+/** A lesson or glossary term, from /search-index.json (already under the site base). */
 type Lesson = {
   kind: 'lesson' | 'term';
   url: string;
@@ -24,7 +25,7 @@ const note = dialog.querySelector<HTMLElement>('#palette-note')!;
 
 let lessons: Promise<Lesson[]> | undefined;
 const getLessons = () =>
-  (lessons ??= fetch('/search-index.json')
+  (lessons ??= fetch(`${BASE}/search-index.json`)
     .then((r) => (r.ok ? (r.json() as Promise<Lesson[]>) : Promise.reject(r.status)))
     .catch((e) => {
       lessons = undefined;
@@ -32,7 +33,7 @@ const getLessons = () =>
     }));
 let pagefind: Promise<Pagefind | null> | undefined;
 const getPagefind = () => {
-  const path = '/pagefind/pagefind.js';
+  const path = `${BASE}/pagefind/pagefind.js`;
   return (pagefind ??= import.meta.env.DEV ? Promise.resolve(null) : import(/* @vite-ignore */ path).catch(() => null));
 };
 
@@ -113,12 +114,12 @@ async function search() {
         data.map((d) => {
           const l = byUrl.get(d.url);
           return {
-            url: d.url,
+            url: `${BASE}${d.url}`,
             title: d.meta.title ?? d.url,
             meta: l ? l.meta : '',
             excerpt: d.excerpt,
             html: true,
-            sections: d.sub_results.filter((s) => s.url !== d.url).slice(0, 3),
+            sections: d.sub_results.filter((s) => s.url !== d.url).slice(0, 3).map((s) => ({ title: s.title, url: `${BASE}${s.url}` })),
           };
         }),
         words,

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://learn.prefill.here/sitemap.xml
+Sitemap: https://prefill.here/learn/sitemap.xml

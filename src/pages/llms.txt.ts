@@ -1,9 +1,10 @@
 import type { APIRoute } from 'astro';
 import { allSeries, pad } from '../lib/series';
 import { allTerms } from '../lib/glossary';
+import { withBase } from '../lib/paths';
 
 export const GET: APIRoute = async ({ site }) => {
-  const base = site ?? new URL('https://learn.prefill.here');
+  const base = new URL(withBase('/'), site ?? new URL('https://prefill.here')).href;
   const series = await allSeries();
   const lines = [
     '# prefill learn',

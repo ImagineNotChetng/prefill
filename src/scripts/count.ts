@@ -4,11 +4,12 @@
  * browser asks not to be tracked.
  */
 const SITE = "2c1f4d10-7a51-4c1e-9a43-70a1f0d5a005";
-const HOST = "learn.prefill.here";
+const HOST = "prefill.here";
+const PATH = "/learn";
 
 export function countVisit() {
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
-  if (location.hostname !== HOST || nav.globalPrivacyControl || nav.doNotTrack === "1") return;
+  if (location.hostname !== HOST || !location.pathname.startsWith(PATH) || nav.globalPrivacyControl || nav.doNotTrack === "1") return;
   const payload = {
     website: SITE,
     hostname: HOST,

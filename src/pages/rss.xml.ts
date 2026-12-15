@@ -1,6 +1,7 @@
 import rss from '@astrojs/rss';
 import type { APIContext } from 'astro';
 import { allSeries, pad } from '../lib/series';
+import { withBase } from '../lib/paths';
 
 export async function GET(context: APIContext) {
   const series = await allSeries();
@@ -11,7 +12,7 @@ export async function GET(context: APIContext) {
         .map((l) => ({
           title: `${s.data.title} · ${pad(l.n, 3)} ${l.data.title}`,
           description: l.data.summary,
-          link: l.url,
+          link: withBase(l.url),
           pubDate: l.data.date!,
         })),
     )
@@ -20,7 +21,7 @@ export async function GET(context: APIContext) {
   return rss({
     title: 'prefill learn',
     description: 'New lessons.',
-    site: context.site ?? new URL('https://learn.prefill.here'),
+    site: context.site ?? new URL('https://prefill.here'),
     items,
     customData: '<language>en</language>',
   });

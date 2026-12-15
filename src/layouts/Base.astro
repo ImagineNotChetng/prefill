@@ -5,6 +5,7 @@ import 'katex/dist/katex.min.css';
 import '../styles/global.css';
 import PixelIcon from '../components/PixelIcon.astro';
 import Sidebar from '../components/Sidebar.astro';
+import { withBase } from '../lib/paths';
 
 interface Props {
   title?: string;
@@ -27,14 +28,14 @@ const {
   noindex = false,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const image = new URL('/og.png', Astro.site);
+const image = new URL(withBase('/og.png'), Astro.site);
 const trail = crumbs.length > 0 && {
   '@type': 'BreadcrumbList',
   itemListElement: crumbs.map((c, i) => ({
     '@type': 'ListItem',
     position: i + 1,
     name: c.label,
-    item: c.href ? new URL(c.href, Astro.site).href : canonical.href,
+    item: c.href ? new URL(withBase(c.href), Astro.site).href : canonical.href,
   })),
 };
 const graph = [schema ?? [], trail || []].flat();
@@ -52,7 +53,7 @@ const groups = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
     <title>{title ? `${title} · prefill learn` : 'prefill learn: hands-on AI series, written by hand'}</title>
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="description" content={description} />
@@ -63,12 +64,21 @@ const groups = [
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:type" content={title ? 'article' : 'website'} />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:image" content={image} />
+    <meta property="og:image:secure_url" content={image} />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="prefill learn: long, hands-on series about AI, written by hand." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title ?? 'prefill learn'} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content="prefill learn: long, hands-on series about AI, written by hand." />
+    <link rel="alternate" type="text/plain" href={withBase('/llms.txt')} title="prefill learn for AI assistants" />
     {jsonLd && <script is:inline type="application/ld+json" set:html={jsonLd} />}
-    <link rel="alternate" type="application/rss+xml" title="prefill learn" href="/rss.xml" />
+    <link rel="alternate" type="application/rss+xml" title="prefill learn" href={withBase('/rss.xml')} />
     <script is:inline>
       // Before first paint, so the page doesn't flash the wrong theme or layout.
       try {
@@ -97,7 +107,7 @@ const groups = [
             {crumbs.map((c, i) => (
               <>
                 {i > 0 && <span aria-hidden="true">›</span>}
-                {c.href ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}
+                {c.href ? <a href={withBase(c.href)}>{c.label}</a> : <span aria-current="page">{c.label}</span>}
               </>
             ))}
           </nav>
