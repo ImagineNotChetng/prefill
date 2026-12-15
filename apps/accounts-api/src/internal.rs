@@ -64,11 +64,23 @@ pub fn apps_from_env() -> anyhow::Result<Vec<App>> {
     parse_apps(&std::env::var("APPS").unwrap_or_default())
 }
 
-/// The product a request came from, by its `Origin`, so emails link back to the app the person
-/// is using. Falls back to the first product.
+/// The product a request came from, so emails and billing redirects link back to the app the
+/// person is using. Every app can share one origin (e.g. https://prefill.here/notes); the app
+/// sends `X-Prefill-App: notes` (and the reverse proxy may set it too). Without that header,
+/// match the `Origin` against an app served at that origin; otherwise fall back to the first.
 pub fn app_url<'a>(state: &'a AppState, headers: &HeaderMap) -> &'a str {
+    let requested = headers.get("x-prefill-app").and_then(|v| v.to_str().ok());
     let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()).unwrap_or("");
-    state.apps.iter().find(|a| a.url == origin).unwrap_or(&state.apps[0]).url.as_str()
+    select_app_url(&state.apps, requested, origin)
+}
+
+fn select_app_url<'a>(apps: &'a [App], requested: Option<&str>, origin: &str) -> &'a str {
+    if let Some(id) = requested {
+        if let Some(app) = apps.iter().find(|a| a.id == id) {
+            return app.url.as_str();
+        }
+    }
+    apps.iter().find(|a| a.url == origin).unwrap_or(&apps[0]).url.as_str()
 }
 
 fn allowed(state: &AppState, headers: &HeaderMap) -> bool {
@@ -394,6 +406,17 @@ mod tests {
         assert!(parse_apps("").is_err());
         assert!(parse_apps("notes").is_err());
         assert!(parse_apps("notes=ftp://x").is_err());
+    }
+
+    #[test]
+    fn apps_on_one_origin_pick_the_app_from_the_header() {
+        let apps = parse_apps("notes=https://prefill.here/notes|http://notes-api:8080,journal=https://prefill.here/journal|http://journal-api:8080").unwrap();
+        assert_eq!(apps[1].url, "https://prefill.here/journal");
+        assert_eq!(select_app_url(&apps, Some("journal"), "https://prefill.here"), "https://prefill.here/journal");
+        assert_eq!(select_app_url(&apps, Some("nope"), "https://prefill.here"), "https://prefill.here/notes");
+        // Older subdomain deployments still work by Origin.
+        let legacy = parse_apps("notes=https://notes.prefill.here|http://notes-api:8080,journal=https://journal.prefill.here").unwrap();
+        assert_eq!(select_app_url(&legacy, None, "https://journal.prefill.here"), "https://journal.prefill.here");
     }
 
     #[test]

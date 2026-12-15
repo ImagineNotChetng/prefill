@@ -1,6 +1,6 @@
 # prefill accounts
 
-One prefill account for every prefill app (Notes, Journal, Tasks, and whatever comes next): sign-up, sign-in, sessions and devices, recovery, email changes, the plan and billing, and the storage limit across every app.
+One prefill account for every prefill app (Notes, Journal, Tasks, and whatever comes next): sign-up, sign-in, sessions and devices, recovery, email changes, the plan and billing, and the storage limit across every app. In production the apps live under one origin at paths (`prefill.here/notes`, `/journal`, `/tasks`): each app calls `/api/*` under its own base path, the reverse proxy strips the prefix, and the app sends `X-Prefill-App` so emails and billing redirects return to the right path.
 
 It is zero-knowledge. The browser turns the password into two keys with Argon2id; this service only sees the *auth key* (and hashes it again) and keys wrapped in ways it can't open. The same account key unlocks every app's data, so one account works everywhere.
 
@@ -11,7 +11,7 @@ crates/prefill-account   the Rust library every product uses to talk to it
 
 ## How the apps fit together
 
-- **Sign-in is shared.** The service sets one cookie, `prefill_session`, on `Domain=prefill.here`, so a sign-in on `notes.prefill.here` also covers `journal.prefill.here` and `tasks.prefill.here`. Each app's own proxy sends `/api/auth/*`, `/api/account*` and `/api/billing*` to this service, so the browser always talks to its own origin.
+- **Sign-in is shared.** The service sets one `prefill_session` cookie (`Path=/`). In production the apps live on one origin at paths — `prefill.here/notes`, `/journal`, `/tasks` — so a host-only cookie (empty `COOKIE_DOMAIN`) covers all of them; a `COOKIE_DOMAIN` is only needed if the apps are also served on subdomains. Each app's proxy strips its path prefix and sends `X-Prefill-App: <id>` when forwarding `/api/auth/*`, `/api/account*` and `/api/billing*` to this service, so the browser stays same-origin and emails/billing redirects return to the right path.
 - **One plan for every app.** A subscription unlocks every app at once. Plans differ only in storage, and the limit covers what someone stores in every app together.
 - **Each app keeps its own data**, in its own Postgres schema, keyed by the person's id (no foreign key to this service). It asks this service who is signed in, and reserves storage here before it stores anything.
 - **Deleting an account deletes everything.** Before the account goes, the subscription is ended and every app is asked to delete that person's data (`POST {app}/internal/purge`). If any app can't, nothing is deleted and the person can try again.
@@ -136,7 +136,7 @@ The database tests need a role that can create schemas; each test makes its own.
 `apps/accounts-api/Dockerfile` builds the service (run `docker build -f apps/accounts-api/Dockerfile .` from the repository root). It listens on port 8090. Run it next to the products on the shared network, with the alias `accounts-api` (every product's `ACCOUNTS_URL` is `http://accounts-api:8090`), its own Postgres login and schema, and `APPS` naming every product, e.g.
 
 ```
-APPS=notes=https://notes.prefill.here|http://notes-api:8080,journal=https://journal.prefill.here|http://journal-api:8080,tasks=https://tasks.prefill.here|http://tasks-api:8080
+APPS=notes=https://prefill.here/notes|http://notes-api:8080,journal=https://prefill.here/journal|http://journal-api:8080,tasks=https://prefill.here/tasks|http://tasks-api:8080
 ```
 
 On the prefill VPS it runs from `deploy/compose.prod.yml`, with its settings in `.env` at the repository root:
@@ -145,4 +145,4 @@ On the prefill VPS it runs from `deploy/compose.prod.yml`, with its settings in 
 docker compose --env-file .env -f deploy/compose.prod.yml up -d --build
 ```
 
-Each product's Caddy sends `/api/auth/*`, `/api/account`, `/api/account/*`, `/api/billing` and `/api/billing/*` to it; nothing else of it is public. Polar's webhook can point at any product origin, e.g. `https://notes.prefill.here/api/billing/webhook`.
+Each product's Caddy sends `/api/auth/*`, `/api/account`, `/api/account/*`, `/api/billing` and `/api/billing/*` (under its path prefix in production, e.g. `/notes/api/auth/*`) to it with `X-Prefill-App`; nothing else of it is public. Polar's webhook can point at any product path, e.g. `https://prefill.here/notes/api/billing/webhook`.
