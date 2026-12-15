@@ -4,10 +4,10 @@
 
 ## Apps
 
-- [prefill Notes](https://notes.prefill.here/): Encrypted notes, drawings and PDFs. More at https://notes.prefill.here/llms.txt
-- [prefill Journal](https://journal.prefill.here/): A private journal with a page a day. More at https://journal.prefill.here/llms.txt
-- [prefill Tasks](https://tasks.prefill.here/): Lists, boards, a calendar and reminders. More at https://tasks.prefill.here/llms.txt
-- [prefill learn](https://learn.prefill.here/): long, hands-on series, written by hand.
+- [prefill Notes](https://prefill.here/notes/): Encrypted notes, drawings and PDFs.
+- [prefill Journal](https://prefill.here/journal/): A private journal with a page a day.
+- [prefill Tasks](https://prefill.here/tasks/): Lists, boards, a calendar and reminders.
+- [prefill learn](https://prefill.here/learn/): long, hands-on series, written by hand.
 
 ## Questions
 

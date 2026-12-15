@@ -2,13 +2,13 @@
 
 The home page for prefill, at **https://prefill.here**. prefill makes everyday apps the server can't read, all on one prefill account:
 
-- [Notes](https://notes.prefill.here) — pages, drawings and PDFs, end-to-end encrypted ([source](https://github.com/sahil0x01/prefill-notes)).
-- Journal — journals that feel like paper ([source](https://github.com/sahil0x01/prefill-journal)). Soon.
-- Tasks — lists, boards and a calendar ([source](https://github.com/sahil0x01/prefill-tasks)). Soon.
+- [Notes](https://prefill.here/notes/) — pages, drawings and PDFs, end-to-end encrypted ([source](https://github.com/sahil0x01/prefill-notes)).
+- [Journal](https://prefill.here/journal/) — journals that feel like paper ([source](https://github.com/sahil0x01/prefill-journal)).
+- [Tasks](https://prefill.here/tasks/) — lists, boards and a calendar ([source](https://github.com/sahil0x01/prefill-tasks)).
 
 One prefill account and one plan cover every app ([source](https://github.com/sahil0x01/prefill-accounts)). The page's Sign in and Create account links open Notes, the app that's live; the same account then opens the others.
 
-prefill also learns AI in public: [Learn](https://learn.prefill.here) ([source](https://github.com/sahil0x01/prefill-learn)) and [Code](https://code.prefill.here), an open-source cloud coding agent ([source](https://github.com/sahil0x01/code)).
+prefill also learns AI in public: [Learn](https://prefill.here/learn/) ([source](https://github.com/sahil0x01/prefill-learn)) and [Code](https://code.prefill.here), an open-source cloud coding agent ([source](https://github.com/sahil0x01/code)).
 
 Plain HTML and CSS in `public/`, no build step. The showcase film and app loops in `public/media/` are made by `../dev/demo-video` (`showcase` and `showcase-vertical` compositions). Served as static assets by a Cloudflare Worker (`prefill-home`). It uses the same design system as the prefill apps: paper and ink, pixel corners and hard shadows.
 

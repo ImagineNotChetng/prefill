@@ -3,17 +3,130 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Not found | prefill</title>
+    <title>Page not found · prefill</title>
+    <meta name="description" content="This page doesn't exist on prefill.here. Head back to the home page or open Notes, Journal, Tasks or Learn." />
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/styles.css" />
-    <script>try{const t=localStorage.getItem('prefill:theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch{}</script>
+    <script>
+      try {
+        const t = localStorage.getItem('prefill:theme');
+        if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark');
+      } catch {}
+    </script>
   </head>
   <body>
-    <main class="wrap hero">
-      <h1 class="display">Page <span class="swash">not found</span>.</h1>
-      <p class="lead">This page does not exist.</p>
-      <a class="btn btn--primary pixel" href="/">Go home</a>
+    <header class="topbar">
+      <nav class="topbar__nav" aria-label="Primary">
+        <a href="/#apps">Apps</a>
+        <a href="/learn/">Learn</a>
+        <a href="https://github.com/sahil0x01">GitHub</a>
+      </nav>
+      <a href="/" class="wordmark" aria-label="prefill home"><img src="/favicon.svg" alt="" width="20" height="20" />prefill</a>
+      <div class="topbar__end">
+        <a class="topbar__signin" href="/notes/login">Sign in</a>
+        <a class="btn btn--primary btn--sm pixel topbar__create" href="/notes/signup">Create account</a>
+        <button class="theme" id="theme" aria-label="Toggle dark mode">
+          <span class="only-light" data-sprite="moon"></span>
+          <span class="only-dark" data-sprite="sun"></span>
+        </button>
+      </div>
+    </header>
+
+    <main class="lost">
+      <div class="wrap">
+        <section class="lost__hero">
+          <div class="lost__copy">
+            <p class="lost__eyebrow">404 · off the map</p>
+            <h1 class="display">This page <span class="swash">wandered off</span>.</h1>
+            <p class="lead">The link may be old, or the page moved. Nothing you wrote is lost — your notes, journals and tasks are right where you left them.</p>
+            <div class="ctas">
+              <a class="btn btn--primary pixel" href="/">Back to prefill.here <span data-sprite="arrow"></span></a>
+              <a class="btn pixel" href="/notes/login">Sign in</a>
+            </div>
+          </div>
+
+          <div class="lost__art pixel" role="img" aria-label="Pixel art of the number 404 with a dashed trail and a torn page corner">
+            <div class="lost__dots" aria-hidden="true"></div>
+            <svg viewBox="0 0 40 26" aria-hidden="true" shapeRendering="crispEdges" focusable="false">
+              <path transform="translate(1 1)" fill="var(--color-hair)" d="M6 6h1v1h-1zM14 6h1v1h-1zM23 6h1v1h-1zM28 6h1v1h-1zM36 6h1v1h-1zM6 7h1v1h-1zM14 7h1v1h-1zM18 7h5v1h-5zM28 7h1v1h-1zM36 7h1v1h-1zM6 8h1v1h-1zM14 8h1v1h-1zM17 8h1v1h-1zM25 8h1v1h-1zM28 8h1v1h-1zM36 8h1v1h-1zM6 9h1v1h-1zM14 9h1v1h-1zM17 9h1v1h-1zM25 9h1v1h-1zM28 9h1v1h-1zM36 9h1v1h-1zM6 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1zM25 10h1v1h-1zM28 10h1v1h-1zM36 10h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM25 11h1v1h-1zM36 11h1v1h-1zM14 12h1v1h-1zM17 12h1v1h-1zM25 12h1v1h-1zM36 12h1v1h-1zM5 13h7v1h-7zM14 13h1v1h-1zM17 13h1v1h-1zM25 13h1v1h-1zM27 13h7v1h-7zM36 13h1v1h-1zM14 14h1v1h-1zM17 14h1v1h-1zM25 14h1v1h-1zM36 14h1v1h-1zM14 15h1v1h-1zM17 15h1v1h-1zM25 15h1v1h-1zM36 15h1v1h-1zM14 16h1v1h-1zM17 16h1v1h-1zM25 16h1v1h-1zM36 16h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM24 17h2v1h-2zM36 17h1v1h-1zM14 18h1v1h-1zM23 18h1v1h-1zM36 18h1v1h-1zM13 19h2v1h-2zM18 19h6v1h-6zM35 19h2v1h-2z" />
+              <path fill="currentColor" d="M4 5h2v1h-2zM12 5h2v1h-2zM17 5h6v1h-6zM26 5h2v1h-2zM34 5h2v1h-2zM4 6h2v1h-2zM12 6h2v1h-2zM17 6h6v1h-6zM26 6h2v1h-2zM34 6h2v1h-2zM4 7h2v1h-2zM12 7h2v1h-2zM15 7h2v1h-2zM23 7h2v1h-2zM26 7h2v1h-2zM34 7h2v1h-2zM4 8h2v1h-2zM12 8h2v1h-2zM15 8h2v1h-2zM23 8h2v1h-2zM26 8h2v1h-2zM34 8h2v1h-2zM4 9h2v1h-2zM12 9h2v1h-2zM15 9h2v1h-2zM23 9h2v1h-2zM26 9h2v1h-2zM34 9h2v1h-2zM4 10h2v1h-2zM12 10h2v1h-2zM15 10h2v1h-2zM23 10h2v1h-2zM26 10h2v1h-2zM34 10h2v1h-2zM4 11h10v1h-10zM15 11h2v1h-2zM23 11h2v1h-2zM26 11h10v1h-10zM4 12h10v1h-10zM15 12h2v1h-2zM23 12h2v1h-2zM26 12h10v1h-10zM12 13h2v1h-2zM15 13h2v1h-2zM23 13h2v1h-2zM34 13h2v1h-2zM12 14h2v1h-2zM15 14h2v1h-2zM23 14h2v1h-2zM34 14h2v1h-2zM12 15h2v1h-2zM15 15h2v1h-2zM23 15h2v1h-2zM34 15h2v1h-2zM12 16h2v1h-2zM15 16h2v1h-2zM23 16h2v1h-2zM34 16h2v1h-2zM12 17h2v1h-2zM17 17h6v1h-6zM34 17h2v1h-2zM12 18h2v1h-2zM17 18h6v1h-6zM34 18h2v1h-2z" />
+              <path fill="currentColor" d="M2 4h1v1h-1zM1 5h3v1h-3zM2 6h1v1h-1zM37 6h1v1h-1zM36 7h3v1h-3zM37 8h1v1h-1zM2 17h6v1h-6zM2 18h1v1h-1zM7 18h1v1h-1zM2 19h1v1h-1zM7 19h1v1h-1zM2 20h1v1h-1zM7 20h1v1h-1zM2 21h1v1h-1zM5 21h2v1h-2zM8 21h2v1h-2zM12 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM22 21h1v1h-1zM26 21h1v1h-1zM29 21h2v1h-2zM2 22h1v1h-1zM31 22h3v1h-3zM2 23h4v1h-4zM34 23h1v1h-1zM34 24h1v1h-1z" />
+            </svg>
+            <p class="lost__stamp"><span>error 404</span><span>nothing was deleted</span></p>
+          </div>
+        </section>
+
+        <section class="lost__places" aria-labelledby="places-h">
+          <div class="lost__places-head">
+            <h2 id="places-h">Or head somewhere useful</h2>
+            <span>one account · every app</span>
+          </div>
+          <div class="lost__grid">
+            <a class="place pixel" href="/notes/">
+              <span class="place__top"><span>01</span><span class="place__arrow" aria-hidden="true">↗</span></span>
+              <span class="place__name">Notes</span>
+              <span class="place__desc">Pages, drawings and PDFs.</span>
+              <span class="place__url">prefill.here/notes</span>
+            </a>
+            <a class="place pixel" href="/journal/">
+              <span class="place__top"><span>02</span><span class="place__arrow" aria-hidden="true">↗</span></span>
+              <span class="place__name">Journal</span>
+              <span class="place__desc">One encrypted page a day.</span>
+              <span class="place__url">prefill.here/journal</span>
+            </a>
+            <a class="place pixel" href="/tasks/">
+              <span class="place__top"><span>03</span><span class="place__arrow" aria-hidden="true">↗</span></span>
+              <span class="place__name">Tasks</span>
+              <span class="place__desc">Lists, boards and a calendar.</span>
+              <span class="place__url">prefill.here/tasks</span>
+            </a>
+            <a class="place pixel" href="/learn/">
+              <span class="place__top"><span>04</span><span class="place__arrow" aria-hidden="true">↗</span></span>
+              <span class="place__name">Learn</span>
+              <span class="place__desc">Hands-on AI series, by hand.</span>
+              <span class="place__url">prefill.here/learn</span>
+            </a>
+          </div>
+        </section>
+      </div>
     </main>
+
+    <footer class="footer">
+      <div class="wrap footer__row">
+        <nav aria-label="Apps">
+          <a href="/notes/">Notes</a>
+          <a href="/journal/">Journal</a>
+          <a href="/tasks/">Tasks</a>
+          <a href="/learn/">Learn</a>
+        </nav>
+        <nav aria-label="Account">
+          <a href="/notes/login">Sign in</a>
+          <a href="/notes/signup">Create account</a>
+          <a href="https://github.com/sahil0x01/prefill-home">This site on GitHub</a>
+        </nav>
+        <p class="muted footer__legal">© 2026 prefill. Site code is <a class="link" href="https://github.com/sahil0x01/prefill-home/blob/main/LICENSE">MIT</a>.</p>
+      </div>
+    </footer>
+
+    <script>
+      const SPRITES = {
+        sun: ['...#...', '#..#..#', '.#####.', '#######', '#######', '.#####.', '#..#..#', '...#...'],
+        moon: ['..####.', '.###...', '###....', '###....', '###....', '.###..#', '..#####'],
+        arrow: ['....#...', '....##..', '#######.', '########', '#######.', '....##..', '....#...'],
+      };
+      for (const el of document.querySelectorAll('[data-sprite]')) {
+        const g = SPRITES[el.dataset.sprite];
+        const s = Number(el.dataset.size ?? 2);
+        let d = '';
+        g.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') d += `M${x} ${y}h1v1h-1z`; }));
+        el.outerHTML = `<svg class="${el.className}" aria-hidden="true" viewBox="0 0 ${g[0].length} ${g.length}" width="${g[0].length * s}" height="${g.length * s}" shape-rendering="crispEdges"><path d="${d}" fill="currentColor"/></svg>`;
+      }
+      document.getElementById('theme').addEventListener('click', () => {
+        const dark = document.documentElement.classList.toggle('dark');
+        try { localStorage.setItem('prefill:theme', dark ? 'dark' : 'light'); } catch {}
+      });
+    </script>
   </body>
 </html>
