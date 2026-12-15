@@ -1,3 +1,4 @@
+import { APP_ID, BASE } from "./base";
 import { report, reportUser, routeOf } from "./report";
 import type { Kdf, KeyBundle, PasswordChange, Recovered, RecoveryKeyChange } from "./crypto/client";
 
@@ -24,9 +25,9 @@ export class ApiError extends Error {
 async function call<T>(path: string, body?: unknown, method?: "PUT" | "DELETE" | "PATCH"): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(`${BASE}${path.replace(/^\//, "")}`, {
       method: method ?? (body === undefined ? "GET" : "POST"),
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      headers: { "x-prefill-app": APP_ID, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "same-origin",
     });
@@ -144,14 +145,14 @@ export const api = {
 const MESSAGES: Record<string, string> = {
   invalid_credentials: "Wrong email or password.",
   invalid_email: "That email doesn't look right.",
-  email_taken: "There's already an account with that email. Log in instead.",
+  email_taken: "There's already an account with that email. Sign in instead.",
   rate_limited: "Too many tries. Wait a few minutes and try again.",
   invalid_token: "This link has expired or was already used.",
   storage_full: "You're out of storage. Delete something, or upgrade for more room.",
   email_unverified: "Verify your email address first.",
   version_conflict: "This changed somewhere else.",
   invalid_recovery: "That email and recovery key don't match.",
-  unauthorized: "You need to log in first.",
+  unauthorized: "You need to sign in first.",
   same_email: "That is already your email address.",
   billing_unavailable: "Paid plans aren't open yet.",
   billing_error: "The payment service didn't answer. Try again in a moment.",

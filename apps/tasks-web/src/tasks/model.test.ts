@@ -135,6 +135,21 @@ test("typed dates: days, dates and times", () => {
   assert.deepEqual(parseWhen("tomorrow at 9:30", DAY), { due: "2026-12-12", time: "09:30" });
   assert.deepEqual(parseWhen("mon", DAY), { due: "2026-12-14", time: null });
   assert.deepEqual(parseWhen("next week", DAY), { due: "2026-12-14", time: null });
+  // "next <weekday>" is that day in next week. On Tuesday 15 December 2026 the coming Monday is the 21st.
+  assert.deepEqual(parseWhen("monday", "2026-12-15"), { due: "2026-12-21", time: null });
+  assert.deepEqual(parseWhen("next monday", "2026-12-15"), { due: "2026-12-21", time: null });
+  assert.deepEqual(parseWhen("next friday", "2026-12-15"), { due: "2026-12-25", time: null });
+  assert.deepEqual(parseWhen("next friday", "2026-12-19"), { due: "2026-12-25", time: null });
+  assert.deepEqual(parseWhen("next monday", "2026-12-21"), { due: "2026-12-28", time: null });
+  // Weekday variants: "this friday" is the coming Friday; "next week friday" / "friday next week" are next week's.
+  assert.deepEqual(parseWhen("this friday", "2026-12-15"), { due: "2026-12-18", time: null });
+  assert.deepEqual(parseWhen("next week friday", "2026-12-15"), { due: "2026-12-25", time: null });
+  assert.deepEqual(parseWhen("next week on friday", "2026-12-15"), { due: "2026-12-25", time: null });
+  assert.deepEqual(parseWhen("friday next week", "2026-12-15"), { due: "2026-12-25", time: null });
+  assert.deepEqual(parseWhen("tomorrow night", "2026-12-15"), { due: "2026-12-16", time: "20:00" });
+  assert.deepEqual(parseWhen("in 2w", "2026-12-15"), { due: "2026-12-29", time: null });
+  assert.deepEqual(parseWhen("in 3d", "2026-12-15"), { due: "2026-12-18", time: null });
+  assert.deepEqual(parseWhen("before friday", "2026-12-15"), { due: "2026-12-18", time: null });
   assert.deepEqual(parseWhen("dec 18", DAY), { due: "2026-12-18", time: null });
   assert.deepEqual(parseWhen("3 jan", DAY), { due: "2027-01-03", time: null });
   assert.deepEqual(parseWhen("in 2 weeks", DAY), { due: "2026-12-25", time: null });
@@ -223,8 +238,37 @@ test("quick add reads a sentence", () => {
   assert.equal(parseSentence("Standup every weekday 9:30", DAY, lists).repeat?.weekdays, true);
   assert.equal(parseSentence("Review dec 18", DAY, lists).due, "2026-12-18");
   assert.equal(parseSentence("Check backups in 3 days", DAY, lists).due, addDays(DAY, 3));
+  assert.equal(parseSentence("Call mom next week friday", DAY, lists).title, "Call mom");
+  assert.equal(parseSentence("Call mom next week friday", DAY, lists).due, "2026-12-18");
+  assert.equal(parseSentence("Call mom friday next week", DAY, lists).title, "Call mom");
+  assert.equal(parseSentence("Call mom friday next week", DAY, lists).due, "2026-12-18");
+  assert.equal(parseSentence("Call mom this friday", DAY, lists).title, "Call mom");
+  assert.equal(parseSentence("Renew passport before Friday", DAY, lists).title, "Renew passport");
+  const night = parseSentence("Call mom tomorrow night", DAY, lists);
+  assert.equal(night.title, "Call mom");
+  assert.equal(night.time, "20:00");
   assert.equal(parseEstimate("1.5h"), 90);
   assert.equal(parseEstimate("h"), null);
+});
+
+test("priority reads as a number or a word", () => {
+  for (const [word, n] of [["!low", 1], ["!medium", 2], ["!high", 3], ["!1", 1], ["!2", 2], ["!3", 3], ["!0", 0]] as const) {
+    const s = parseSentence(`Submit proposal ${word}`, DAY, []);
+    assert.equal(s.title, "Submit proposal");
+    assert.equal(s.priority, n);
+    assert.deepEqual(s.tokens.map((t) => [t.kind, t.text]), [["priority", word]]);
+  }
+  const s = parseSentence("Submit proposal tomorrow 3pm #work !high", DAY, []);
+  assert.equal(s.title, "Submit proposal");
+  assert.equal(s.priority, 3);
+  assert.equal(s.time, "15:00");
+  assert.deepEqual(s.tags, ["work"]);
+  assert.equal(parseSentence("Submit proposal !HIGH", DAY, []).priority, 3);
+  const kept = parseSentence("Submit proposal !higher", DAY, []);
+  assert.equal(kept.priority, null);
+  assert.equal(kept.title, "Submit proposal !higher");
+  // A number wins over a later word, as the first priority token is the one kept.
+  assert.equal(parseSentence("Submit proposal !2 !high", DAY, []).priority, 2);
 });
 
 test("sections, estimates and board order", () => {

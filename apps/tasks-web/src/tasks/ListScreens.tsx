@@ -7,6 +7,7 @@ import { PATTERNS, type Entry, type List, type Task } from "./types";
 import { bySection, minutesLeft, type ListView, type TodayView } from "./views";
 import { durationLabel } from "./dates";
 import type { Section } from "./types";
+import { BlankArt, DoneArt, Empty, InboxArt, TodayArt } from "./Empty";
 
 /** The day meter: one square per task for today, filled as they get done. */
 export function Meter({ total, finished, small }: { total: number; finished: number; small?: boolean }) {
@@ -85,45 +86,9 @@ export function Heading({ title, sub, right, swatch }: { title: string; sub?: st
   );
 }
 
-function Empty({ art, title, text, action }: { art: React.ReactNode; title: string; text: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-4 px-6 py-14 text-center">
-      {art}
-      <h2 className="text-[17px] font-semibold">{title}</h2>
-      <p className="max-w-[340px] text-[14px] leading-[1.55] text-muted">{text}</p>
-      {action}
-    </div>
-  );
-}
-
-const InboxArt = () => (
-  <svg width="96" height="72" viewBox="0 0 16 12" shapeRendering="crispEdges" aria-hidden>
-    <path d="M0 4h16v8H0z" fill="var(--color-ink)" />
-    <path d="M1 5h14v6H1z" fill="var(--color-paper)" />
-    <path d="M1 5h4v2H1zM11 5h4v2h-4zM5 7h6v1H5zM2 0h12v1H2zM2 1h1v3H2zM13 1h1v3h-1zM4 2h1v1H4zM6 2h1v1H6zM8 2h1v1H8zM10 2h1v1h-1z" fill="var(--color-ink)" />
-  </svg>
-);
-
-const DoneArt = () => (
-  <svg width="72" height="72" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden>
-    <path d="M0 0h12v12H0z" fill="var(--color-ink)" />
-    <path d="M2 6h1v1H2zM3 7h1v1H3zM4 8h1v1H4zM5 7h1v1H5zM6 6h1v1H6zM7 5h1v1H7zM8 4h1v1H8zM9 3h1v1H9z" fill="var(--color-paper)" />
-  </svg>
-);
-
-const GhostArt = () => (
-  <div aria-hidden className="flex w-[220px] flex-col gap-2">
-    {[150, 190, 120].map((w) => (
-      <div key={w} className="flex items-center gap-2.5">
-        <span className="size-3.5 border-2 border-dashed border-off" />
-        <span className="h-2 bg-hair" style={{ width: w }} />
-      </div>
-    ))}
-  </div>
-);
-
 export function TodayScreen({ v, ctx, day, onAdd, onMoveAll, onUpcoming }: { v: TodayView; ctx: RowContext; day: string; onAdd: () => void; onMoveAll: () => void; onUpcoming: () => void }) {
   const open = v.due.filter((t) => t.data.done === null).length;
+  const fresh = v.total === 0 && v.overdue.length === 0;
   const allDone = v.total > 0 && v.overdue.length === 0 && open === 0;
   return (
     <>
@@ -154,8 +119,33 @@ export function TodayScreen({ v, ctx, day, onAdd, onMoveAll, onUpcoming }: { v: 
           ))}
         </Group>
       )}
-      {allDone ? (
-        <Empty art={<DoneArt />} title="All done for today" text={`${v.finished === 1 ? "One task" : `${v.finished} tasks`} finished.`} action={<button type="button" onClick={onUpcoming} className="font-mono text-[13px] underline underline-offset-4">See Upcoming</button>} />
+      {fresh ? (
+        <Empty
+          art={<TodayArt />}
+          title="A clear day."
+          text="Nothing is due today. Add a task to get started, or take a look at what's coming up."
+          action={
+            <>
+              <button type="button" className="nbtn solid" onClick={onAdd}>
+                Add a task for today <span className="kbd">C</span>
+              </button>
+              <button type="button" className="nbtn" onClick={onUpcoming}>
+                See Upcoming
+              </button>
+            </>
+          }
+        />
+      ) : allDone ? (
+        <Empty
+          art={<DoneArt />}
+          title="All done for today"
+          text={`${v.finished === 1 ? "One task" : `${v.finished} tasks`} finished. Enjoy the clear desk — anything else can wait for tomorrow.`}
+          action={
+            <button type="button" className="nbtn" onClick={onUpcoming}>
+              See Upcoming
+            </button>
+          }
+        />
       ) : (
         <Group title="Due today" count={`${open} open`}>
           {v.due.map((t) => (
@@ -203,11 +193,11 @@ export function ListScreen({
       <Heading title={title} sub={sub} swatch={swatch} right={headerRight} />
       {v.open.length === 0 && !sections.length ? (
         empty === "inbox" ? (
-          <Empty art={<InboxArt />} title="Inbox zero" text="Anything you add without a list lands here. Sort it into a list when you have a minute." action={<button type="button" className="nbtn" onClick={onAdd}>New task <span className="kbd">C</span></button>} />
+          <Empty art={<InboxArt />} title="Inbox zero" text="Anything you add without a list lands here. Sort it into a list when you have a minute." action={<button type="button" className="nbtn solid" onClick={onAdd}>New task <span className="kbd">C</span></button>} />
         ) : empty === "list" ? (
-          <Empty art={<GhostArt />} title="Nothing open here" text="Add the first task, or bring one in from the Inbox." action={<button type="button" className="nbtn" onClick={onAdd}>Add a task <span className="kbd">Shift</span><span className="kbd">C</span></button>} />
+          <Empty art={<BlankArt />} title="Nothing open here" text="Add the first task, or bring one in from the Inbox. Keep the list for what matters now." action={<button type="button" className="nbtn solid" onClick={onAdd}>Add a task <span className="kbd">Shift</span><span className="kbd">C</span></button>} />
         ) : (
-          <Empty art={<GhostArt />} title="No open tasks with this tag" text="Type #tag in a task's title to tag it." />
+          <Empty art={<BlankArt />} title="No open tasks with this tag" text="Type #tag in a task's title to tag it, and everything with that tag gathers here." />
         )
       ) : sections.length > 0 ? (
         bySection(v.open, sections).map(({ section, tasks }) => (

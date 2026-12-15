@@ -19,6 +19,7 @@ const examples = [
   "Write article 45m",
   "Buy groceries #personal",
   "Submit proposal !1",
+  "Submit proposal !high",
 ];
 const suggestions = ["day", "weekday", "week", "Monday", "month", "year"];
 const field = "h-10 min-w-0 border border-hair bg-card px-2 text-sm focus:border-ink";
@@ -334,7 +335,7 @@ export function QuickAdd({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
               {!literal && (
                 <>
-                  <span>Try “every Monday at 9am”</span>
+                  <span>Try “every Monday at 9am” or “Submit proposal !high”</span>
                   <button className="underline underline-offset-4" aria-expanded={panel === "examples"} onClick={() => toggle("examples")}>
                     Examples
                   </button>

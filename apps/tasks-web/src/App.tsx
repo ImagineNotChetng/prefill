@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, SESSION_ENDED, type Me } from "./api";
+import { appPath, routePath } from "./base";
 import { vault } from "./crypto/client";
+import { handedKey } from "./handoff";
 import { Legal } from "./screens/legal-routes";
 import { Login } from "./screens/Login";
 import { Loading } from "./ui";
@@ -24,16 +26,17 @@ type State =
 
 type Page = "login" | "signup" | "recover";
 
-const pageFromPath = (): Page => (location.pathname === "/signup" ? "signup" : location.pathname === "/recover" ? "recover" : "login");
+const pageFromPath = (): Page => (routePath() === "/signup" ? "signup" : routePath() === "/recover" ? "recover" : "login");
 
 export function App() {
   // The emailed link works without a session, so it is handled before any account state.
-  if (location.pathname === "/terms") return <Legal which="terms" />;
-  if (location.pathname === "/privacy") return <Legal which="privacy" />;
-  if (location.pathname === "/confirm-email") return <VerifyLink kind="email-change" />;
+  const route = routePath();
+  if (route === "/terms") return <Legal which="terms" />;
+  if (route === "/privacy") return <Legal which="privacy" />;
+  if (route === "/confirm-email") return <VerifyLink kind="email-change" />;
   // Development only: the app on sample data, without an account or a server (?preview).
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("preview")) return <Preview />;
-  return location.pathname === "/verify" ? <VerifyLink /> : <Main />;
+  return route === "/verify" ? <VerifyLink /> : <Main />;
 }
 
 function Preview() {
@@ -59,7 +62,7 @@ function Main() {
   useEffect(() => {
     const ended = () => {
       void vault.lock();
-      history.replaceState(null, "", "/login");
+      history.replaceState(null, "", appPath("/login"));
       setPage("login");
       setState((s) => (s.kind === "anon" ? s : { kind: "anon" }));
     };
@@ -72,7 +75,11 @@ function Main() {
     api.me().then(
       async (me) => {
         if (!me) return setState({ kind: "anon" });
-        setState((await vault.isUnlocked()) ? { kind: "ready", me } : { kind: "locked", me });
+        if (await vault.isUnlocked()) return setState({ kind: "ready", me });
+        // Coming from another prefill app in this tab: it handed its unlocked account key over.
+        const key = handedKey();
+        if (key && (await vault.adoptAccountKey(key, me.keys.wrapped_private_key))) return setState({ kind: "ready", me });
+        setState({ kind: "locked", me });
       },
       () => setState({ kind: "error" }),
     );
@@ -95,14 +102,14 @@ function Main() {
   }, [returned]);
 
   const go = (to: Page) => {
-    history.pushState(null, "", `/${to}`);
+    history.pushState(null, "", appPath(to));
     setPage(to);
   };
 
   const logout = async () => {
     await vault.lock();
     await api.logout().catch(() => {});
-    history.replaceState(null, "", "/login");
+    history.replaceState(null, "", appPath("/login"));
     setPage("login");
     setState({ kind: "anon" });
   };
@@ -123,7 +130,7 @@ function Main() {
       );
     case "anon": {
       const done = (me: Me) => {
-        history.replaceState(null, "", "/");
+        history.replaceState(null, "", appPath("/"));
         setState({ kind: "ready", me });
       };
       if (page === "signup") return <Signup onDone={done} goLogin={() => go("login")} />;

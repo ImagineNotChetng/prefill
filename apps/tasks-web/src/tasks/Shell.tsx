@@ -4,6 +4,8 @@ import { Loading } from "../ui";
 import { dayKey, parseDay, sameDay, setClock, setWeekStart, shortDate, startOfWeek } from "./dates";
 import { Back, Collapse, Mark, Menu, Search } from "./pixels";
 import { QuickAdd, type QuickDefaults } from "./QuickAdd";
+import { AppMenu } from "../AppMenu";
+import { appPath, routePath } from "../base";
 import { Sidebar, SyncLine } from "./Sidebar";
 import { useTasks, type Backend } from "./store";
 import type { RowContext } from "./TaskRow";
@@ -78,7 +80,7 @@ export function TasksApp({
   }, [remote, snoozeKey, prefs.dateOnlyTime]); // eslint-disable-line react-hooks/exhaustive-deps
   const phone = usePhone();
   const day = useDay();
-  const [view, setView] = useState<View>(() => viewFromPath(location.pathname));
+  const [view, setView] = useState<View>(() => viewFromPath(routePath()));
   const [quick, setQuick] = useState<QuickDefaults | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [recent, setRecent] = useState<ReadonlySet<string>>(new Set());
@@ -97,16 +99,16 @@ export function TasksApp({
 
   // ── navigation: each view has its own address, and Back works
   const go = useCallback((v: View) => {
-    if (viewPath(v) !== location.pathname) history.pushState(null, "", viewPath(v));
+    if (appPath(viewPath(v)) !== location.pathname) history.pushState(null, "", appPath(viewPath(v)));
     setView(v);
     setSelected(null);
     setOpen(null);
     document.querySelector("main")?.scrollTo(0, 0);
   }, []);
   useEffect(() => {
-    const onPop = () => setView(viewFromPath(location.pathname));
+    const onPop = () => setView(viewFromPath(routePath()));
     addEventListener("popstate", onPop);
-    if (location.pathname === "/" || location.pathname === "") history.replaceState(null, "", viewPath(view));
+    if (routePath() === "/" || location.pathname === "") history.replaceState(null, "", appPath(viewPath(view)));
     return () => removeEventListener("popstate", onPop);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -645,10 +647,11 @@ export function TasksApp({
               <Back /> Lists
             </button>
           ) : (
-            <>
+            <span className="flex min-w-0 items-center gap-2">
               <Mark size={18} />
-              <span className="text-[14px] font-semibold">prefill tasks</span>
-            </>
+              <span className="text-[14px] font-semibold tracking-tight">prefill</span>
+              <AppMenu current="tasks" />
+            </span>
           )}
           <button type="button" aria-label="Account and settings" onClick={onSettings} className="ml-auto grid size-11 place-items-center">
             <Menu />
@@ -722,6 +725,7 @@ function PhoneTabs({ tab, go }: { tab: string; go: (v: View) => void }) {
     { id: "inbox", label: "Inbox", icon: "h-3 w-4 border-2 border-current" },
     { id: "today", label: "Today", icon: "size-4 border-2 border-current" },
     { id: "upcoming", label: "Upcoming", icon: "size-4 border-2 border-current [background:radial-gradient(currentColor_.8px,transparent_1px)_0_0/4px_4px]" },
+    { id: "logbook", label: "Logbook", icon: "size-4 border-2 border-current [background:linear-gradient(currentColor,currentColor)_2px_3px/6px_1px_no-repeat,linear-gradient(currentColor,currentColor)_2px_6px/6px_1px_no-repeat]" },
     { id: "lists", label: "Lists", icon: "size-4 border-2 border-t-[5px] border-current" },
   ] as const;
   return (

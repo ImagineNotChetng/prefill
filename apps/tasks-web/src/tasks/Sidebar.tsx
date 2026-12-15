@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Collapse, Gear, Mark, Plus, Swatch, ViewIcon } from "./pixels";
+import { AppMenu } from "../AppMenu";
 import type { SaveState } from "./store";
 import { PATTERNS, type Entry, type List } from "./types";
 import { sameView, type Counts, type View } from "./views";
 
 const on = "bg-[color-mix(in_srgb,var(--color-hair)_60%,var(--color-side))] shadow-[inset_3px_0_0_var(--color-ink)] font-semibold";
+
 
 function Item({ active, onClick, children, count }: { active: boolean; onClick: () => void; children: React.ReactNode; count?: number | string }) {
   return (
@@ -60,16 +62,18 @@ export function Sidebar({
 
   return (
     <nav aria-label="Views and lists" className="flex h-full w-full flex-col border-r border-hair bg-side text-[14px]">
-      <div className="mb-2.5 flex h-10 flex-none items-center gap-2.5 border-b border-hair pl-4 pr-2">
-        <Mark />
-        <span className="text-[15px] font-semibold">prefill tasks</span>
+      <div className="flex h-10 flex-none items-center gap-2.5 border-b border-hair pl-4 pr-2">
+        <span className="flex min-w-0 items-center gap-2">
+          <Mark />
+          <span className="text-[15px] font-semibold tracking-tight">prefill</span>
+          <AppMenu current="tasks" />
+        </span>
         {onCollapse && (
           <button type="button" aria-label="Collapse sidebar" onClick={onCollapse} className="ml-auto grid size-7 place-items-center text-muted hover:text-ink">
             <Collapse />
           </button>
         )}
       </div>
-
       <div className="flex flex-col gap-px px-2">
         {views.map((v) => (
           <Item key={v.kind} active={sameView(view, { kind: v.kind })} onClick={() => go({ kind: v.kind })} count={"count" in v ? v.count : undefined}>

@@ -3,6 +3,7 @@
  * the server where to send; the server only ever sends an empty push at a reminder's time.
  */
 import { api } from "../api";
+import { BASE } from "../base";
 
 export type PushState = "unsupported" | "install" | "denied" | "off" | "on";
 
@@ -19,7 +20,7 @@ function b64urlToBytes(s: string): Uint8Array<ArrayBuffer> {
 
 async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
-  return (await navigator.serviceWorker.getRegistration("/")) ?? null;
+  return (await navigator.serviceWorker.getRegistration(BASE)) ?? null;
 }
 
 /** A name for this browser, like "Safari on iPhone", so the list of devices reads. */

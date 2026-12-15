@@ -13,6 +13,17 @@ const dayIndex = (w: string) =>
 const monthIndex = (w: string) => MONTHS.findIndex((m) => w.length >= 3 && m.startsWith(w));
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** The Monday that starts next week. */
+function nextWeekStart(today: string): string {
+  const d = parseDay(today);
+  return addDays(today, 7 - ((d.getDay() + 6) % 7));
+}
+
+/** A weekday (0 = Sunday) in next week. */
+function weekDayInNextWeek(today: string, wd: number): string {
+  return addDays(nextWeekStart(today), (wd + 6) % 7);
+}
+
 export type When = { due: string | null; time: string | null };
 
 /** A time in words: "6pm", "6:30 pm", "18:00", "noon". Null when it isn't one. */
@@ -61,7 +72,7 @@ export function parseWhen(text: string, today: string): When | null {
   while (i < words.length) {
     const w = words[i];
     const next = words[i + 1];
-    if (w === "at" || w === "on" || w === "by") {
+    if (w === "at" || w === "on" || w === "by" || w === "before") {
       take();
       continue;
     }
@@ -74,26 +85,58 @@ export function parseWhen(text: string, today: string): When | null {
       }
       if (w === "tomorrow" || w === "tmr" || w === "tom" || w === "tmrw") {
         due = addDays(today, 1);
-        take();
+        if (next === "night") {
+          if (time === null) time = "20:00";
+          take(2);
+        } else take();
         continue;
       }
       if (w === "next" && next === "week") {
-        due = addDays(today, 7 - ((parseDay(today).getDay() + 6) % 7));
-        take(2);
+        // "next week" is the Monday that starts it; "next week friday" (and "next week on
+        // friday") is that Friday of next week.
+        const on = words[i + 2] === "on" ? i + 3 : i + 2;
+        const later = dayIndex(words[on] ?? "");
+        if (later >= 0) {
+          due = weekDayInNextWeek(today, later);
+          take(on - i + 1);
+        } else {
+          due = nextWeekStart(today);
+          take(2);
+        }
         continue;
       }
-      if (w === "in" && next && /^\d+$/.test(next) && /^(day|days|week|weeks|d|w)$/.test(words[i + 2] ?? "")) {
-        const n = Number(next) * (words[i + 2]!.startsWith("w") ? 7 : 1);
-        due = addDays(today, n);
-        take(3);
-        continue;
+      if (w === "in" && next) {
+        // "in 3 days", "in 2 weeks", "in 2w", "in 3d"
+        const compact = /^(\d+)(days?|d|weeks?|w)$/.exec(next) ?? /^(\d+)(day|days|week|weeks|d|w)$/.exec(next);
+        if (compact) {
+          const n = Number(compact[1]) * (compact[2].startsWith("w") ? 7 : 1);
+          due = addDays(today, n);
+          take(2);
+          continue;
+        }
+        if (/^\d+$/.test(next) && /^(day|days|week|weeks|d|w)$/.test(words[i + 2] ?? "")) {
+          const n = Number(next) * (words[i + 2]!.startsWith("w") ? 7 : 1);
+          due = addDays(today, n);
+          take(3);
+          continue;
+        }
       }
       const nextDay = w === "next" && next ? dayIndex(next) : -1;
-      const wd = nextDay >= 0 ? nextDay : dayIndex(w);
+      const thisDay = w === "this" && next ? dayIndex(next) : -1;
+      // "friday next week" names that weekday in next week too.
+      const trailing = dayIndex(w) >= 0 && next === "next" && words[i + 2] === "week" ? dayIndex(w) : -1;
+      const wd = nextDay >= 0 ? nextDay : thisDay >= 0 ? thisDay : trailing >= 0 ? trailing : dayIndex(w);
       if (wd >= 0) {
-        const diff = (wd - parseDay(today).getDay() + 7) % 7 || 7;
-        due = addDays(today, nextDay >= 0 && diff < 7 ? diff + 7 : diff);
-        take(nextDay >= 0 ? 2 : 1);
+        if (nextDay >= 0 || trailing >= 0) {
+          // "next friday" is that weekday in next week, so on Tuesday "next monday" is the
+          // coming Monday rather than a week after it.
+          due = weekDayInNextWeek(today, wd);
+        } else {
+          // "friday" and "this friday" are the coming Friday.
+          const diff = (wd - parseDay(today).getDay() + 7) % 7 || 7;
+          due = addDays(today, diff);
+        }
+        take(nextDay >= 0 || thisDay >= 0 ? 2 : trailing >= 0 ? 3 : 1);
         continue;
       }
       // "dec 18", "18 dec", "december 18th"

@@ -37,8 +37,8 @@ Not yet.
 
 ## Links
 
-- [prefill Tasks](https://tasks.prefill.here/)
+- [prefill Tasks](https://prefill.here/tasks/)
 - [Source code](https://github.com/sahil0x01/prefill-tasks)
-- [Privacy policy](https://tasks.prefill.here/privacy)
-- [Terms](https://tasks.prefill.here/terms)
+- [Privacy policy](https://prefill.here/tasks/privacy)
+- [Terms](https://prefill.here/tasks/terms)
 - [All prefill apps](https://prefill.here/)

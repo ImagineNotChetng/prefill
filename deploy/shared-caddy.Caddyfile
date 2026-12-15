@@ -1,62 +1,57 @@
-# Site block for the shared Caddy on the VPS (/opt/prefill-code/Caddyfile).
-# tasks-app, tasks-api and accounts-api are aliases on the prefill-code-prod_default network.
+# Path routing for Tasks on the single prefill origin: https://prefill.here/tasks/
 #
-# One host, so the shared session cookie and every API are same-origin:
-#   /api/records*, /api/blobs*, /api/health        Tasks' own API (encrypted tasks and files)
-#   /api/reminders*, /api/push/*                   Tasks' reminder times and push devices
-#   /api/auth/*, /api/account*, /api/billing*
-#                                                  the shared prefill account service
-#   /bugs/*       error reports sent from the browser and the API (Bugsink), prefix removed
-#   anything else the app
-# /internal/* is never routed: the account service reaches Tasks on the private network only.
-tasks.prefill.here {
-	encode zstd gzip
+# The shared Caddy on the VPS (/opt/prefill-code/Caddyfile) owns one site block for prefill.here.
+# Define this snippet at the top level of that Caddyfile and import it inside the prefill.here block:
+#   import prefill_tasks
+#
+# handle_path strips /tasks before the request reaches a container, so each service keeps its
+# usual routes. The account proxy adds X-Prefill-App so verification and billing links return
+# to /tasks/.
+(prefill_tasks) {
+	redir /tasks /tasks/ 308
+	handle_path /tasks/* {
+		encode zstd gzip
 
-	@tasks path /api/records /api/records/* /api/blobs /api/blobs/* /api/reminders /api/reminders/* /api/push/* /api/health
-	handle @tasks {
-		reverse_proxy tasks-api:8080
-	}
+		# Tasks' own API: encrypted records and files, reminder times and push devices.
+		@tasks_api path /api/records /api/records/* /api/blobs /api/blobs/* /api/reminders /api/reminders/* /api/push/* /api/health
+		handle @tasks_api {
+			reverse_proxy tasks-api:8080
+		}
 
-	@accounts path /api/auth/* /api/account /api/account/* /api/billing /api/billing/*
-	handle @accounts {
-		reverse_proxy accounts-api:8090
-	}
+		# Sign-in, the account and billing are the shared prefill account, one for every prefill app.
+		@accounts path /api/auth/* /api/account /api/account/* /api/billing /api/billing/*
+		handle @accounts {
+			reverse_proxy accounts-api:8090 {
+				# Lets the account service build email and billing links back to /tasks/.
+				header_up X-Prefill-App tasks
+			}
+		}
 
-	handle /api/* {
-		respond 404
-	}
+		handle /api/* {
+			respond 404
+		}
 
-	handle /internal/* {
-		respond 404
-	}
+		handle /internal/* {
+			respond 404
+		}
 
-	# Bugsink's ingest endpoints (/api/<project>/envelope/). Its own screens live on their own host.
-	handle_path /bugs/* {
-		reverse_proxy bugsink:8000 {
-			# Bugsink only answers to its own address.
-			header_up Host {$ERRORS_ADDRESS:errors.prefill.here}
-			# Reports need no sign-in: the shared session cookie stays here.
-			header_up -Cookie
+		# Bugsink's ingest endpoints (/api/<project>/envelope/), prefix removed.
+		handle_path /bugs/* {
+			reverse_proxy bugsink:8000 {
+				# Bugsink only answers to its own address.
+				header_up Host {$ERRORS_ADDRESS:errors.prefill.here}
+				# Reports need no sign-in: the session cookie stays here.
+				header_up -Cookie
+			}
+		}
+
+		handle {
+			reverse_proxy tasks-app:80
 		}
 	}
+}
 
-	@landing_files path /landing-assets/* /demo/*
-	handle @landing_files {
-		reverse_proxy tasks-web:80
-	}
-
-	# Visitors without a session cookie see the landing page at "/"; signed-in people see the app.
-	@visitor {
-		path /
-		not header_regexp Cookie (^|;\s*)(prefill_session|session)=
-	}
-	handle @visitor {
-		header Vary Cookie
-		reverse_proxy tasks-web:80
-	}
-
-	handle {
-		header /  Vary Cookie
-		reverse_proxy tasks-app:80
-	}
+# Old per-app address: keep working with a redirect to the path on prefill.here.
+tasks.prefill.here {
+	redir https://prefill.here/tasks/ 308
 }

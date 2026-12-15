@@ -1,8 +1,8 @@
-# Production stack for tasks.prefill.here on the prefill VPS.
+# Production stack for prefill.here/tasks/ on the prefill VPS.
 #
 # Runs the Tasks app and the Tasks API. Both join the code stack's network
 # (prefill-code-prod_default), where:
-#   - the shared Caddy routes tasks.prefill.here to them (deploy/shared-caddy.Caddyfile)
+#   - the shared Caddy routes prefill.here/tasks/* to them (prefix stripped) (deploy/shared-caddy.Caddyfile)
 #   - the shared account service is `accounts-api`; Tasks asks it who is signed in and
 #     whether there is room on their plan before every write
 #   - the shared Postgres is `postgres`; Tasks' tables live in schema prefill_tasks

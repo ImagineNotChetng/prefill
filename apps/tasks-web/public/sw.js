@@ -2,6 +2,7 @@
 // It only ever stores the app's own code (hashed /assets/*, icons) and the last app shell.
 // Tasks are never cached here: they come from /api, encrypted, and this worker never touches /api.
 // Anything that isn't the app is left to the network.
+const BASE = new URL("./", self.location.href).pathname; // e.g. "/tasks/" — set from where this worker lives
 const VERSION = "v3";
 const ASSETS = `prefill-tasks-assets-${VERSION}`;
 const SHELL = `prefill-tasks-shell-${VERSION}`;
@@ -9,10 +10,12 @@ const SHELL_KEY = "/__app-shell";
 // The snooze choices from settings, written by the app. Not versioned, so updates keep it.
 const PREFS = "prefill-prefs-tasks";
 const PREFS_KEY = "/__prefs";
-const STATIC = ["/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"];
+const STATIC = ["manifest.webmanifest", "favicon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"].map((f) => BASE + f);
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(ASSETS).then((c) => c.addAll(STATIC)).then(() => self.skipWaiting()));
+  // Refresh install icons without evicting the offline app shell and its bundles.
+  const files = STATIC.map((url) => new Request(url, { cache: "reload" }));
+  e.waitUntil(caches.open(ASSETS).then((c) => c.addAll(files)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -28,8 +31,8 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/bugs/")) return;
+  if (url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
+  if (url.pathname.startsWith(BASE + "api/") || url.pathname.startsWith(BASE + "bugs/")) return;
 
   // Page loads: always ask the network (the server decides landing page or app), and keep the
   // latest app shell so the app still opens offline.
@@ -51,7 +54,7 @@ self.addEventListener("fetch", (e) => {
   }
 
   // Hashed build files never change: cache first. Icons and the manifest: cache, refresh behind.
-  const hashed = url.pathname.startsWith("/assets/");
+  const hashed = url.pathname.startsWith(BASE + "assets/");
   if (!hashed && !STATIC.includes(url.pathname)) return;
   e.respondWith(
     caches.open(ASSETS).then(async (c) => {
@@ -108,9 +111,9 @@ self.addEventListener("push", (e) => {
         body: "A task is due.",
         tag: "prefill-tasks-reminder",
         renotify: true,
-        icon: "/icon-192.png",
-        badge: "/icon-192.png",
-        data: { url: "/today" },
+        icon: BASE + "icon-192.png",
+        badge: BASE + "icon-192.png",
+        data: { url: BASE + "today" },
         actions: snooze.map((m) => ({ action: `snooze:${m}`, title: `Snooze: ${snoozeLabel(m)}` })),
       }),
     ),
@@ -125,7 +128,7 @@ self.addEventListener("notificationclick", (e) => {
     e.waitUntil(
       snoozeUntil(m)
         .then((until) =>
-          fetch("/api/reminders/snooze", {
+          fetch(BASE + "api/reminders/snooze", {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
@@ -136,11 +139,11 @@ self.addEventListener("notificationclick", (e) => {
     );
     return;
   }
-  const url = (e.notification.data && e.notification.data.url) || "/today";
+  const url = (e.notification.data && e.notification.data.url) || BASE + "today";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {
-        if (new URL(c.url).origin === location.origin && "focus" in c) {
+        if (new URL(c.url).origin === location.origin && new URL(c.url).pathname.startsWith(BASE) && "focus" in c) {
           c.navigate(url).catch(() => {});
           return c.focus();
         }

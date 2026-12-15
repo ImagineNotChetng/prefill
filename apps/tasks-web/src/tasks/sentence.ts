@@ -40,6 +40,13 @@ export function parseEstimate(w: string): number | null {
   return total > 0 && total <= 24 * 60 * 7 ? total : null;
 }
 
+/** "!0" to "!3", or "!low", "!medium" and "!high" for 1, 2 and 3. */
+function parsePriority(w: string): Priority | null {
+  const bang = /^!([0-3])$/.exec(w);
+  if (bang) return Number(bang[1]) as Priority;
+  return w === "!low" ? 1 : w === "!medium" ? 2 : w === "!high" ? 3 : null;
+}
+
 /** "every day", "daily", "every 2 weeks", "every weekday", "every sat", "monthly". */
 function parseRepeat(words: string[]): { repeat: Repeat; weekday: number | null; used: number } | null {
   const [a, b] = words;
@@ -142,10 +149,10 @@ export function parseSentence(
         }
       }
     }
-    // !1 to !3
-    const bang = /^!([0-3])$/.exec(w);
-    if (bang && out.priority === null && add("priority", i, i)) {
-      out.priority = Number(bang[1]) as Priority;
+    // !0 to !3, or !low, !medium and !high
+    const priority = parsePriority(w);
+    if (priority !== null && out.priority === null && add("priority", i, i)) {
+      out.priority = priority;
       i++;
       continue;
     }

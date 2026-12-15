@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, errorMessage, type Me } from "../api";
+import { appPath } from "../base";
 import { vault, type NewAccount } from "../crypto/client";
 import { AuthPage, Button, Field, FormError } from "../ui";
 import { RecoveryStep } from "./RecoveryStep";
@@ -71,17 +72,17 @@ export function Signup({ onDone, goLogin }: { onDone: (me: Me) => void; goLogin:
         <>
           Already have an account?{" "}
           <a
-            href="/login"
+            href={appPath("/login")}
             onClick={(e) => {
               e.preventDefault();
               goLogin();
             }}
             className="font-medium text-ink underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink"
           >
-            Log in
+            Sign in
           </a>
           <span className="mt-2 block text-[12.5px]">
-            By creating an account you agree to the <a href="/terms" className="underline">Terms</a> and <a href="/privacy" className="underline">Privacy policy</a>.
+            By creating an account you agree to the <a href={appPath("/terms")} className="underline">Terms</a> and <a href={appPath("/privacy")} className="underline">Privacy policy</a>.
           </span>
         </>
       }

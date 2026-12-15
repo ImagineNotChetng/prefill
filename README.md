@@ -158,15 +158,18 @@ Import and export use a plain JSON file; import adds and never replaces.
 
 ## Production
 
-Production runs on the prefill VPS at <https://tasks.prefill.here>, next to the other stacks.
-Tasks brings no Caddy or Postgres of its own:
+Production runs on the prefill VPS at <https://prefill.here/tasks/>, next to the other stacks.
+Tasks is built with `/tasks/` as its base path; the shared Caddy strips that prefix and the old
+`tasks.prefill.here` address redirects to the new path. Tasks brings no Caddy or Postgres of
+its own:
 
 - `deploy/compose.prod.yml` runs `tasks-app` (static files behind a small Caddy with a strict
   CSP, `deploy/app.Caddyfile`) and `tasks-api` on the code stack's network.
-- The shared Caddy (`deploy/shared-caddy.Caddyfile`) routes Tasks' own API paths to
-  `tasks-api`, the account paths (`/api/auth/*`, `/api/account`, `/api/account/*`,
-  `/api/billing`, `/api/billing/*`) to `accounts-api`, `/bugs/*` to Bugsink and everything else to `tasks-app`.
-  `/internal/*` is never routed.
+- Import the `prefill_tasks` snippet from `deploy/shared-caddy.Caddyfile` inside the
+  `prefill.here` site block of the shared Caddyfile: `/tasks/*` goes (prefix stripped) to
+  `tasks-api` for records/files/reminders/push, to `accounts-api` for auth/account/billing, to
+  Bugsink for `/bugs/*`, and to `tasks-app` for everything else. `/internal/*` is never routed.
+  The edge in front of `prefill.here` must send `/tasks` and `/tasks/*` to this VPS.
 
 On the server, `/opt/prefill-tasks/.env` (mode 600) holds `DATABASE_URL`, `ACCOUNTS_URL`
 (default `http://accounts-api:8090`) and `INTERNAL_TOKEN` (the same one the account service
@@ -175,7 +178,7 @@ has), plus the optional Bugsink and R2 settings in `.env.example`.
 ```bash
 cd /opt/prefill-tasks && git pull --ff-only
 docker compose --env-file .env -f deploy/compose.prod.yml up -d --build
-curl -fsS https://tasks.prefill.here/api/health
+curl -fsS https://prefill.here/tasks/api/health
 ```
 
 **Backups.** `deploy/backup.sh` dumps the Tasks schema and keeps the newest 14;

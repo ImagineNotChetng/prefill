@@ -5,6 +5,7 @@ import { TaskRow, type RowContext } from "./TaskRow";
 import { PATTERNS, type Entry, type List, type Task } from "./types";
 import { byList, withTag } from "./views";
 import { Heading } from "./ListScreens";
+import { BlankArt, Empty } from "./Empty";
 
 /**
  * Everything tagged #name, across lists. Pick more tags to narrow it down: a task must have
@@ -105,7 +106,13 @@ export function TagScreen({
           </section>
         );
       })}
-      {v.open.length === 0 && <p className="font-mono text-[13px] text-muted max-md:px-4">{picked.length > 1 ? "No open task has all of these tags." : "No open tasks with this tag. Type #tag in a task's title to tag it."}</p>}
+      {v.open.length === 0 && (
+        <Empty
+          art={<BlankArt />}
+          title={picked.length > 1 ? "No task has all these tags." : "Nothing open with this tag."}
+          text={picked.length > 1 ? "Try removing a tag to widen the search, or add another tag to a task." : "Type #tag in a task's title to tag it, and everything with that tag gathers here."}
+        />
+      )}
     </>
   );
 }

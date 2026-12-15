@@ -5,6 +5,7 @@ import { TaskRow, type RowContext } from "./TaskRow";
 import type { Entry, List, Task } from "./types";
 import type { LogbookView, UpcomingView } from "./views";
 import { Heading } from "./ListScreens";
+import { CalendarArt, Empty, LogbookArt } from "./Empty";
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -48,6 +49,7 @@ export function UpcomingScreen({ v, ctx, day, onCalendar }: { v: UpcomingView; c
     setPicked(key);
     document.getElementById(`day-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+  const quiet = v.total === 0 && v.groups.length === 0 && v.later === 0;
   const sub =
     v.total === 0
       ? "Nothing dated in the next two weeks."
@@ -65,44 +67,61 @@ export function UpcomingScreen({ v, ctx, day, onCalendar }: { v: UpcomingView; c
           )
         }
       />
-      <section aria-label="Load by day" className="max-md:px-4">
-        <div className="grid grid-cols-[repeat(14,minmax(2.25rem,1fr))] gap-1.5 overflow-x-auto pb-1">
-          {v.load.map((d) => {
-            const date = parseDay(d.day);
-            return (
-              <button
-                key={d.day}
-                type="button"
-                onClick={() => pick(d.day)}
-                aria-pressed={picked === d.day}
-                aria-label={`${shortDate(d.day)}: ${plural(d.count, "task")}`}
-                className="flex flex-col items-center gap-1.5 border border-transparent py-1.5 aria-pressed:border-ink aria-pressed:bg-card"
-              >
-                <span className="font-mono text-[11px] text-muted">{WEEKDAY[date.getDay()]}</span>
-                <span className={`lv-${level(d.count)} h-7 w-full max-w-8`} />
-                <span className="font-mono text-[12px] font-medium">{date.getDate()}</span>
+      {quiet ? (
+        <Empty
+          art={<CalendarArt />}
+          title="Two clear weeks."
+          text="Nothing is dated in the next two weeks. Open the calendar to look further ahead, or add a date to a task."
+          action={
+            onCalendar && (
+              <button type="button" className="nbtn solid" onClick={onCalendar}>
+                Open Calendar
               </button>
-            );
-          })}
-        </div>
-        <div className="mt-3">
-          <Legend labels={["none", "1–2", "3–4", "5+"]} />
-        </div>
-      </section>
-      {v.groups.map((g) => {
-        const open = g.tasks.filter((t) => t.data.done === null).length;
-        return (
-          <section key={g.day} id={`day-${g.day}`} className="scroll-mt-4">
-            <DayTitle title={dayTitle(g.day, day)} sub={`${shortDate(g.day)} · ${plural(open, "task")}`} />
-            <div className="task-card">
-              {g.tasks.map((t) => (
-                <TaskRow key={t.id} task={t} ctx={{ ...ctx, hideDue: true }} />
-              ))}
+            )
+          }
+        />
+      ) : (
+        <>
+          <section aria-label="Load by day" className="max-md:px-4">
+            <div className="grid grid-cols-[repeat(14,minmax(2.25rem,1fr))] gap-1.5 overflow-x-auto pb-1">
+              {v.load.map((d) => {
+                const date = parseDay(d.day);
+                return (
+                  <button
+                    key={d.day}
+                    type="button"
+                    onClick={() => pick(d.day)}
+                    aria-pressed={picked === d.day}
+                    aria-label={`${shortDate(d.day)}: ${plural(d.count, "task")}`}
+                    className="flex flex-col items-center gap-1.5 border border-transparent py-1.5 aria-pressed:border-ink aria-pressed:bg-card"
+                  >
+                    <span className="font-mono text-[11px] text-muted">{WEEKDAY[date.getDay()]}</span>
+                    <span className={`lv-${level(d.count)} h-7 w-full max-w-8`} />
+                    <span className="font-mono text-[12px] font-medium">{date.getDate()}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-3">
+              <Legend labels={["none", "1–2", "3–4", "5+"]} />
             </div>
           </section>
-        );
-      })}
-      {v.later > 0 && <p className="font-mono text-[12px] text-muted max-md:px-4">{`Later: ${v.later} more with a date after the next two weeks.`}</p>}
+          {v.groups.map((g) => {
+            const open = g.tasks.filter((t) => t.data.done === null).length;
+            return (
+              <section key={g.day} id={`day-${g.day}`} className="scroll-mt-4">
+                <DayTitle title={dayTitle(g.day, day)} sub={`${shortDate(g.day)} · ${plural(open, "task")}`} />
+                <div className="task-card">
+                  {g.tasks.map((t) => (
+                    <TaskRow key={t.id} task={t} ctx={{ ...ctx, hideDue: true }} />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          {v.later > 0 && <p className="font-mono text-[12px] text-muted max-md:px-4">{`Later: ${v.later} more with a date after the next two weeks.`}</p>}
+        </>
+      )}
     </>
   );
 }
@@ -204,6 +223,7 @@ export function LogbookScreen({
   listName: (id: string) => string | null;
   onReopen: (id: string) => void;
 }) {
+  const quiet = v.groups.length === 0 && v.doneThisYear === 0 && v.thisWeek === 0 && v.streak === 0;
   return (
     <>
       <Heading
@@ -228,13 +248,27 @@ export function LogbookScreen({
           </label>
         }
       />
-      <div className="grid grid-cols-3 gap-5 max-md:gap-2 max-md:px-4">
-        <Stat label={`Done in ${day.slice(0, 4)}`} value={v.doneThisYear} />
-        <Stat label="Days in a row" value={v.streak} />
-        <Stat label="This week" value={v.thisWeek} />
-      </div>
-      <YearGrid year={day.slice(0, 4)} days={v.year} />
-      {v.groups.length === 0 && <p className="text-[14px] text-muted max-md:px-4">Nothing finished yet{list !== null ? " in this list" : ""}.</p>}
+      {!quiet && (
+        <>
+          <div className="grid grid-cols-3 gap-5 max-md:gap-2 max-md:px-4">
+            <Stat label={`Done in ${day.slice(0, 4)}`} value={v.doneThisYear} />
+            <Stat label="Days in a row" value={v.streak} />
+            <Stat label="This week" value={v.thisWeek} />
+          </div>
+          <YearGrid year={day.slice(0, 4)} days={v.year} />
+        </>
+      )}
+      {v.groups.length === 0 && (
+        <Empty
+          art={<LogbookArt />}
+          title={list !== null ? "Nothing finished in this list yet." : "Nothing finished yet."}
+          text={
+            list !== null
+              ? "Switch to All lists to see everything you have completed, or finish a task in this list."
+              : "Tasks you finish land here, newest first, so you can look back on what got done."
+          }
+        />
+      )}
       {v.groups.map((g) => (
         <section key={g.day}>
           <DayTitle title={g.day === day || g.day === addDays(day, -1) ? dayTitle(g.day, day) : shortDate(g.day)} sub={`${shortDate(g.day)} · ${g.tasks.length}`} />

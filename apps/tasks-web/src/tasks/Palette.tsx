@@ -118,11 +118,11 @@ export function Palette({
             {g.items.map((item) => {
               const n = ++i;
               const on = n === at;
-              const common = { key: n, "data-i": n, "data-on": on, role: "option", "aria-selected": on, className: row, onMouseMove: () => setAt(n), onClick: () => choose(item) } as const;
+              const common = { "data-i": n, "data-on": on, role: "option", "aria-selected": on, className: row, onMouseMove: () => setAt(n), onClick: () => choose(item) } as const;
               if (item.kind === "task") {
                 const t = item.task.data;
                 return (
-                  <button type="button" {...common}>
+                  <button type="button" key={n} {...common}>
                     <span className={`size-3.5 flex-none border-[1.5px] border-current ${t.done !== null ? "bg-current" : ""}`} />
                     <span className={`min-w-0 flex-1 truncate ${t.done !== null ? "line-through opacity-60" : ""}`}>{t.title || "Untitled"}</span>
                     <span className="flex flex-none gap-3 font-mono text-[12px] opacity-70">
@@ -134,21 +134,21 @@ export function Palette({
               }
               if (item.kind === "list")
                 return (
-                  <button type="button" {...common}>
+                  <button type="button" key={n} {...common}>
                     {item.list ? <Swatch pattern={PATTERNS[item.list.data.pattern % PATTERNS.length]} /> : <span className="w-3.5" />}
                     <span className="min-w-0 flex-1 truncate">{item.list ? item.list.data.name || "Untitled list" : "Inbox"}</span>
                   </button>
                 );
               if (item.kind === "tag")
                 return (
-                  <button type="button" {...common}>
+                  <button type="button" key={n} {...common}>
                     <span className="w-3.5 font-mono">#</span>
                     <span className="min-w-0 flex-1 truncate">{item.name}</span>
                     <span className="font-mono text-[12px] opacity-70">{`${item.count} open`}</span>
                   </button>
                 );
               return (
-                <button type="button" {...common}>
+                <button type="button" key={n} {...common}>
                   <span className="min-w-0 flex-1 truncate">{item.command.label}</span>
                   <span className="flex gap-1">
                     {item.command.keys?.map((k) => (
