@@ -15,6 +15,7 @@
     "@ironcalc/wasm-xlsx": "0.9.1",
     "@ironcalc/workbook": "0.9.1",
     "@sentry/browser": "^11.25.0",
+    "@tiptap/core": "3.35.2",
     "@tiptap/extension-list": "^3.35.2",
     "@tiptap/extension-table": "3.35.2",
     "@tiptap/extensions": "^3.35.2",
