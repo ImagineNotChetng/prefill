@@ -111,6 +111,10 @@ test("search terms, matching and snippets", () => {
   const parts = snippet("The first frost on the car this morning.", ["frost"]);
   assert.deepEqual(parts.filter((p) => p.hit).map((p) => p.text), ["frost"]);
   assert.equal(parts.map((p) => p.text).join(""), "The first frost on the car this morning.");
+  // Recent (no search terms) starts from the beginning instead of showing the end of the page.
+  const recent = snippet("Walked home the long way through the park. Frost on every bench, and the low sun turned the river gold.", []);
+  assert.ok(recent.map((p) => p.text).join("").startsWith("Walked home"));
+  assert.ok(!recent.map((p) => p.text).join("").startsWith("…"));
   assert.equal(firstLine("one two three four five", 12), "one two…");
   assert.equal(firstLine("\nFirst line\nsecond"), "First line");
 });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { localDay, usage } from "../journal/look";
+import { localDay, pageDate, usage } from "../journal/look";
 import { destinationError } from "../journal/entries";
 import type { Journals } from "../journal/store";
 import { Dialog } from "./Dialog";
@@ -120,7 +120,7 @@ export function Actions({
     );
   if (!journal || (action.kind === "entry" && !page)) return null;
   const id = journal.id;
-  const title = page ? page.data.day : journalTitle(journal.data);
+  const title = page ? `${pageDate(page.data.day)} ${page.data.day.slice(0, 4)}` : journalTitle(journal.data);
   const used = usage(id, store.pages).used;
   const issue = destinationError(
     store.journals.find((j) => j.id === target),
@@ -140,7 +140,7 @@ export function Actions({
           {page ? (
             <>
               <button className="choice" onClick={() => run(() => store.star(page.id))}>
-                {page.data.starred ? "Remove star" : "Star entry"}
+                {page.data.starred ? "Unstar entry" : "Star entry"}
               </button>
               {!journal.data.shelved && (
                 <button className="choice" onClick={() => setMode("Move")}>
@@ -188,7 +188,7 @@ export function Actions({
             Export {page ? "entry" : "journal"}
           </button>
           {(!page || !journal.data.shelved) && (
-            <button className="choice border-t border-hair" onClick={() => setMode("Delete")}>
+            <button className="choice danger border-t border-hair" onClick={() => setMode("Delete")}>
               Delete {page ? "entry" : "journal"}
             </button>
           )}
@@ -207,7 +207,7 @@ export function Actions({
               Cancel
             </button>
             <button
-              className="action primary"
+              className="action danger"
               onClick={() =>
                 run(() => {
                   trashed(action.id);

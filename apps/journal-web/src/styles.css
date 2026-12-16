@@ -636,6 +636,8 @@ html[data-motion="off"] :is(.enter, .enter-fade) { animation: none !important; }
 }
 .action[aria-pressed=true], .action.primary { color: var(--color-paper); background: var(--color-ink); }
 .dialog-body :disabled, .action:disabled { opacity: .5; cursor: default; }
+.dialog-body .choice.danger, .action.danger { color: color-mix(in srgb, var(--color-ink) 55%, #c62828); }
+.action.danger { border-color: color-mix(in srgb, var(--color-ink) 55%, #c62828); }
 .dialog-body :is(input:not([type=checkbox]),select) {
   width: 100%; min-width: 0; display: block; margin-top: .35rem; border: 1px solid var(--color-hair);
   padding: .55rem; background: var(--color-paper); font-size: 16px;

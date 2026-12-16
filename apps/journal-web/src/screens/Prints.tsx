@@ -334,9 +334,10 @@ function Fixing({ stick }: { stick: Stick }) {
 }
 
 /** The bytes of a file as an address the page can show, or null while they load. */
-function useFileUrl(id: string, rec: FileRec | undefined, dither: boolean): { url: string | null; failed: boolean } {
+function useFileUrl(id: string, rec: FileRec | undefined, dither: boolean): { url: string | null; failed: boolean; retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
   const [got, setGot] = useState<{ key: string; url: string | null; failed: boolean }>({ key: "", url: null, failed: false });
-  const key = `${id}:${dither}:${rec ? "r" : "-"}`;
+  const key = `${id}:${dither}:${rec ? "r" : "-"}:${attempt}`;
   useEffect(() => {
     let live = true;
     const want = dither ? ditheredUrl(id, rec) : fileUrl(id, rec);
@@ -348,7 +349,7 @@ function useFileUrl(id: string, rec: FileRec | undefined, dither: boolean): { ur
       live = false;
     };
   }, [id, rec, dither, key]);
-  return got.key === key ? got : { url: null, failed: false };
+  return { ...(got.key === key ? got : { url: null, failed: false }), retry: () => setAttempt((n) => n + 1) };
 }
 
 function Picture({
@@ -372,8 +373,16 @@ function Picture({
 }) {
   const sixBy = `print-4x6-photo ${tall ? "print-tall" : ""}`;
   const image = kind === "image" || kind === "unknown";
-  const { url, failed } = useFileUrl(id, rec, image && !colour);
-  if (failed) return <Blank className="h-[120px]">This print didn't load.</Blank>;
+  const { url, failed, retry } = useFileUrl(id, rec, image && !colour);
+  if (failed)
+    return (
+      <Blank className="h-[120px]">
+        <span>This print didn't load.</span>
+        <button type="button" onClick={retry} className="ml-2 underline underline-offset-2">
+          Retry
+        </button>
+      </Blank>
+    );
 
   if (image) {
     if (!url) return <Blank className={style === "strip" ? "h-[282px] w-24" : style === "4x6" ? "h-[200px] w-[300px]" : "h-[190px] w-[200px]"} />;

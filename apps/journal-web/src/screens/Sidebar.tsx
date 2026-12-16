@@ -134,15 +134,23 @@ export function Sidebar({
         <Nav icon="grid" label="Calendar" active={place === "calendar"} onClick={onCalendar} />
         <Nav icon="search" label="Search" hint="Ctrl K" onClick={() => onSearch()} />
 
-        <div className="mt-2 grid grid-cols-2 gap-1 px-2 text-[13px]">
-          {["Recent", "Starred", "Photos"].map((filter) => (
-            <button key={filter} className="min-h-8 text-left hover:underline pointer-coarse:min-h-10" onClick={() => onSearch(filter)}>
-              {filter}
+        <div className="mt-2 grid grid-cols-2 gap-x-1 px-1 text-[13px]">
+          {([
+            ["Recent", "archive"],
+            ["Starred", "pin"],
+            ["Photos", "image"],
+            ["Trash", "trash"],
+          ] as const).map(([label, icon]) => (
+            <button
+              key={label}
+              type="button"
+              className="flex min-h-8 items-center gap-2 px-2 text-left hover:bg-hair/50 pointer-coarse:min-h-10"
+              onClick={() => (label === "Trash" ? onTrash() : onSearch(label))}
+            >
+              <Icon name={icon} />
+              {label}
             </button>
           ))}
-          <button className="text-left hover:underline" onClick={onTrash}>
-            Trash
-          </button>
         </div>
         <div className="mt-4 flex items-center justify-between pl-2.5 pr-1 text-xs text-muted">
           Journals

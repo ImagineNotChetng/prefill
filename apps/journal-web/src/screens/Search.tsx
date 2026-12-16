@@ -213,6 +213,7 @@ export function Search({
               {name}
               <input
                 type="date"
+                aria-label={`${name} date`}
                 className="block h-9 w-full min-w-0 border border-hair bg-sheet px-1"
                 value={i ? to : from}
                 onChange={(e) => (i ? setTo : setFrom)(e.target.value)}

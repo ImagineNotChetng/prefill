@@ -293,7 +293,11 @@ export function Editor({
           </button>
         </p>
         <IconBtn icon="chevron-left" label="Previous page" disabled={index <= 0} onClick={() => go(index - 1)} />
-        <span className="px-1 font-mono text-[12px] whitespace-nowrap text-muted max-lg:hidden">
+        <span
+          className="px-1 font-mono text-[12px] whitespace-nowrap text-muted max-lg:hidden"
+          aria-label={j.pages ? `Page ${number} of ${j.pages}` : `Page ${number}`}
+          title={j.pages ? `Page ${number} of ${j.pages}` : `Page ${number}`}
+        >
           {number}
           {of}
         </span>

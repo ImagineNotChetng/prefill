@@ -193,7 +193,8 @@ export const matches = (text: string, terms: string[]) => {
 export function snippet(text: string, terms: string[], width = 80): { text: string; hit: boolean }[] {
   const flat = text.replace(/\s+/g, " ").trim();
   const lower = flat.toLowerCase();
-  const at = Math.min(...terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0), flat.length);
+  const positions = terms.map((t) => lower.indexOf(t)).filter((i) => i >= 0);
+  const at = positions.length ? Math.min(...positions) : 0;
   let start = Math.max(0, at - Math.floor(width / 3));
   if (start > 0) start = flat.indexOf(" ", start) + 1 || start;
   let end = Math.min(flat.length, start + width);
