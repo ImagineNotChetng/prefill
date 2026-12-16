@@ -56,7 +56,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-const pick = "flex items-center gap-2 text-left text-[14px] underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink";
+const pick = "flex h-8 items-center gap-2 border border-hair bg-transparent px-1.5 text-left text-[14px] hover:border-ink focus:border-ink max-md:h-10";
 
 /**
  * Everything about one task: a panel beside the list on wider screens, its own page on phones.
@@ -333,7 +333,7 @@ export function Detail({
               if (e.key === "Enter") e.currentTarget.blur();
               if (e.key === "Escape") (setEst(null), e.currentTarget.blur());
             }}
-            className="h-8 w-32 border border-hair bg-transparent px-1.5 font-mono text-[13px] hover:border-ink focus:border-ink"
+            className="h-8 w-44 min-w-0 border border-hair bg-transparent px-1.5 font-mono text-[13px] hover:border-ink focus:border-ink max-md:h-10 max-md:flex-1"
           />
           <span className="kbd ml-auto">E</span>
         </Field>

@@ -111,7 +111,7 @@ export function Palette({
         <input autoFocus aria-label="Search tasks, lists, tags and commands" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
         <span className="font-mono text-[12px] text-muted max-md:hidden"># for tags, &gt; for commands</span>
       </div>
-      <div ref={listRef} role="listbox" aria-label="Results" className="max-h-[min(420px,60dvh)] overflow-y-auto py-1">
+      <div ref={listRef} role="listbox" aria-label="Results" className="max-h-[min(440px,62dvh)] overflow-y-auto overscroll-contain py-1 pb-2">
         {groups.map((g) => (
           <div key={g.title}>
             <div className="px-4 pb-1 pt-2.5 font-mono text-[11.5px] text-muted">{g.title}</div>

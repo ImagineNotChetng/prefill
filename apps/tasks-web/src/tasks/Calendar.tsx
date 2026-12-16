@@ -249,13 +249,13 @@ export function Calendar({
   );
 
   const side = (
-    <aside aria-labelledby="unsched-h" className="flex w-[260px] flex-none flex-col border border-ink bg-card max-lg:w-full">
+    <aside aria-labelledby="unsched-h" className="flex w-[260px] flex-none flex-col border border-ink bg-card max-xl:w-full">
       <h2 id="unsched-h" className="flex items-center gap-2 border-b border-hair px-3 py-2.5 text-[13.5px] font-semibold">
         Not scheduled
         <span className="font-mono text-[12px] font-normal text-muted">{`${unscheduled.length}${minutesLeft(unscheduled) ? ` · ${durationLabel(minutesLeft(unscheduled))}` : ""}`}</span>
       </h2>
       <p className="px-3 pt-2 font-mono text-[11.5px] text-muted">{phone ? "Press and hold one, then drag it onto a day." : "Drag one onto the week to give it a time."}</p>
-      <ul className="flex flex-col gap-1.5 overflow-y-auto p-2 max-lg:max-h-[220px]">
+      <ul className="flex flex-col gap-1.5 overflow-y-auto p-2 max-xl:max-h-[220px]">
         {unscheduled.map((t) => (
           <li key={t.id}>
             <div
@@ -326,7 +326,7 @@ export function Calendar({
       <p role="status" className="-mt-4 h-4 font-mono text-[12px] text-muted max-md:px-4">
         {status}
       </p>
-      <div className="flex items-start gap-5 max-lg:flex-col">
+      <div className="flex items-start gap-5 max-xl:flex-col">
         <div className="min-w-0 flex-1 border border-ink bg-card max-lg:w-full max-md:border-x-0">
           <div className={mode === "week" ? "overflow-x-auto" : ""}>
             <div className={mode === "week" ? "min-w-[640px]" : ""}>
@@ -355,6 +355,7 @@ export function Calendar({
                           tabIndex={0}
                           {...handlers(t.id, "move", null, blockLength(t.data))}
                           onKeyDown={(e) => e.key === "Enter" && ctx.onOpen(t.id)}
+                          title={t.data.title || "Untitled"}
                           className={`cursor-grab select-none truncate border border-ink bg-paper px-1.5 py-0.5 text-[12px] [-webkit-touch-callout:none] ${drag?.id === t.id ? "opacity-30" : ""}`}
                         >
                           {t.data.title || "Untitled"}
@@ -393,6 +394,7 @@ export function Calendar({
                               role="button"
                               tabIndex={0}
                               aria-label={`${t.data.title || "Untitled"}, ${timeLabel(t.data.time!)}${t.data.estimate ? `, ${durationLabel(t.data.estimate)}` : ""}`}
+                              title={t.data.title || "Untitled"}
                               {...handlers(t.id, "move", start, blockLength(t.data))}
                               onKeyDown={(e) => e.key === "Enter" && ctx.onOpen(t.id)}
                               className={`absolute cursor-grab select-none overflow-hidden border border-ink px-1.5 py-1 text-left [-webkit-touch-callout:none] ${done ? "bg-paper text-muted" : "bg-card shadow-[2px_2px_0_var(--color-ink)]"} ${drag?.kind === "move" && drag.id === t.id ? "opacity-30" : ""} ${ctx.selected === t.id ? "outline outline-2 outline-ink" : ""}`}
@@ -417,7 +419,7 @@ export function Calendar({
             </div>
           </div>
         </div>
-        {side}
+        {unscheduled.length > 0 && side}
       </div>
       <p className="font-mono text-[12px] text-muted max-md:px-4">This is a view of your tasks, not a second calendar. Moving a block changes the task's due time. Drag a block's bottom edge to change its estimate.</p>
     </>

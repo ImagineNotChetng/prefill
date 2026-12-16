@@ -23,6 +23,7 @@ const examples = [
 ];
 const suggestions = ["day", "weekday", "week", "Monday", "month", "year"];
 const field = "h-10 min-w-0 border border-hair bg-card px-2 text-sm focus:border-ink";
+const modKey = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘" : "Ctrl";
 type Panel = "examples" | "estimate" | "tags" | "priority";
 
 export function QuickAdd({
@@ -236,9 +237,9 @@ export function QuickAdd({
             aria-label="Notes"
             rows={notes ? 3 : 1}
             value={notes}
-            placeholder="Add description"
+            placeholder="Add description…"
             onChange={(e) => setNotes(e.target.value)}
-            className="block w-full resize-none bg-transparent text-sm placeholder:text-muted focus:outline-ink"
+            className="block w-full resize-none border-b border-hair bg-transparent pb-1.5 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
           />
           {s && s.tokens.length > 0 && (
             <p className="break-words text-sm text-muted" aria-live="polite">
@@ -403,7 +404,7 @@ export function QuickAdd({
           )}
         </div>
         <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-hair bg-paper px-4 py-3">
-          <span className="mr-auto font-mono text-xs text-muted max-md:hidden">Ctrl / ⌘ Enter to add another</span>
+          <span className="mr-auto font-mono text-xs text-muted max-md:hidden">{modKey} Enter to add another</span>
           <button className="nbtn" onClick={onClose}>
             Cancel
           </button>
