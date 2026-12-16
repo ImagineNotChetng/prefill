@@ -62,7 +62,7 @@ immediately while existing account grants keep working on the new link. Removing
 their future opens; it does not rotate the share key for people who already viewed the item, so use
 **Only me** and create a fresh link when full revocation is needed.
 
-Viewers can read the item and download a copy (Markdown / Print PDF for Docs, XLSX / CSV for Sheets,
+Viewers can read the item and download a copy (DOCX / Markdown / Print PDF for Docs, XLSX / CSV for Sheets,
 the original bytes for Drive files), but cannot edit it, rename it, or see the owner's other files.
 Folders and files above 25 MiB cannot be shared yet, and shared Docs/Sheets include their content
 but not their Drive attachments. The link is a snapshot: the owner clicks **Update shared view**
