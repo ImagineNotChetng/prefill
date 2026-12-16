@@ -73,7 +73,7 @@ pnpm dev:notes                         # the app on :5181, proxies /api
 Notes has no accounts of its own. Sign-in, the encrypted key bundle, email verification,
 recovery, sessions, the plan and billing all belong to the shared prefill account
 ([prefill-accounts](https://github.com/sahil0x01/prefill-accounts)), one account and one plan
-for every prefill app (Notes, Journal, Tasks). Its README documents the whole API. On the same
+for every prefill app (Notes, Journal, Tasks, Drive, Docs and Sheets). Its README documents the whole API. On the same
 host, the shared Caddy sends `/api/auth/*`, `/api/account`, `/api/account/*`, `/api/billing` and `/api/billing/*` to it, and the
 session cookie (`prefill_session`, set for `prefill.here`) works on every prefill app.
 
@@ -252,37 +252,64 @@ psql "$DATABASE_URL" -c "\copy (select email, plan, created_at from prefill_note
 ## Deploy
 
 Production runs on the prefill VPS, next to the code and track stacks, at
-<https://prefill.here/notes/>: Notes is built with `/notes/` as its base path, and the shared
-Caddy strips that prefix before requests reach the Notes containers. The old
-`notes.prefill.here` address redirects to the new path. Notes brings no Caddy or Postgres of
-its own:
+<https://prefill.here/notes/> (plus `/drive/`, `/docs/` and `/sheets/` from the same web build):
+the four paths share `/notes/assets/`, and the shared Caddy strips each app prefix before
+requests reach the containers. The old `notes.prefill.here` address redirects to the new path.
+Notes brings no Caddy or Postgres of its own:
 
 - `deploy/compose.prod.yml` runs `notes-web` (the old landing-page image, still built but no
-  longer routed), `notes-app` (the Notes app under `/notes/`) and `notes-api` on the code
-  stack's network, `prefill-code-prod_default`. The app container is static files behind a
-  small Caddy; it has a stricter CSP (`deploy/app.Caddyfile`) that allows WebAssembly for
-  libsodium.
+  longer routed), `notes-app` (the combined Notes, Drive, Docs and Sheets app under `/notes/`
+  and the sibling paths), `notes-api` and `drive-api` on the code stack's network,
+  `prefill-code-prod_default`. The app container is static files behind a small Caddy; it has
+  a stricter CSP (`deploy/app.Caddyfile`) that allows WebAssembly for libsodium, Tiptap and
+  IronCalc.
 - The shared Caddy (`/opt/prefill-code/Caddyfile`) terminates HTTPS. Import the
   `prefill_notes` snippet from `deploy/shared-caddy.Caddyfile` inside the `prefill.here` site
-  block: `/notes/*` is routed with the prefix stripped to `accounts-api` (auth, account,
-  billing), `notes-api` (other `/api/*`), Bugsink (`/bugs/*`) and `notes-app` (everything else,
-  including `/notes/assets/*`). The edge in front of `prefill.here` must send `/notes`,
-  `/notes/*` (and the sibling `/journal*`, `/tasks*` paths) to this VPS.
-- Notes and files are stored in schema `prefill_notes` of the shared Postgres.
+  block: `/notes/*`, `/drive/*`, `/docs/*` and `/sheets/*` are routed with the prefix stripped
+  to `accounts-api` (auth, account, billing), the product API (`notes-api:8080` for Notes,
+  `drive-api:8080` for Drive, Docs and Sheets), Bugsink (`/bugs/*`) and `notes-app` (everything
+  else, including `/notes/assets/*`). The edge in front of `prefill.here` must send all four
+  paths to this VPS.
+- Notes and files are stored in schema `prefill_notes`; Drive, Docs and Sheets share the
+  `prefill_drive` schema, reached through `drive-api` (the same `notes-api` binary with
+  `APP_ID=drive` and `DATABASE_SCHEMA=prefill_drive`).
 - Sign-in, plans and billing are the shared account service, `accounts-api`
   ([prefill-accounts](https://github.com/sahil0x01/prefill-accounts)), on the same network.
-  The shared Caddy sends `/notes/api/auth/*`, `/notes/api/account`, `/notes/api/account/*`,
-  `/notes/api/billing` and `/notes/api/billing/*` to it with `X-Prefill-App: notes`.
+  The shared Caddy sends each app's `/api/auth/*`, `/api/account`, `/api/account/*`,
+  `/api/billing` and `/api/billing/*` to it with the matching `X-Prefill-App` header.
 
-On the server, `/opt/prefill-notes/.env` (mode 600) holds
-`DATABASE_URL=postgres://prefill_notes:<password>@postgres:5432/prefill` and `INTERNAL_TOKEN`
-(the same value as the account service's). Deploy prefill-accounts first.
+Before the first suite deploy, create the Drive role and schema in the shared Postgres and
+add the Drive connection to `/opt/prefill-notes/.env` (mode 600):
+
+```sql
+CREATE ROLE prefill_drive LOGIN PASSWORD '<strong password>';
+CREATE SCHEMA prefill_drive AUTHORIZATION prefill_drive;
+```
+
+```sh
+# existing notes settings stay as they are
+DATABASE_URL=postgres://prefill_notes:<password>@postgres:5432/prefill
+DRIVE_DATABASE_URL=postgres://prefill_drive:<password>@postgres:5432/prefill
+INTERNAL_TOKEN=<same value as the account service>
+```
+
+Also add the six apps to `APPS` in `/opt/prefill-accounts/.env` (Drive has an internal URL;
+Docs and Sheets share Drive and have none, see prefill-accounts). Deploy the storage services
+and run migrations before restarting Accounts, because the new cleanup inventory routes replace
+the old bulk purge. Then deploy the web build, import the new Caddy snippet and the home Worker.
 
 ```bash
 cd /opt/prefill-notes && git pull --ff-only
 docker compose --env-file .env -f deploy/compose.prod.yml up -d --build
 curl -fsS https://prefill.here/notes/api/health
+curl -fsS https://prefill.here/drive/api/health
 ```
+
+For the R2 bucket shared with Notes, the CORS policy must allow `https://prefill.here` to GET,
+PUT and HEAD and **expose `ETag`** (multipart uploads for files over 8 MiB read it). Run
+`deploy/backup.sh` daily for both `prefill_notes` and `prefill_drive` (with
+`DATABASE_SCHEMA=prefill_drive`) into separate destinations, keep an independent copy of the
+encrypted bucket, and rehearse a restore with `deploy/restore-check.sh` before launch.
 
 **Error tracking.** Point it at Bugsink (or Sentry) and uncaught errors, panics, failed
 requests and anything the API logs at `error` arrive as reports. Set `SENTRY_DSN` for the API,

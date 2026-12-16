@@ -484,7 +484,7 @@ function Pricing() {
           <div>
             <H2>One plan for every prefill app</H2>
             <p className="mt-3 max-w-[480px] text-[16px] leading-[1.6] text-muted">
-              Every plan has every feature and covers Notes, Journal and Tasks, with storage shared between them. You manage it in your prefill account.
+              Every plan has every feature and covers Notes, Journal, Tasks, Drive, Docs and Sheets, with storage shared between them. You manage it in your prefill account.
             </p>
           </div>
           <div role="group" aria-label="Billing period" className="notch-sm flex self-start bg-hair p-[1px] sm:self-auto">

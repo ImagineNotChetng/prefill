@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Back up the Notes schema: one compressed, restorable file per run, old ones pruned.
+# Back up one product schema (Notes by default, or Drive with DATABASE_SCHEMA=prefill_drive):
+# one compressed, restorable file per run, old ones pruned.
 #
 #   DATABASE_URL=postgres://… ./deploy/backup.sh [dir]        (pg_dump on this machine)
 #   PG_CONTAINER=prefill-code-postgres-1 ./deploy/backup.sh   (pg_dump inside a Postgres container)
 #
 # The dump holds only ciphertext and account rows, so a leaked backup is no worse than a leaked
-# database, but still keep it private. Run it daily from cron and copy the folder off the machine
-# (R2, another host). KEEP is how many files to keep, default 14.
+# database, but still keep it private. Run it daily from cron for both schemas and copy the
+# folders off the machine (R2, another host). KEEP is how many files to keep, default 14.
 set -euo pipefail
 dir="${1:-./backups}"
 schema="${DATABASE_SCHEMA:-prefill_notes}"
@@ -14,7 +15,6 @@ keep="${KEEP:-14}"
 prefix=notes
 if [[ "$schema" == *drive ]]; then
   prefix=drive
-  keep="${KEEP:-1}"
 fi
 umask 077
 mkdir -p "$dir"

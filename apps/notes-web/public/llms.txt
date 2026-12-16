@@ -11,7 +11,7 @@
 
 ## Price
 
-Hosted prefill is free up to 100 MB with every feature. The paid plan gives 100 GB for $5 a month or $50 a year, and covers Notes, Journal and Tasks. Self-hosting is free; the code is MIT licensed.
+Hosted prefill is free up to 100 MB with every feature. The paid plan gives 100 GB for $5 a month or $50 a year, and covers Notes, Journal, Tasks, Drive, Docs and Sheets. Self-hosting is free; the code is MIT licensed.
 
 ## Questions
 
