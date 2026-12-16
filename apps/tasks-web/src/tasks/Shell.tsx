@@ -54,7 +54,7 @@ export function TasksApp({
 }: {
   backend: Backend;
   /** The account parts of settings (profile, security, plan); none on sample data. */
-  account?: (close: () => void) => React.ReactNode;
+  account?: (close: () => void, section?: string) => React.ReactNode;
   /** Open settings at this part straight away (coming back from the payment page). */
   settingsAt?: string;
   onUsage?: (bytes: number) => void;
@@ -401,7 +401,17 @@ export function TasksApp({
   );
 
   if (settings !== null) {
-    return <Settings store={store} lists={lists} account={account?.(() => setSettings(null))} remote={remote} section={settings || undefined} onRetag={retagAll} onClose={() => setSettings(null)} />;
+    return (
+      <Settings
+        store={store}
+        lists={lists}
+        account={account ? (section) => account(() => setSettings(null), section) : undefined}
+        remote={remote}
+        section={settings || undefined}
+        onRetag={retagAll}
+        onClose={() => setSettings(null)}
+      />
+    );
   }
   let title = "Today";
   let body: React.ReactNode;
