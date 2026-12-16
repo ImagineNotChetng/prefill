@@ -5,6 +5,9 @@ const APPS = [
   { id: "notes", name: "Notes" },
   { id: "journal", name: "Journal" },
   { id: "tasks", name: "Tasks" },
+  { id: "drive", name: "Drive" },
+  { id: "docs", name: "Docs" },
+  { id: "sheets", name: "Sheets" },
 ] as const;
 
 type AppId = (typeof APPS)[number]["id"];
@@ -22,6 +25,9 @@ function Caret({ open }: { open: boolean }) {
 export function AppGlyph({ id, size = 16 }: { id: AppId; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" shapeRendering="crispEdges" fill="none" stroke="currentColor" strokeWidth="2" className="flex-none">
+      {id === "drive" && <path d="M2 7V3h5l2 2h5v8H2V7h12" />}
+      {id === "docs" && <path d="M3 2h7l3 3v9H3zM6 7h4M6 10h4" />}
+      {id === "sheets" && <path d="M2 2h12v12H2zM2 6h12M2 10h12M7 6v8" />}
       {id === "notes" && (
         <>
           <rect x="3" y="2" width="10" height="12" />

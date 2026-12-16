@@ -1,3 +1,4 @@
+import {reference} from "../DrivePicker";
 import { matchesSave } from "./copies";
 import {destinationError} from "./entries";
 import { useCallback, useEffect, useReducer, useRef } from "react";
@@ -120,6 +121,7 @@ export function useJournals() {
           continue;
         }
         const data = byId.get(r.id);
+        if ((data as {driveTrash?:number} | undefined)?.driveTrash) { entries.current.delete(r.id); continue; }
         if (!isContent(data)) continue;
         if (keepLocal) {
           if (r.version > (pendingRemote.current.get(r.id)?.version ?? 0))
@@ -193,7 +195,7 @@ export function useJournals() {
     if (!mine || !entry) return;
     setState({ save: { kind: "saving" } });
     try {
-      const res = await api.putRecord(id, entry.version, await vault.sealRecord(id, mine));
+      const res = await api.putRecord(id, entry.version, await vault.sealRecord(id, mine), ["file","image"].includes(mine.type) ? "file" : ("trash" in mine && mine.trash || "trashed" in mine && mine.trashed) ? "trash" : "record");
       const now = entries.current.get(id);
       if (now) now.version = res.version;
       uncertain.current.delete(id);
@@ -339,6 +341,12 @@ export function useJournals() {
     await Promise.all(
       files.map(async (picked) => {
         const name = picked.name || "file";
+        const link=reference(picked)
+        if(link){
+          if(!entries.current.has(link.id))create(link.meta,link.id)
+          setPrints(journal,day,ps=>ps.some(p=>p.file===link.id)?ps:[...ps,{file:link.id,style,stick,x:0.12,y:96+ps.length*42,tilt:-2}])
+          return
+        }
         const f = await shrinkPhoto(picked);
         if (f.size === 0) return problems.push({ name, why: "It's empty." });
         if (f.size > max) return problems.push({ name, why: `It's over ${Math.round(max / 1024 / 1024)} MB.` });
@@ -401,7 +409,7 @@ export function useJournals() {
   async function discardPrint(id: string, file: string) {
     edit<Page>(id, (p) => ({ ...p, removed: p.removed?.filter((x) => x.file !== file) }));
     await flush(id);
-    if (!dirty.current.has(id)) await removeUnused([file]);
+    // The unlinked file stays in Drive.
   }
 
   /** Give a deleted file's room back. If the bucket can't be reached it is remembered and retried. */
@@ -451,19 +459,13 @@ export function useJournals() {
   const active = new Set(journals.map((j) => j.id));
   const pages = allPages.filter((p) => !p.data.trashed && active.has(p.data.journal));
   const trash = [...allJournals.filter((j) => j.data.trashed), ...allPages.filter((p) => p.data.trashed && active.has(p.data.journal))];
-  const printsOf = (p: Page) => [...(p.prints ?? []), ...(p.removed ?? [])];
-  async function removeUnused(files: string[]) {
-    const used = new Set([...entries.current.values()].filter(isPage).flatMap((p) => printsOf(p.data).map((x) => x.file)));
-    await remove([...new Set(files)].filter((id) => !used.has(id)));
-  }
   async function purge(id: string) {
     const item = entries.current.get(id);
     if (!item || !(isJournal(item) || isPage(item)) || !item.data.trashed) return;
     const targets = isPage(item) ? [item] : allPages.filter((p) => p.data.journal === id);
-    const files = targets.flatMap((p) => printsOf(p.data).map((x) => x.file));
     await flushAll();
     if (dirty.current.size || !item.data.trashed) return;
-    if (await remove([...new Set([...targets.map((p) => p.id), id])])) await removeUnused(files);
+    await remove([...new Set([...targets.map((p) => p.id), id])]);
   }
   function relocate(id: string, journal: string, day: string, copy: boolean) {
     const source = entries.current.get(id);

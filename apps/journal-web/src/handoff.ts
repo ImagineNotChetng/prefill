@@ -21,10 +21,12 @@ export const handedKey = () => incoming;
  * The key rides in this tab's `window.name` (never a URL or web storage) and the next page clears it.
  * Modifier clicks (new tab, etc.) are left to the browser; a new tab asks for the password as usual.
  */
-export async function switchApp(e: MouseEvent<HTMLAnchorElement>, target: "notes" | "journal" | "tasks") {
+export async function switchApp(e: MouseEvent<HTMLAnchorElement>, target: "drive" | "docs" | "sheets" | "notes" | "journal" | "tasks") {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
   const href = e.currentTarget.getAttribute("href") || `/${target}/`;
+  const dest = new URL(href,location.href);
+  if(dest.origin!==location.origin || !dest.pathname.startsWith("/"+target+"/")) return;
   const key = await vault.handOver().catch(() => null);
   window.name = key ? `${PREFIX}${target}:${key}` : "";
   location.assign(href);

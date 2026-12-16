@@ -263,7 +263,7 @@ function PlanCard({ me, onChanged, onBack }: { me: Me; onChanged: (me: Me) => vo
         <p className="text-[14px]">
           <span className="font-medium">{me.plan.name}</span> · {formatBytes(used)} of {formatBytes(limit)} used
         </p>
-        <p className="text-[13px] leading-[1.55] text-muted">Your plan and storage are shared by every prefill app you use: Notes, Journal and Tasks.</p>
+        <p className="text-[13px] leading-[1.55] text-muted">Your plan and storage are shared by every prefill app you use: Notes, Journal, Tasks, Drive, Docs and Sheets.</p>
         <div role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} className="flex gap-[2px]">
           {Array.from({ length: 20 }, (_, i) => (
             <span key={i} className={`h-2 flex-1 ${used > 0 && i < Math.max(1, Math.round((used / limit) * 20)) ? "bg-ink" : "bg-hair"}`} />
@@ -271,7 +271,7 @@ function PlanCard({ me, onChanged, onBack }: { me: Me; onChanged: (me: Me) => vo
         </div>
         {cur?.files_deletion_at ? (
           <Notice>
-            Your paid plan has ended and you store more than the free plan holds. On {new Date(cur.files_deletion_at).toLocaleDateString(undefined, { dateStyle: "long" })}, the files you attached in every prefill app are deleted. Text stays. To keep them, subscribe again, or download them (Settings, Export everything, in each app you use) and delete enough to fit.
+            Your paid plan has ended and you store more than the free plan holds. On {new Date(cur.files_deletion_at).toLocaleDateString(undefined, { dateStyle: "long" })}, we’ll remove trash, then the oldest files and attachments, then the oldest documents and records if needed to fit 100 MB. Download what you need and free space or renew before then. <a className="underline" href="/drive/">Review cleanup in Drive</a>
           </Notice>
         ) : (
           full && <Notice>You're out of storage. You can still read, export and delete everything. To add more, free some space or upgrade.</Notice>
@@ -337,7 +337,7 @@ function PlanCard({ me, onChanged, onBack }: { me: Me; onChanged: (me: Me) => vo
               <Button type="button" variant="plain" busy={busy === "resume"} onClick={() => act("resume", api.resumePlan)}>Keep my plan (undo cancel)</Button>
             ) : confirmCancel ? (
               <div className="flex flex-col gap-3 border border-ink p-3.5">
-                <p className="text-[13.5px] leading-[1.55]">Your plan stays until {when}, then every prefill app moves to the free plan ({formatBytes(free.storage_limit_bytes)}). {over(free) > 0 ? `You store ${formatBytes(used)}, which is more than that. You'll have 60 days to read and download it, then the files you attached are deleted. The text of your notes, journal pages and tasks stays.` : `You've ${formatBytes(used)} stored, which fits, so everything is kept.`}</p>
+                <p className="text-[13.5px] leading-[1.55]">Your plan stays until {when}, then every prefill app moves to the free plan ({formatBytes(free.storage_limit_bytes)}). {over(free) > 0 ? `You store ${formatBytes(used)}, which is more than that. You'll have 60 days to read and download it, then we'll remove trash, oldest attachments and files, and finally oldest records until the account fits.` : `You've ${formatBytes(used)} stored, which fits, so everything is kept.`}</p>
                 <div className="flex gap-2">
                   <Button type="button" busy={busy === "cancel"} onClick={() => act("cancel", api.cancelPlan)}>Cancel at {when}</Button>
                   <Button type="button" variant="plain" onClick={() => setConfirmCancel(false)}>Keep my plan</Button>
@@ -394,7 +394,7 @@ function DeleteAccount({ me }: { me: Me }) {
       <form onSubmit={submit} className="flex flex-col gap-4 p-6">
         <h2 id="delete" className="scroll-mt-6 text-[17px] font-semibold">Delete account</h2>
         <p className="text-[13.5px] leading-[1.55] text-muted">
-          This deletes your prefill account, which you use for Notes, Journal and Tasks. Everything you stored in every prefill app is removed from our server, and a paid plan ends. It can't be undone. Export from each app first if you want a copy.
+          This deletes your prefill account, which you use for Notes, Journal, Tasks, Drive, Docs and Sheets. Everything you stored in every prefill app is removed from our server, and a paid plan ends. It can't be undone. Export from each app first if you want a copy.
         </p>
         {!open ? (
           <Button type="button" variant="plain" onClick={() => setOpen(true)}>Delete my account…</Button>

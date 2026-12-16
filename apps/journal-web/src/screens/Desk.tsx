@@ -106,6 +106,12 @@ export function Desk({
     setView({ kind: "page", id: store.openForToday(daily.id, today), day: localDay(today) });
   }, [store.status, view.kind, daily?.id, phone]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(()=>{
+    if(store.status!=="ready")return
+    const linked=store.pages.find(p=>p.id===location.hash.slice(1))
+    if(linked)openDay(linked.data.journal,linked.data.day)
+  },[store.status])
+
   // With no journals yet, open on the welcome page (even on a phone, where the list otherwise comes first).
   useEffect(() => {
     if (store.status === "ready" && onDesk.length === 0) setShowList(false);

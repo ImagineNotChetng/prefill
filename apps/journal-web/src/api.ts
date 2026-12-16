@@ -102,8 +102,8 @@ export const api = {
       recovery_auth_key: c.recovery_auth_key,
     }),
   listRecords: (since: number) => call<{ records: RemoteRecord[]; next: number; more: boolean }>(`/api/records?since=${since}&limit=200`),
-  putRecord: (id: string, baseVersion: number, ciphertext: string) =>
-    call<Written>(`/api/records/${id}`, { base_version: baseVersion, ciphertext }, "PUT"),
+  putRecord: (id: string, baseVersion: number, ciphertext: string, category = "record") =>
+    call<Written>(`/api/records/${id}`, { base_version: baseVersion, ciphertext, category }, "PUT"),
   deleteRecord: (id: string, baseVersion: number) => call<Written>(`/api/records/${id}?base_version=${baseVersion}`, {}, "DELETE"),
   sessions: () => call<DeviceSession[]>("/api/account/sessions"),
   revokeSession: (id: string) => call<{ ok: true }>(`/api/account/sessions/${id}`, {}, "DELETE"),

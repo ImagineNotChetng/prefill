@@ -1,3 +1,4 @@
+import {DrivePicker} from "../DrivePicker";
 import { hasPageContent } from "../journal/copies";
 import { Glyph } from "./Glyph";
 import { Dialog } from "./Dialog";
@@ -423,6 +424,7 @@ export function Editor({
       )}
       {panel === "Insert" && (
         <Dialog title="Insert" close={() => setPanel(null)}>
+          <DrivePicker disabled={savingFiles||prints.length>=MAX_PRINTS} pick={f=>{setPanel(null);void add([f])}}/>
           {[
             ["Photo", "image/*"],
             ["Camera", "image/*"],
@@ -482,14 +484,15 @@ export function Editor({
               <button
                 className="action"
                 onClick={() => {
-                  if (confirm("Delete this removed attachment permanently?")) {
+                  if (confirm("Remove this link? The file stays in Drive.")) {
                     void store.discardPrint(rightPages[0].id, x.file);
                     setPanel(null);
                   }
                 }}
               >
-                Delete permanently
+                Remove link
               </button>
+              <a href={`/drive/#${x.file}`} target="_blank" rel="noopener" className="action">Manage in Drive</a>
             </div>
           ))}
         </Dialog>

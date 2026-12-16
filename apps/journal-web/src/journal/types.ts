@@ -81,7 +81,7 @@ export type Print = { scale?: number; file: string; style: PrintStyle; stick: St
 export type Stroke = { ink?: "blue"|"red"|"green"; w: number; pts: number[] };
 
 /** A file's bytes: inline as base64, or (`ext`) encrypted in object storage under the record's own id. */
-export type FileRec = { type: "file"; name: string; mime: string; size: number; data: string; ext?: boolean; created: number };
+export type FileRec = { fromDrive?:string; type: "file"; name: string; mime: string; size: number; data: string; ext?: boolean; created: number };
 
 export const TEXT_SIZES = ["small", "medium", "large"] as const;
 export const LOCK_MINUTES = [5, 15, 60, 0] as const;
