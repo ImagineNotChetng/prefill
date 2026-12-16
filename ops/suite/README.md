@@ -41,6 +41,33 @@ The browser test uses Playwright. Set PLAYWRIGHT_MODULE to its installed directo
 4. Deploy the web builds, import the updated prefill_notes Caddy snippet and deploy the home Worker. Keep /notes/assets available because the four paths share a build. Verify the path proxies for /drive, /docs and /sheets and account email return URLs. Keep /internal routes private.
 5. Include prefill_drive in the database recovery job. The Notes backup script accepts DATABASE_SCHEMA=prefill_drive and a separate destination. Keep an independent current encrypted object copy with a matching database dump. Verify account recovery and deletion handling in a restore rehearsal before launch. The local fixture never configures an off-site backup, DNS, Polar or outbound mail.
 
+## View-only sharing
+
+Drive files, Docs documents and Sheets spreadsheets have a Share action that creates a read-only
+snapshot link. There are two access modes:
+
+- **Anyone with the link** — no account needed. The per-share encryption key is carried in the URL
+  fragment after `#k=`, so the server and proxies never see it. The viewer page fetches the
+  encrypted snapshot and decrypts it in the browser.
+- **Only people I add** — the owner adds recipient emails; Accounts resolves each exact email to the
+  recipient's public sharing key (`POST /api/account/lookup`) and the browser seals the share key to
+  that key. The recipient must sign in to that prefill account to receive the wrapped key and view
+  the item. Non-recipients get a private message even when signed in.
+
+Viewers can read the item and download a copy (Markdown / Print PDF for Docs, XLSX / CSV for Sheets,
+the original bytes for Drive files), but cannot edit it, rename it, or see the owner's other files.
+Folders and files above 25 MiB cannot be shared yet, and shared Docs/Sheets include their content
+but not their Drive attachments. The link is a snapshot: the owner clicks **Update shared view**
+after editing to refresh what viewers see. **Stop sharing** deletes the server copy; anyone who
+already downloaded a copy keeps it.
+
+Implementation: migration `0014_shares.sql` adds `shares` and `share_grants` to each product schema;
+`shares.rs` exposes `/api/shares*` and `/api/shared/{token}`; the share ciphertext counts toward the
+owner's storage and is removed when the item is permanently deleted or the account is purged.
+Public links are capabilities with a 192-bit token plus the key in the fragment. Account grants
+store the recipient email and sealed key; removing a grant stops future opens, but does not rotate
+the share key. There is no expiry, comment, edit, or real-time collaboration support.
+
 ## Operational boundaries
 
 - A save token detects concurrent writes. There is no user history or rollback. In-memory undo, unsynced encrypted drafts and interrupted transfers are temporary. An already-open editor can continue through an outage. A fresh unlock requires a reachable account service.
