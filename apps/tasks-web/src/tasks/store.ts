@@ -318,6 +318,34 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
     },
     renameList: (id: string, name: string) => change<List>(id, { name }),
     editList: (id: string, patch: Partial<List>) => change<List>(id, patch),
+    /** Copy a list's layout, sections and open tasks into a new list. */
+    duplicateList: (id: string) => {
+      const src = lists.find((l) => l.id === id);
+      if (!src) return "";
+      const now = Date.now();
+      const order = Math.max(0, ...lists.map((l) => l.data.order)) + 1;
+      const sectionIds = new Map(src.data.sections.map((s) => [s.id, crypto.randomUUID()]));
+      const copyId = create({
+        ...src.data,
+        name: src.data.name ? `${src.data.name} copy` : "Untitled list copy",
+        order,
+        created: now,
+        sections: src.data.sections.map((s) => ({ id: sectionIds.get(s.id)!, name: s.name })),
+      });
+      for (const t of tasks.filter((t) => t.data.list === id && t.data.done === null))
+        create(
+          newTask({
+            ...t.data,
+            list: copyId,
+            section: t.data.section ? (sectionIds.get(t.data.section) ?? null) : null,
+            files: [],
+            created: now,
+            updated: now,
+            done: null,
+          }),
+        );
+      return copyId;
+    },
     /** Deleting a list keeps its tasks: they go back to the Inbox. */
     removeList: async (id: string) => {
       for (const t of tasks) if (t.data.list === id) change<Task>(t.id, { list: "" });

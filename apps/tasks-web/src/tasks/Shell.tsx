@@ -22,7 +22,7 @@ import { useColumns } from "./Columns";
 import { Board } from "./Board";
 import { Calendar } from "./Calendar";
 import { Heading } from "./ListScreens";
-import type { Entry, Priority, ShowDone, Task } from "./types";
+import { PATTERNS, type Entry, type Priority, type ShowDone, type Task } from "./types";
 import { PlaceDialog } from "./Extras";
 
 import { bySection, counts as countAll, inList, orderBetween, retag, logbook as logbookOf, sortLists, tagNames, today as todayOf, upcoming as upcomingOf, viewFromPath, viewPath, withTag, type View } from "./views";
@@ -395,6 +395,11 @@ export function TasksApp({
         showCompleted={showDone}
         onShowCompleted={(showCompleted) => store.setPrefs({ showCompleted })}
         onRename={(n) => store.renameList(l.id, n)}
+        onDuplicate={() => {
+          const id = store.duplicateList(l.id);
+          if (id) go({ kind: "list", id });
+        }}
+        onIcon={() => store.editList(l.id, { pattern: (l.data.pattern + 1) % PATTERNS.length })}
         onDelete={() => (void store.removeList(l.id), go({ kind: "inbox" }))}
       />
     </div>
@@ -789,12 +794,16 @@ function ListMenu({
   name,
   onRename,
   onDelete,
+  onDuplicate,
+  onIcon,
   showCompleted,
   onShowCompleted,
 }: {
   name: string;
   onRename: (name: string) => void;
   onDelete: () => void;
+  onDuplicate: () => void;
+  onIcon: () => void;
   showCompleted: ShowDone;
   onShowCompleted: (show: ShowDone) => void;
 }) {
@@ -850,8 +859,14 @@ function ListMenu({
               ))}
             </div>
           </div>
+          <button type="button" role="menuitem" onClick={() => (setOpen(false), onIcon())} className="block w-full px-3.5 py-2 text-left hover:bg-paper">
+            Change icon
+          </button>
           <button type="button" role="menuitem" onClick={() => (setValue(name), setRenaming(true))} className="block w-full px-3.5 py-2 text-left hover:bg-paper">
             Rename list
+          </button>
+          <button type="button" role="menuitem" onClick={() => (setOpen(false), onDuplicate())} className="block w-full px-3.5 py-2 text-left hover:bg-paper">
+            Duplicate list
           </button>
           {confirm ? (
             <button type="button" role="menuitem" onClick={onDelete} className="block w-full bg-ink px-3.5 py-2 text-left text-paper">
