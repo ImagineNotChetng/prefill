@@ -433,3 +433,12 @@ html {
 .lv-3 { background: var(--color-ink); border: 1px solid var(--color-ink); }
 .lv-out { visibility: hidden; }
 .cb.small { width: 16px; height: 16px; }
+
+/* ── micro interactions ───────────────────────────────────────────── */
+.nbtn { transition: background-color 110ms steps(2), transform 70ms steps(2); }
+.nbtn:active:not(:disabled) { transform: translateY(1px); }
+.cb { transition: transform 100ms steps(2), background-color 110ms steps(2); }
+.cb:active { transform: scale(.9); }
+.tag-chip { transition: background-color 110ms steps(2), color 110ms steps(2), transform 70ms steps(2); }
+.tag-chip:active { transform: translateY(1px); }
+.task-row { transition: background-color 160ms steps(3); }
