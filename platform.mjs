@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, copyFileSync, writeFileSync, readFileSync } from "node:fs";
 
-const revision = "b26b79b77b33e079493850731d907a0b8d59d69f";
+const revision = "8c9e409f82d37fce5902d99f60372f57c077f597";
 const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { maxBuffer: 8 * 1024 * 1024 });
 const hasRevision = (repo) => {
   try {

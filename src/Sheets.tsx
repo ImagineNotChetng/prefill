@@ -150,8 +150,8 @@ export default function Sheets({
       <div className="tools sheet-actions">
         <select
           value=""
-          aria-label="Create a linked sheet from the selected rows"
-          title="Select rows starting in the column to sort or match"
+          aria-label="Create a new linked sheet sorted or filtered from the selected rows"
+          title="Select rows starting in the column to sort or match. Creates a new linked sheet; this sheet stays unchanged."
           onChange={(e) => {
             const action = e.target.value;
             if (action !== "ascending" && action !== "descending" && action !== "matching") return;
@@ -165,12 +165,12 @@ export default function Sheets({
           }}
         >
           <option value="" disabled>
-            Sort or filter
+            New linked sheet: sort/filter…
           </option>
-          <optgroup label="New linked sheet from selection">
-            <option value="ascending">Sort ascending</option>
-            <option value="descending">Sort descending</option>
-            <option value="matching">Filter by active cell value</option>
+          <optgroup label="Create a new linked sheet from the selected rows">
+            <option value="ascending">New sheet: sort A → Z</option>
+            <option value="descending">New sheet: sort Z → A</option>
+            <option value="matching">New sheet: filter by active cell</option>
           </optgroup>
         </select>
         <button type="button" onClick={() => exportFile("xlsx")}>
@@ -178,7 +178,8 @@ export default function Sheets({
         </button>
         <button
           type="button"
-          title="Active sheet only, without formatting or formulas"
+          title="Active sheet only, values without formatting or formulas"
+          aria-label="Export active sheet values only as CSV, without formatting or formulas"
           onClick={() => exportFile("csv")}
         >
           Export values · CSV
