@@ -1,0 +1,151 @@
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
+  const p = await browser.newPage();
+  await p.addInitScript(() => Object.defineProperty(window, "showDirectoryPicker", { value: undefined }));
+  if (process.env.TEST_BUCKET !== "1") throw Error("Run this smoke test with TEST_BUCKET=1");
+  p.setDefaultTimeout(7000);
+  p.on("pageerror", (e) => {
+    console.log("ERROR", e.message);
+    process.exitCode = 1;
+  });
+  p.on("response", (r) => {
+    if (r.status() >= 400) console.log(r.status(), r.url().split("?")[0]);
+  });
+  const click = (s) =>
+    ["Attachments", "My files", "Trash"].includes(s)
+      ? p.locator("nav button").filter({ hasText: s }).click()
+      : p.getByText(s, { exact: true }).first().click();
+  try {
+    await p.goto("http://127.0.0.1:18405/drive/signup");
+    await p.fill("[name=email]", "local" + Date.now() + "@example.org");
+    for (const f of ["new-password", "confirm-password"]) await p.fill("[name=" + f + "]", "example-qa-test-2026");
+    await click("Continue");
+    await p.check("[type=checkbox]");
+    await click("Create account");
+    await p.waitForSelector(".library");
+    await p.setInputFiles("[type=file]", { name: "Data.txt", mimeType: "text/plain", buffer: Buffer.from("test file") });
+    await p.waitForSelector('.listing button:has-text("Data.txt")');
+    if (process.env.SCREENSHOT_DIR) await p.screenshot({ path: process.env.SCREENSHOT_DIR + "/drive-page.png" });
+    if (process.env.TEST_BUCKET === "1") {
+      await p.setInputFiles("[type=file]", {
+        name: "Big.bin",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.alloc(9 * 1024 * 1024, 73),
+      });
+      await click("Resume");
+      await p.waitForSelector('.listing button:has-text("Big.bin")');
+      await p.click('.listing button:has-text("Big.bin")');
+      const [save] = await Promise.all([p.waitForEvent("download"), click("Download")]);
+      const b = require("node:fs").readFileSync(await save.path());
+      if (!b.equals(Buffer.alloc(9 * 1024 * 1024, 73))) throw Error("Corrupt download");
+      console.log("Multipart resume and download verified");
+      await click("Close ×");
+    }
+    const go = async (name) => {
+      await p.click('[title="Switch app"]');
+      await p.click('a[role=menuitem]:has-text("' + name + '")');
+      await p.waitForSelector(".library");
+    };
+    await go("Docs");
+    await p.click(".rail .solid");
+    await p.fill(".title", "My project");
+    await p.locator(".ProseMirror").fill("Testing the editor");
+    await click("＋ Attach");
+    await p.click('button:has-text("Data.txt")');
+    await p.waitForSelector('.status:has-text("Saved")');
+    if (process.env.SCREENSHOT_DIR) await p.screenshot({ path: process.env.SCREENSHOT_DIR + "/docs-page.png" });
+    await go("Sheets");
+    await p.click(".rail .solid");
+    await p.fill(".title", "Budget");
+    await p.locator(".ic-worksheet-sheet-container").click({position: {x: 60, y: 40}});
+    for (const value of ["4", "5", "=SUM(A1:A2)"]) {
+      await p.keyboard.type(value);
+      await p.keyboard.press("Enter");
+    }
+    await click("＋ Attach");
+    await p.click('button:has-text("Data.txt")');
+    await p.waitForSelector('.status:has-text("Saved")');
+    await click("← Back");
+    await p.locator('.listing a:has-text("Budget")').click();
+    const [csv] = await Promise.all([p.waitForEvent("download"), click("Export values · CSV")]);
+    const values = require("node:fs").readFileSync(await csv.path(), "utf8");
+    if (values !== '"4"\r\n"5"\r\n"9"') throw Error("IronCalc save or formula failed");
+    if (process.env.SCREENSHOT_DIR) await p.screenshot({ path: process.env.SCREENSHOT_DIR + "/sheets-page.png" });
+    await go("Drive");
+    await p.click('.listing a:has-text("My project")');
+    await p.waitForSelector(".ProseMirror");
+    if ((await p.innerText(".ProseMirror")) !== "Testing the editor") throw Error("Save failed");
+    await p.setViewportSize({ width: 375, height: 740 });
+    if (process.env.SCREENSHOT_DIR) await p.screenshot({ path: process.env.SCREENSHOT_DIR + "/docs-phone.png" });
+    await p.setViewportSize({ width: 1100, height: 750 });
+    await go("Drive");
+    const [archive] = await Promise.all([p.waitForEvent("download"), click("Export")]);
+    const zip = require("node:fs").readFileSync(await archive.path());
+    if (!zip.includes("My project.md") || !zip.includes("Sheet 1.csv") || !zip.includes("Testing the editor"))
+      throw Error("Incomplete folder export");
+    console.log("Folder export verified");
+    await click("Attachments");
+    await p.click('button:has-text("Data.txt")');
+    p.on("dialog", (d) => d.accept());
+    await click("Delete everywhere");
+    await click("Trash");
+    await p.click('button:has-text("Data.txt")');
+    await click("Restore");
+    await click("My files");
+    await p.click('button:has-text("Data.txt")');
+    await click("Close ×");
+    console.log("Trash and restore verified");
+    await goLegacy("Tasks");
+    async function goLegacy(name) {
+      await p.click('[title="Switch app"]');
+      await p.click('a[role=menuitem]:has-text("' + name + '")');
+      await p.waitForTimeout(850);
+    }
+    await p.keyboard.press("c");
+    await p.getByPlaceholder("What needs doing?").fill("Sample task");
+    await click("Add task");
+    await click("Sample task");
+    await click("Choose from Drive");
+    await p.click('button:has-text("Data.txt")');
+    await p.waitForSelector('[aria-label="Remove Data.txt"]');
+    await p.setInputFiles("input[type=file]", {
+      name: "FromTask.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("source upload"),
+    });
+    await p.waitForSelector('[aria-label="Remove FromTask.txt"]');
+    await p.waitForTimeout(850);
+    await p.click('[aria-label="Remove FromTask.txt"]');
+    await p.waitForTimeout(900);
+    await p.keyboard.press("Escape");
+    console.log("linked Drive file and detached task upload");
+    await goLegacy("Notes");
+    await p.keyboard.press("Alt+n");
+    await p.click('[aria-label="+ Insert"]');
+    await click("Choose from Drive");
+    await p.click('button:has-text("Data.txt")');
+    await p.waitForTimeout(1300);
+    await goLegacy("Journal");
+    await click("+ New journal");
+    await p.getByPlaceholder("Daily").fill("QA journal");
+    await click("Create journal");
+    await p.click('[aria-label="Insert"]');
+    await click("Choose from Drive");
+    await p.click('button:has-text("Data.txt")');
+    await p.waitForTimeout(1400);
+    await go("Drive");
+    await p.waitForSelector('.listing button:has-text("FromTask.txt")');
+    await click("Attachments");
+    await p.click('.listing button:has-text("Data.txt")');
+    if ((await p.locator('.listing button:has-text("Data.txt")').count()) !== 1) throw Error("Duplicate file");
+    if ((await p.locator("dialog a").count()) < 5) throw Error("Missing links");
+    console.log("legacy app attachments verified");
+    console.log("All browser checks passed");
+  } catch (e) {
+    console.log(e.message, (await p.innerText("body")).slice(0, 350));
+    process.exitCode = 1;
+  } finally {
+    await browser.close();
+  }
+})();
