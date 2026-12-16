@@ -32,11 +32,16 @@ export function Security({ me, section, onBack, onChanged, onSignedOut }: { me: 
         <h1 className="text-[28px] font-semibold tracking-tight">Account</h1>
         <p className="mt-2 text-[15px] text-muted">{me.user.email}</p>
         <div className="mt-10 flex max-w-[560px] flex-col gap-8">
-          <PlanCard me={me} onChanged={onChanged} onBack={onBack} />
           <ChangeEmail me={me} />
+          <div>
+            <Button type="button" variant="plain" onClick={onSignedOut}>
+              Sign out on this device
+            </Button>
+          </div>
           <ChangePassword me={me} onChanged={onChanged} />
           <Devices onSignedOut={onSignedOut} />
           <RecoveryKey me={me} onChanged={onChanged} />
+          <PlanCard me={me} onChanged={onChanged} onBack={onBack} />
           <DeleteAccount me={me} />
         </div>
       </main>
