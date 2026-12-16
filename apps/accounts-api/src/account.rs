@@ -360,6 +360,9 @@ pub struct LookupResponse {
 
 pub async fn lookup(State(state): State<AppState>, headers: HeaderMap, Json(req): Json<LookupRequest>) -> Result<Json<LookupResponse>, ApiError> {
     let user = auth::session_user(&state, &headers).await?;
+    if user.email_verified_at.is_none() {
+        return Err(ApiError(StatusCode::FORBIDDEN, "email_unverified"));
+    }
     if !state.limits.lookup.allow(&user.id.to_string()) {
         return Err(ApiError::RATE_LIMITED);
     }
