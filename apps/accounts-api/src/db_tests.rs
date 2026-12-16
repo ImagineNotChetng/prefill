@@ -344,8 +344,15 @@ async fn product() -> (String, Arc<Mutex<Vec<String>>>) {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let seen = asked.clone();
     let router = axum::Router::new().route(
-        "/internal/purge-files",
+        "/internal/cleanup-list",
+        axum::routing::post(|| async {axum::Json(json!([
+            {"id":Uuid::from_u128(1),"bytes":100*MB,"class":2,"created":1,"external":false,"token":1},
+            {"id":Uuid::from_u128(2),"bytes":200*MB,"class":1,"created":2,"external":true,"token":1}
+        ]))})
+    ).route(
+        "/internal/cleanup-item",
         axum::routing::post(move |axum::Json(body): axum::Json<serde_json::Value>| async move {
+            assert_eq!(body["item"]["class"],1);
             seen.lock().unwrap().push(body["user_id"].as_str().unwrap().to_owned());
             axum::Json(json!({ "deleted": 3 }))
         }),
@@ -385,6 +392,7 @@ async fn files_go_only_after_the_warnings_and_sixty_days() {
     assert!(asked.lock().unwrap().is_empty());
     lapse::sweep(&state, start + Duration::days(60)).await.unwrap();
     assert_eq!(clock(&db, u).await, (true, 3, true));
+    assert_eq!(total(&db,u).await,100*MB);
     // and only once
     lapse::sweep(&state, start + Duration::days(61)).await.unwrap();
     assert_eq!(*asked.lock().unwrap(), vec![u.to_string()]);
@@ -398,6 +406,7 @@ async fn a_job_that_was_away_still_warns_a_week_ahead() {
     let u = lapsed(&db).await;
     let start = Utc::now();
     lapse::sweep(&state, start).await.unwrap();
+    lapse::sweep(&state, start + Duration::days(89)).await.unwrap();
     lapse::sweep(&state, start + Duration::days(90)).await.unwrap();
     lapse::sweep(&state, start + Duration::days(96)).await.unwrap();
     assert!(asked.lock().unwrap().is_empty());
@@ -434,12 +443,14 @@ async fn a_product_that_fails_is_asked_again() {
     let state_down = state(db.clone(), "notes=http://notes.test|http://127.0.0.1:9");
     let u = lapsed(&db).await;
     let start = Utc::now();
-    for day in [0, 53, 60] {
+    for day in [0, 30, 53, 60] {
         lapse::sweep(&state_down, start + Duration::days(day)).await.unwrap();
     }
-    assert_eq!(clock(&db, u).await, (true, 3, false));
+    assert_eq!(clock(&db, u).await, (true, 2, false));
     let (apps, asked) = product().await;
     lapse::sweep(&state(db.clone(), &apps), start + Duration::days(61)).await.unwrap();
+    assert!(asked.lock().unwrap().is_empty());
+    lapse::sweep(&state(db.clone(), &apps), start + Duration::days(68)).await.unwrap();
     assert_eq!(asked.lock().unwrap().len(), 1);
 }
 
@@ -478,9 +489,56 @@ async fn opening_an_app_is_recorded_under_it() {
     let mut headers = axum::http::HeaderMap::new();
     headers.insert("cookie", format!("prefill_session={token}").parse().unwrap());
     headers.insert("host", "notes.prefill.here".parse().unwrap());
-    crate::auth::me(axum::extract::State(state.clone()), headers.clone()).await.ok().expect("signed in");
+    let _ = crate::auth::me(axum::extract::State(state.clone()), headers.clone()).await.ok().expect("signed in");
     assert_eq!(activity::active(&db, 1, Some("notes")).await.unwrap(), 1);
     assert_eq!(activity::active(&db, 1, None).await.unwrap(), 1);
     headers.insert("host", "evil.example".parse().unwrap());
     assert_eq!(activity::app_of(&state, &headers), None);
+}
+
+#[tokio::test]
+async fn cleanup_preview_is_scoped_and_keep_selection_is_bounded() {
+    let db = db_or_skip!();
+    let (apps, asked) = product().await;
+    let state = state(db.clone(), &apps);
+    let u = lapsed(&db).await;
+    let token = crate::auth::start_session(&db, u, "review").await.unwrap();
+    let mut headers = axum::http::HeaderMap::new();
+    headers.insert("cookie", format!("prefill_session={token}").parse().unwrap());
+    let handle = axum::extract::State(state.clone());
+    let rows = internal::preview(handle.clone(), headers.clone(), None).await.ok().unwrap().0;
+    let preview = json!(rows);
+    assert_eq!(preview[0]["remove"], true);
+    assert_eq!(preview[1]["remove"], false);
+    for (index, ok) in [(0, false), (1, true)] {
+        let choice = serde_json::from_value(json!({"keep":[preview[index]["key"]]})).unwrap();
+        let result = internal::preview(handle.clone(), headers.clone(), Some(axum::Json(choice))).await;
+        assert_eq!(result.is_ok(), ok);
+    }
+    let scope = internal::warning_scope(&state, u).await.unwrap();
+    assert_eq!(json!(scope), json!([preview[0]["key"]]));
+    assert!(asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn changed_final_warning_scope_delays_cleanup() {
+    let db = db_or_skip!();
+    let (apps, asked) = product().await;
+    let state = state(db.clone(), &apps);
+    let user = lapsed(&db).await;
+    let start = Utc::now();
+    for day in [0, 30, 53] {
+        lapse::sweep(&state, start + Duration::days(day)).await.unwrap();
+    }
+    sqlx::query("UPDATE users SET cleanup_warned='{}' WHERE id=$1")
+        .bind(user)
+        .execute(&db)
+        .await
+        .unwrap();
+    for day in [60, 61, 67] {
+        lapse::sweep(&state, start + Duration::days(day)).await.unwrap();
+        assert!(asked.lock().unwrap().is_empty());
+    }
+    lapse::sweep(&state, start + Duration::days(68)).await.unwrap();
+    assert_eq!(asked.lock().unwrap().len(), 1);
 }

@@ -115,12 +115,9 @@ fn links(apps: &[&str]) -> String {
 
 pub fn files_warning_email(date: &str, apps: &[&str]) -> (&'static str, String) {
     (
-        "Your prefill files will be deleted",
+        "Action needed to keep your prefill data",
         format!(
-            "Your paid prefill plan has ended and you store more than the free plan's 100 MB. \
-             On {date} the files you attached in prefill will be deleted for good. The text of your \
-             notes, journal pages and tasks stays.\n\n\
-             To keep your files, subscribe again, or download them and delete enough to fit 100 MB:\n\n{}",
+            "Your plan ended and your account exceeds 100 MB. On {date} we will permanently delete items across your apps until you fit the free limit. Trash goes first, then oldest files and attachments, then oldest documents and records if necessary.\n\nOpen Drive and choose Review cleanup to see the affected items and choose what to keep. Download what you need and free space or renew before then.\n\n{}",
             links(apps)
         ),
     )
@@ -128,13 +125,8 @@ pub fn files_warning_email(date: &str, apps: &[&str]) -> (&'static str, String) 
 
 pub fn files_deleted_email(apps: &[&str]) -> (&'static str, String) {
     (
-        "Your prefill files have been deleted",
-        format!(
-            "Your paid prefill plan ended more than 60 days ago and you stored more than the free plan \
-             holds, so the files you attached have been deleted, as we wrote before. The text of your \
-             notes, journal pages and tasks is still there:\n\n{}",
-            links(apps)
-        ),
+        "Your prefill storage was reduced",
+        format!("After the reminders and grace period, we removed items to bring your account within 100 MB. Open your apps to see what remains.\n\n{}", links(apps)),
     )
 }
 

@@ -143,6 +143,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/api/account/sessions/{id}", axum::routing::delete(account::revoke_session))
         .route("/api/account/email", post(account::start_email_change))
         .route("/api/auth/confirm-email-change", post(account::confirm_email_change))
+        .route("/api/account/cleanup", post(internal::preview).get(internal::preview))
         .route("/api/account/me", get(auth::me))
         .route("/api/billing", get(billing::info))
         .route("/api/billing/checkout", post(billing::checkout))

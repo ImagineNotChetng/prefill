@@ -106,7 +106,9 @@ Every webhook is checked before anything changes:
 
 Paid while `active`, `trialing` or `past_due` (Polar retries the card meanwhile); free once `canceled`, `unpaid`, `incomplete_expired` or revoked. A cancel at the end of the period stays paid until then. A product id that isn't ours changes nothing and is logged as an error. Refunds are logged; access follows the subscription status that Polar reports.
 
-If a plan drops while someone stores more than the free plan holds, new writes are refused and reads and deletes work for 60 days. They are emailed when it starts, at day 30 and a week before the end; then every app is asked to delete their attached files (`POST {app}/internal/purge-files`, answering `{"deleted": n}`). Records stay. Nothing is deleted until the last warning has been sent for a week, and paying again or getting under the limit stops the clock. This runs hourly, only when billing and email verification are on (`lapse.rs`).
+When a former subscriber exceeds 100 MB on Free, growth pauses. Reads, exports, shrinkage and deletion remain available. The hourly job sends three reminders on days 0, 30 and 53. Missed reminders are sent separately. Cleanup starts no sooner than day 60 and at least seven days after the final reminder. Renewing or returning to quota cancels it. Billing and email verification must be enabled for the job.
+
+Drive shows the account-wide preview from GET `/api/account/cleanup`. POST to the same route with `{"keep":["drive/<uuid>"]}` to select up to the allowance. Each storage service exposes authenticated internal `/internal/cleanup-list` and `/internal/cleanup-item` routes. Accounts compares inventory with the usage ledger, then removes whole items in order of trash, oldest files, oldest records. It stops at or below the limit. If the deletion set expands, the final notice repeats. Migration 0006 restarts the notice period for people who previously received a different policy.
 
 ## Active users
 
@@ -136,7 +138,7 @@ The database tests need a role that can create schemas; each test makes its own.
 `apps/accounts-api/Dockerfile` builds the service (run `docker build -f apps/accounts-api/Dockerfile .` from the repository root). It listens on port 8090. Run it next to the products on the shared network, with the alias `accounts-api` (every product's `ACCOUNTS_URL` is `http://accounts-api:8090`), its own Postgres login and schema, and `APPS` naming every product, e.g.
 
 ```
-APPS=notes=https://prefill.here/notes|http://notes-api:8080,journal=https://prefill.here/journal|http://journal-api:8080,tasks=https://prefill.here/tasks|http://tasks-api:8080
+APPS=notes=https://prefill.here/notes|http://notes-api:8080,journal=https://prefill.here/journal|http://journal-api:8080,tasks=https://prefill.here/tasks|http://tasks-api:8080,drive=https://prefill.here/drive|http://drive-api:8080,docs=https://prefill.here/docs,sheets=https://prefill.here/sheets
 ```
 
 On the prefill VPS it runs from `deploy/compose.prod.yml`, with its settings in `.env` at the repository root:

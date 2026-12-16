@@ -549,7 +549,7 @@ pub(crate) async fn apply_subscription(db: &sqlx::PgPool, billing: &Billing, del
     .map_err(auth::db_error)?;
     if paid {
         // Paying again stops the countdown to deleting files.
-        sqlx::query("UPDATE users SET over_since = NULL, over_notices = 0, over_noticed_at = NULL, files_deleted_at = NULL WHERE id = $1")
+        sqlx::query("UPDATE users SET cleanup_keep='{}', cleanup_warned='{}', over_since = NULL, over_notices = 0, over_noticed_at = NULL, files_deleted_at = NULL WHERE id = $1")
             .bind(user)
             .execute(&mut *tx)
             .await
