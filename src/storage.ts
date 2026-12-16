@@ -1,0 +1,221 @@
+import { local } from "./local";
+import { vault } from "../crypto/client";
+import { api, ApiError, type RemoteRecord, type Written } from "../api";
+import { readFile, uploadFile, maxFileBytes, storageInfo } from "../notes/files";
+import type { Tab } from "./grid";
+
+export const sources = ["drive", "notes", "journal", "tasks"] as const;
+export type Source = (typeof sources)[number];
+export type Data = {
+  type: "docs" | "sheets" | "folder" | "file" | "image";
+  name: string;
+  created: number;
+  updated?: number;
+  parent?: string;
+  star?: boolean;
+  driveTrash?: number;
+  body?: string;
+  document?: import("@tiptap/react").JSONContent;
+  tabs?: Tab[]; // Legacy sparse sheets, read until first edit
+  ironcalc?: string; // Native workbook bytes inside the encrypted record
+  links?: string[];
+  mime?: string;
+  data?: string;
+  size?: number;
+  ext?: boolean;
+};
+export type Link = { id: string; app: Source | "docs" | "sheets"; name: string };
+export type Item = { id: string; version: number; source: Source; data: Data };
+export function download(name: string, blob: Blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+async function request<T>(source: Source, path: string, method = "GET", body?: unknown): Promise<T> {
+  const res = await fetch("/" + source + "/api/" + path, {
+    method,
+    headers: { "x-prefill-app": source, "content-type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const out = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(out?.error ?? "network", res.status);
+  return out;
+}
+export async function catalog(source: Source) {
+  const names = new Map<string, string>(),
+    excluded = new Set<string>();
+  const items: Item[] = [],
+    refs = new Map<string, Link[]>(),
+    legacy = new Map<string, Item>();
+  let since = 0;
+  for (;;) {
+    const page = await request<{ records: RemoteRecord[]; next: number; more: boolean }>(
+      source,
+      "records?since=" + since + "&limit=60",
+    );
+    for (const r of page.records) if (r.deleted) excluded.add(r.id);
+    const live = page.records.filter((r) => !r.deleted);
+    const opened = await vault.openRecords(live);
+    opened.forEach((raw, i) => {
+      if (!raw) throw Error("Some items could not be unlocked.");
+      const d = raw as Data & {
+        title?: string;
+        day?: string;
+        files?: { id: string; name: string; size: number; added: number; mime: string }[];
+        prints?: { file: string }[];
+      };
+      const { id, version } = live[i];
+      names.set(source + "/" + id, source + " / " + (d.name || d.title || d.day || d.type || "Record"));
+      if ("fromDrive" in d) {
+        excluded.add(id);
+        return;
+      }
+      if (["file", "image", "docs", "sheets", "folder"].includes(d.type)) {
+        if (d.type === "image") {
+          d.name ||= "Drawing image " + id.slice(0, 6);
+          d.mime ||= d.data?.match(/^data:([^;]+)/)?.[1] || "image/png";
+        }
+        items.push({ id, version, source, data: d });
+      }
+      function link(file: string) {
+        const name = d.title || d.name || d.day || "Untitled";
+        refs.set(file, [...(refs.get(file) ?? []), { id, app: source, name }]);
+      }
+      if (typeof d.body === "string" && source === "notes")
+        for (const m of d.body.matchAll(/(?:::file\[|"(?:blob|file)"\s*:\s*")([a-f\d-]{36})/gi)) link(m[1]);
+      d.prints?.forEach((p) => link(p.file));
+      d.files?.forEach((f) => {
+        link(f.id);
+        legacy.set(f.id, {
+          id: f.id,
+          version: 0,
+          source,
+          data: { type: "file", name: f.name, size: f.size, created: f.added, mime: f.mime, ext: true, data: "" },
+        });
+      });
+      d.links?.forEach(link);
+    });
+    since = page.next;
+    if (!page.more) break;
+  }
+  for (const item of items) legacy.delete(item.id);
+  for (const id of excluded) legacy.delete(id);
+  return { items: [...items, ...legacy.values()], refs, names, since };
+}
+export function checkUpdates(source: Source, since: number) {
+  return request<{ records: RemoteRecord[] }>(source, "records?since=" + since + "&limit=1").then(
+    (page) => page.records.length > 0,
+  );
+}
+export async function write(item: Item) {
+  const { id, source, version, data } = item;
+  const ciphertext = await vault.sealRecord(id, data);
+  return request<Written>(source, "records/" + id, "PUT", {
+    ciphertext,
+    base_version: version,
+    category: data.driveTrash ? "trash" : isFile(item) ? "file" : "record",
+  });
+}
+export async function remove(item: Item) {
+  const { source, id, version, data } = item;
+  if (!version) throw Error("Refresh Drive before deleting this file.");
+  await request(source, "records/" + id + "?base_version=" + version, "DELETE");
+  if (data.ext) await request(source, "blobs/" + id, "DELETE");
+}
+export const isFile = (item: Item) => ["file", "image"].includes(item.data.type);
+export async function bytes({ source, id, data }: Item) {
+  if (data.driveTrash) throw Error("Restore this file first.");
+  if (!data.ext) return Uint8Array.from(atob((data.data ?? "").split(",").pop()!), (c) => c.charCodeAt(0));
+  const { url } = await request<{ url: string }>(source, "blobs/" + id);
+  const res = await fetch(url);
+  if (!res.ok) throw Error("Download failed");
+  const plain = await vault.openBlob(id, new Uint8Array(await res.arrayBuffer()));
+  if (!plain) throw Error("Could not decrypt this file.");
+  return plain;
+}
+export async function upload(file: File, parent: string, user: string, progress: (s: string) => void) {
+  const id = crypto.randomUUID();
+  const limit = await maxFileBytes();
+  if (!file.size || file.size > limit) throw Error("Choose a nonempty file up to " + limit / 1024 / 1024 + " MB.");
+  const external = (await storageInfo()).enabled;
+  const meta = external
+    ? { type: "file" as const, ext: true, name: file.name, mime: file.type, size: file.size, data: "" }
+    : await readFile(file);
+  if (!meta) throw Error("Could not read file");
+  const item: Item = { id, source: "drive", version: 0, data: { ...meta, created: Date.now(), parent } };
+  if (external && file.size > PART) {
+    const key = prefix(user) + id;
+    const sealed = await vault.sealBlob(id, new Uint8Array(await file.arrayBuffer()));
+    await local.put(key, { id, sealed, metadata: await vault.sealRecord(id, item.data), started: Date.now() });
+    return resume(key, progress);
+  }
+  if (external) await uploadFile(id, file);
+  try {
+    item.version = (await write(item)).version;
+  } catch (e) {
+    if (external && e instanceof ApiError && e.status === 413) await api.deleteBlob(id);
+    throw e;
+  }
+  return item;
+}
+
+const PART = 8 * 1024 * 1024;
+export const prefix = (user: string) => "upload:" + user + ":";
+type Pending = { id: string; sealed: Uint8Array; metadata: string; started: number };
+export async function resume(key: string, progress: (s: string) => void) {
+  const pending = await local.get<Pending>(key);
+  if (!pending) throw Error("Upload no longer pending.");
+  const { id, sealed, metadata } = pending;
+  const [data] = await vault.openRecords([{ id, ciphertext: metadata }]);
+  if (!data) throw Error("Cannot unlock pending file.");
+  const item: Item = { id, source: "drive", version: 0, data: data as Data };
+  const endpoint = "blobs/" + id + "/parts";
+  const stateKey = "parts:" + key;
+  const saved = await local.get<{ upload: string; tags: string[] }>(stateKey);
+  try {
+    await api.reserveBlob(id, sealed.length);
+    const urls = await request<string[]>("drive", endpoint, "POST", {});
+    const upload = urls.length ? new URL(urls[0]).searchParams.get("uploadId") : "";
+    const tags = saved?.upload === upload && saved ? saved.tags : [];
+    for (let i = tags.length; i < urls.length; i++) {
+      progress("Uploading " + item.data.name + " · " + (i + 1) + "/" + urls.length);
+      const res = await fetch(urls[i], { method: "PUT", body: sealed.slice(i * PART, (i + 1) * PART) });
+      const tag = res.headers.get("etag");
+      if (!res.ok || !tag) throw Error("Upload interrupted. Check your connection and bucket CORS settings.");
+      tags.push(tag);
+      await local.put(stateKey, { upload, tags });
+    }
+    if (urls.length) await request("drive", endpoint, "POST", { tags });
+    await api.commitBlob(id);
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === "blob_exists")) throw e;
+  }
+  try {
+    item.version = (await write(item)).version;
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === "version_conflict")) throw e;
+    const record = await request<RemoteRecord>("drive", "records/" + id);
+    const [stored] = await vault.openRecords([record]);
+    if (!stored) throw e;
+    item.version = record.version;
+    item.data = stored as Data;
+  }
+  await local.remove(key);
+  await local.remove(stateKey);
+  return item;
+}
+export async function cancelUpload(key: string) {
+  const pending = await local.get<Pending>(key);
+  if (pending) {
+    try {
+      await request("drive", "records/" + pending.id);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) throw e;
+      await api.deleteBlob(pending.id);
+    }
+  }
+  await local.remove(key);
+  await local.remove("parts:" + key);
+}
