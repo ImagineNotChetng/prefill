@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown, MarkdownManager } from "@tiptap/markdown";
@@ -46,6 +46,8 @@ function Tool({
 
 export function Docs({ data, change }: { data: Data; change: (data: Data) => void }) {
   const [outline, toggle] = useState(() => window.innerWidth > 760);
+  const [link, setLink] = useState<string | null>(null);
+  const linkSelection = useRef<{ from: number; to: number } | null>(null);
   const [, refresh] = useState(0);
   const editor = useEditor({
     extensions,
@@ -83,6 +85,19 @@ export function Docs({ data, change }: { data: Data; change: (data: Data) => voi
     if (n.type.name === "heading") headings.push({ text: n.textContent, pos, level: n.attrs.level });
   });
   const chain = () => editor.chain().focus();
+  function openLink() {
+    linkSelection.current = { from: editor.state.selection.from, to: editor.state.selection.to };
+    setLink(editor.getAttributes("link").href ?? "https://");
+  }
+  function applyLink(remove = false) {
+    const range = linkSelection.current;
+    const href = (link ?? "").trim();
+    if (range) chain().setTextSelection(range).run();
+    if (remove || !href) chain().unsetLink().run();
+    else if (/^https?:\/\//i.test(href)) chain().setLink({ href }).run();
+    setLink(null);
+    refresh((n) => n + 1);
+  }
   return (
     <>
       <div className="tools doc-tools" role="group" aria-label="Document tools" onMouseDown={(e) => e.preventDefault()}>
@@ -104,16 +119,7 @@ export function Docs({ data, change }: { data: Data; change: (data: Data) => voi
         <Tool icon="bullets" label="Bulleted list" active={active.bullets} onClick={() => chain().toggleBulletList().run()} />
         <Tool icon="numbered" label="Numbered list" active={active.numbered} onClick={() => chain().toggleOrderedList().run()} />
         <Tool icon="quote" label="Quote" active={active.quote} onClick={() => chain().toggleBlockquote().run()} />
-        <Tool
-          icon="link"
-          label="Link"
-          active={active.link}
-          onClick={() => {
-            const href = prompt("Link address", editor.getAttributes("link").href ?? "https://");
-            if (href === "") chain().unsetLink().run();
-            else if (href && /^https?:\/\//i.test(href)) chain().setLink({ href }).run();
-          }}
-        />
+        <Tool icon="link" label="Link" active={active.link} onClick={openLink} />
         <Tool icon="table" label="Insert table" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} />
         <Tool icon="addRow" label="Add row below" disabled={!active.table} onClick={() => chain().addRowAfter().run()} />
         <Tool icon="addColumn" label="Add column after" disabled={!active.table} onClick={() => chain().addColumnAfter().run()} />
@@ -125,6 +131,36 @@ export function Docs({ data, change }: { data: Data; change: (data: Data) => voi
           Print / PDF
         </button>
       </div>
+      {link !== null && (
+        <div className="doc-link-editor" role="dialog" aria-label="Link address">
+          <input
+            autoFocus
+            aria-label="Link address"
+            placeholder="https://…"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyLink();
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setLink(null);
+              }
+            }}
+          />
+          <button type="button" className="solid" onClick={() => applyLink()}>
+            Apply
+          </button>
+          <button type="button" onClick={() => applyLink(true)}>
+            Remove
+          </button>
+          <button type="button" onClick={() => setLink(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
       <section className="paperdesk">
         {outline && (
           <aside className="docoutline">
