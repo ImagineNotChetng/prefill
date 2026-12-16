@@ -261,7 +261,10 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
     >
       {ctx.phone ? (
         <div className="flex h-12 shrink-0 items-center gap-1 border-b border-hair bg-side px-1.5">
-          <BarButton icon="chevron-left" label="All pages" onClick={() => ctx.onBack?.()} />
+          <button type="button" onClick={() => ctx.onBack?.()} className="flex h-10 shrink-0 items-center gap-1 px-1.5 text-[14px]">
+            <Icon name="chevron-left" />
+            <span>All pages</span>
+          </button>
           <span className="flex min-w-0 flex-1 items-center gap-2 px-1 text-[15px] font-medium">
             {active && <Icon name={isCanvas(active.data) ? "canvas" : "file"} className="shrink-0 text-muted" />}
             <span className="truncate">{active ? active.data.title || "Untitled" : ""}</span>
@@ -492,12 +495,14 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
                     Templates &amp; import
                   </button>
                 </div>
-                <button
-                  className="mt-5 text-[13px] text-muted underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink"
-                  onClick={() => ctx.library("Recently opened")}
-                >
-                  Recently opened
-                </button>
+                {ctx.pages.size > 0 && (
+                  <button
+                    className="mt-5 text-[13px] text-muted underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink"
+                    onClick={() => ctx.library("Recently opened")}
+                  >
+                    Recently opened
+                  </button>
+                )}
               </div>
             </div>
           )}

@@ -15,12 +15,13 @@ import { parse } from "../notes/draw";
 import { childFolders, childPages, pathOf } from "../notes/tree";
 import type { Entry, Page } from "../notes/types";
 import { activePage, leaves, focusedLeaf, initialWorkspace, parseWorkspace, reduce } from "../notes/workspace";
-import { THEMES, setTheme, useTheme } from "../theme";
+import { THEMES, setTheme } from "../theme";
 import { formatBytes } from "../format";
 import { Dither, Loading } from "../ui";
 import { usePhone } from "../device";
 import { Palette, type Command } from "./Palette";
 import { Sidebar } from "./Sidebar";
+import { Settings } from "./Settings";
 import { Workspace } from "./Workspace";
 
 const LAYOUT_KEY = "prefill-notes-layout"; // open tabs and splits: page ids only
@@ -131,6 +132,7 @@ export function Shell({
     return () => clearTimeout(timer);
   }, [undo]);
   const [palette, setPalette] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteNew, setPaletteNew] = useState(0);
   const importInput = useRef<HTMLInputElement>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
@@ -151,7 +153,6 @@ export function Shell({
       /* same */
     }
   }, [sidebar]);
-  const theme = useTheme();
   const cm = useContextMenu();
   // Phones show one thing at a time: the page list, or the open page. The system back gesture
   // goes from a page to the list, so the page view is a history entry of its own.
@@ -367,29 +368,7 @@ export function Shell({
     return () => removeEventListener("keydown", onKey);
   });
 
-  /** The settings menu: everything about the account in one place, from a button in the sidebar or the status bar. */
-  const openSettings = (e: React.MouseEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    cm.at(r.left, r.top, [
-      { label: me.user.email, icon: "user", disabled: true, onSelect: () => {} },
-      "sep",
-      { label: "Account and security", icon: "shield", onSelect: () => onOpenSecurity() },
-      {
-        label: "Plan and storage",
-        icon: "disk",
-        hint: `${formatBytes(plan.storage_used_bytes)} of ${formatBytes(plan.storage_limit_bytes)}`,
-        onSelect: () => onOpenSecurity("plan"),
-      },
-      { label: "Signed-in devices", icon: "lock", onSelect: () => onOpenSecurity("devices") },
-      { label: me.user.recovery_key_set ? "Recovery key" : "Make a recovery key", icon: "key", onSelect: () => onOpenSecurity("recovery") },
-      "sep",
-      ...THEMES.map((t) => ({ label: `Theme: ${t.label}`, icon: "palette" as IconName, checked: t.id === theme, onSelect: () => setTheme(t.id) })),
-      "sep",
-      { label: "Export everything as markdown", icon: "download", onSelect: exportAll },
-      { label: "Download all files", icon: "download", onSelect: () => void downloadFiles() },
-      { label: "Log out", icon: "logout", onSelect: logout },
-    ]);
-  };
+  const openSettings = () => setSettingsOpen(true);
 
   const commands: Command[] = [
     { id: "new-page", label: "New page", icon: "file-plus", hint: "Alt N", run: newPage },
@@ -475,7 +454,7 @@ export function Shell({
     { id: "export-all", label: "Export everything as markdown", icon: "download", run: exportAll },
     { id: "download-files", label: "Download all files", icon: "download", run: () => void downloadFiles() },
     ...THEMES.map((t) => ({ id: `theme-${t.id}`, label: `Theme: ${t.label}`, icon: "palette" as IconName, run: () => setTheme(t.id) })),
-    { id: "security", label: "Account, plan and security", icon: "settings", run: () => onOpenSecurity() },
+    { id: "settings", label: "Account & settings", icon: "settings", run: openSettings },
     { id: "logout", label: "Log out", icon: "logout" as IconName, run: logout },
   ];
 
@@ -520,9 +499,36 @@ export function Shell({
     );
   }
 
+  if (settingsOpen) {
+    return (
+      <Settings
+        me={me}
+        onBack={() => setSettingsOpen(false)}
+        onAccount={(section) => {
+          setSettingsOpen(false);
+          onOpenSecurity(section);
+        }}
+        onExportAll={exportAll}
+        onDownloadFiles={downloadFiles}
+        onLogout={logout}
+      />
+    );
+  }
+
   const where = page ? pathOf(notes.notebooks, page.data.notebook).map((f) => f.data.name) : [];
   const saving = notes.save.kind === "saving";
   const saveText = notes.save.kind === "error" ? notes.save.message : SAVE_LABEL[notes.save.kind];
+  const words = page ? wordsIn(page.data) : null;
+  const pageActions = page && [
+    {
+      label: isCanvas(page.data) ? "Export drawing as SVG" : isPdfPage(page.data) ? "Export highlights as markdown" : "Export page as markdown",
+      icon: "download" as IconName,
+      onSelect: () => exportPage(page),
+    },
+    { label: "Make a drawing from this page (copy)", icon: "canvas" as IconName, disabled: isPdfPage(page.data), onSelect: () => convertPage(page) },
+    "sep" as const,
+    { label: "Move to trash", icon: "trash" as IconName, hint: "Del", onSelect: () => void removeActive() },
+  ];
 
   return (
     <div className="enter-fade flex h-dvh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
@@ -648,12 +654,13 @@ export function Shell({
       )}
       {palette && <Palette pages={notes.pages} folders={notes.notebooks} commands={commands} onOpen={open} onClose={() => setPalette(false)} />}
 
-      <footer className="flex h-[calc(2rem+env(safe-area-inset-bottom))] shrink-0 pb-[env(safe-area-inset-bottom)] items-stretch overflow-hidden border-t border-hair bg-side font-mono text-[12px] whitespace-nowrap [&>*]:shrink-0 [&>.crumb]:shrink">
+      <footer className="flex h-[calc(2rem+env(safe-area-inset-bottom))] max-sm:h-[calc(2.75rem+env(safe-area-inset-bottom))] shrink-0 pb-[env(safe-area-inset-bottom)] items-stretch overflow-hidden border-t border-hair bg-side font-mono text-[12px] whitespace-nowrap [&>*]:shrink-0 [&>.crumb]:shrink">
         <span role="status" aria-live="polite" title={saveText} className="flex w-10 items-center justify-center bg-ink text-paper">
           {saving ? <Dither className="size-4 [--px:2px]" /> : <Icon name={notes.save.kind === "saved" ? "check" : "alert"} />}
-          <span className="sr-only">{saveText}</span>
         </span>
-        {notes.save.kind === "error" && <span className="flex items-center px-2.5 text-ink">{notes.save.message}</span>}
+        <span className={`flex min-w-0 items-center truncate px-2.5 text-muted ${notes.save.kind === "saved" ? "max-sm:hidden" : ""}`} title={saveText}>
+          {notes.save.kind === "saved" ? "Saved" : notes.save.kind === "error" ? "Not saved" : saveText}
+        </span>
         {notes.save.kind === "error" && plan.storage_used_bytes >= plan.storage_limit_bytes && (
           <Cell icon="disk" strong label="Out of storage: see plans" onClick={() => onOpenSecurity("plan")} />
         )}
@@ -661,7 +668,7 @@ export function Shell({
         {page ? (
           <>
             <span
-              className="crumb flex min-w-0 max-w-[48ch] items-center max-sm:hidden gap-1.5 px-2.5 text-muted"
+              className="crumb flex min-w-0 max-w-[48ch] items-center gap-1.5 px-2.5 text-muted max-sm:hidden"
               title={[...where, page.data.title || "Untitled"].join(" / ")}
             >
               <Icon name="file" />
@@ -670,29 +677,33 @@ export function Shell({
                 <span className="text-ink">{page.data.title || "Untitled"}</span>
               </span>
             </span>
-            <Readout
-              className="max-sm:hidden"
-              icon={isCanvas(page.data) ? "canvas" : "lines"}
-              label={isCanvas(page.data) ? "Words in the drawing" : isPdfPage(page.data) ? "Words highlighted" : "Words"}
-            >
-              {wordsIn(page.data).toLocaleString()}
-            </Readout>
-            <Cell
-              icon="download"
-              label={
-                isCanvas(page.data) ? "Export this drawing as SVG" : isPdfPage(page.data) ? "Export highlights as markdown" : "Export this page as markdown"
-              }
-              onClick={() => exportPage(page)}
-            />
-            <Cell icon="trash" label="Move this page to trash" onClick={() => void removeActive()} />
+            {words !== null && (
+              <Readout
+                className="max-sm:hidden"
+                icon={isCanvas(page.data) ? "canvas" : "lines"}
+                label={isCanvas(page.data) ? "Words in the drawing" : isPdfPage(page.data) ? "Words highlighted" : "Words"}
+              >
+                {`${words.toLocaleString()} ${words === 1 ? "word" : "words"}`}
+              </Readout>
+            )}
+            {pageActions && (
+              <Cell
+                icon="more"
+                label="Page actions"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  cm.at(r.left, r.top, pageActions);
+                }}
+              />
+            )}
           </>
         ) : (
           <>
-            <Readout icon="folder" label="Folders">
-              {notes.notebooks.length}
+            <Readout icon="folder" label="Folders" className="max-sm:hidden">
+              {`${notes.notebooks.length} ${notes.notebooks.length === 1 ? "folder" : "folders"}`}
             </Readout>
-            <Readout icon="file" label="Pages">
-              {notes.pages.length}
+            <Readout icon="file" label="Pages" className="max-sm:hidden">
+              {`${notes.pages.length} ${notes.pages.length === 1 ? "page" : "pages"}`}
             </Readout>
           </>
         )}
@@ -707,9 +718,6 @@ export function Shell({
             onClick={() => onOpenSecurity("recovery")}
           />
         )}
-        <span className="contents max-sm:hidden">
-          <Cell icon="archive" label="Export everything as one markdown file" onClick={exportAll} />
-        </span>
         <button
           type="button"
           onClick={() => onOpenSecurity("plan")}
@@ -722,23 +730,9 @@ export function Shell({
           </span>
           <span className="hidden text-ink sm:inline">{formatBytes(plan.storage_used_bytes)}</span>
         </button>
-        <Cell
-          icon="palette"
-          label={`Theme: ${THEMES.find((t) => t.id === theme)?.label}`}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            cm.at(
-              r.left,
-              r.top,
-              THEMES.map((t) => ({ label: t.label, checked: t.id === theme, onSelect: () => setTheme(t.id) })),
-            );
-          }}
-        />
-        <Readout icon="user" label={me.user.email} className="hidden max-w-[28ch] xl:flex">
-          <span className="truncate">{me.user.email}</span>
-        </Readout>
-        <Cell icon="settings" label="Settings" onClick={openSettings} />
-        <Cell icon="logout" label="Log out" onClick={logout} />
+        <span className="contents md:hidden">
+          <Cell icon="settings" label="Settings" onClick={openSettings} />
+        </span>
       </footer>
       {fileSave && (
         <div

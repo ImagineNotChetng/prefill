@@ -20,7 +20,7 @@ export function Dialog({ title, close, children }: { title: string; close: () =>
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
-      className="fixed inset-0 m-auto max-h-[88dvh] w-full max-w-[460px] overflow-y-auto border border-ink bg-paper text-sm text-ink shadow-[4px_4px_0_var(--color-ink)] backdrop:bg-black/35 max-md:mb-0 max-md:max-w-none"
+      className="fixed inset-0 m-auto max-h-[88dvh] w-full max-w-[460px] overflow-y-auto border border-ink bg-paper text-sm text-ink shadow-[4px_4px_0_var(--color-ink)] backdrop:bg-black/50 max-md:mb-0 max-md:max-w-none"
     >
       <div className="pb-[env(safe-area-inset-bottom)]">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-hair bg-paper pl-4 pr-1">

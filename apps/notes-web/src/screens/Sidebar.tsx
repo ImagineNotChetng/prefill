@@ -9,7 +9,6 @@ import { canMoveFolder, childFolders, childPages, pathOf, subtree, type Folder }
 import type { Entry, Page } from "../notes/types";
 import { AppMenu } from "../AppMenu";
 import { BASE } from "../base";
-import { NotesArt } from "./EmptyArt";
 import { Logo } from "../ui";
 
 type Notes = ReturnType<typeof useNotes>;
@@ -34,7 +33,7 @@ function IconBtn({ icon, label, onClick }: { icon: IconName; label: string; onCl
         e.stopPropagation();
         onClick(e);
       }}
-      className={`grid size-7 place-items-center hover:bg-hair ${quiet}`}
+      className={`grid size-8 place-items-center hover:bg-hair pointer-coarse:size-10 ${quiet}`}
     >
       <Icon name={icon} />
     </button>
@@ -51,12 +50,13 @@ function InlineInput({ icon, depth, initial = "", label, onSubmit, onCancel }: {
     else onSubmit(name);
   };
   return (
-    <li >
+    <li>
       <div style={pad(depth)} className="flex h-7 pointer-coarse:h-10 items-center gap-2 pr-2">
         <Icon name={icon} />
         <input
           autoFocus
           aria-label={label}
+          placeholder={label}
           defaultValue={initial}
           onFocus={(e) => e.currentTarget.select()}
           onKeyDown={(e) => {
@@ -64,8 +64,11 @@ function InlineInput({ icon, depth, initial = "", label, onSubmit, onCancel }: {
             else if (e.key === "Escape") finish(null);
           }}
           onBlur={(e) => finish(e.currentTarget.value)}
-          className="h-6 min-w-0 flex-1 border border-ink bg-paper px-1.5 text-[13px] outline-none"
+          className="h-6 min-w-0 flex-1 border border-ink bg-paper px-1.5 text-[13px] outline-none placeholder:text-muted"
         />
+        <span className="hidden font-mono text-[10.5px] text-muted pointer-coarse:hidden">
+          <span className="kbd">Enter</span> save · <span className="kbd">Esc</span> cancel
+        </span>
       </div>
     </li>
   );
@@ -86,8 +89,8 @@ export function Sidebar({
 }: {
   library:(view:LibraryView)=>void; search:()=>void;
   notes: Notes;
-  /** Open the settings menu from the button at the bottom. */
-  onSettings?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Open the settings screen from the button at the bottom. */
+  onSettings?: () => void;
   activeId: string | null;
   onOpen: (id: string) => void;
   onOpenSide: (id: string) => void;
@@ -412,11 +415,13 @@ export function Sidebar({
             <Icon name="folder" />
             <span className="truncate font-medium">{f.data.name}</span>
           </button>
-          <span className="flex opacity-0 transition-opacity duration-100 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+          <span className="hidden opacity-0 transition-opacity duration-100 group-focus-within:opacity-100 group-hover:opacity-100 md:flex">
             <IconBtn icon="file-plus" label={`New page in ${f.data.name}`} onClick={() => startCreate(f.id, "page")} />
             <IconBtn icon="folder-plus" label={`New folder in ${f.data.name}`} onClick={() => startCreate(f.id, "folder")} />
           </span>
-          <button className="h-7 w-8 shrink-0 text-xs pointer-coarse:size-11" aria-label={"Options for "+f.data.name} onClick={e=>showMenu(e,folderMenu(f))}>•••</button>
+          <button className="h-7 w-8 shrink-0 text-xs pointer-coarse:size-11" aria-label={"Options for " + f.data.name} onClick={(e) => showMenu(e, folderMenu(f))}>
+            •••
+          </button>
         </div>
         {isOpen && <ul  className="enter [--enter-y:-4px]">{renderChildren(f.id, depth + 1)}</ul>}
       </li>
@@ -451,18 +456,6 @@ export function Sidebar({
           <AppMenu current="notes" />
         </span>
         <span className="flex shrink-0">
-          <IconBtn
-            icon="plus"
-            label="New page, drawing or folder"
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              cm.at(r.left, r.bottom + 4, [
-                { label: "New page", icon: "file", onSelect: () => startCreate(null, "page") },
-                { label: "New drawing", icon: "canvas", onSelect: () => startCreate(null, "canvas") },
-                { label: "New folder", icon: "folder", onSelect: () => startCreate(null, "folder") },
-              ]);
-            }}
-          />
           <span className="contents max-md:hidden"><IconBtn icon="sidebar" label="Hide the sidebar (Alt B)" onClick={onCollapse} /></span>
         </span>
       </div>
@@ -474,28 +467,41 @@ export function Sidebar({
           className={`min-h-0 flex-1 overflow-y-auto px-1 pb-2 ${over === ROOT ? "bg-hair/40 outline-2 -outline-offset-2 outline-ink outline-dashed" : ""}`}
         >
           <div className="space-y-1 border-b border-hair px-2 py-3 text-[13px]">
-            <div className="mb-2 flex gap-2"><button onClick={search} className="action flex-1 bg-paper"><Icon name="search"/>Search notes</button><button className="action primary" onClick={()=>library("New")}>+ New</button></div>
-            {(["Starred","Recently opened","Trash"] as const).map(name=><button key={name} onClick={()=>library(name)} className="flex min-h-8 w-full items-center gap-2 px-2 text-left hover:bg-hair/60 pointer-coarse:min-h-10"><span aria-hidden className="w-4 text-center">{name==="Starred"?"☆":<Icon name={name==="Trash"?"trash":"undo"}/>}</span>{name}{name==="Trash"&&notes.trash.length>0&&<span className="ml-auto text-muted">{notes.trash.length}</span>}</button>)}
+            <div className="mb-2 flex gap-2">
+              <button onClick={search} className="action flex-1 justify-between bg-paper px-2.5">
+                <span className="flex items-center gap-2">
+                  <Icon name="search" />
+                  Search notes
+                </span>
+                <span className="font-mono text-[10.5px] text-muted max-sm:hidden">Ctrl K</span>
+              </button>
+              <button className="action primary" onClick={() => library("New")}>
+                + New
+              </button>
+            </div>
+            {(["Starred", "Recently opened", "Trash"] as const).map((name) => (
+              <button key={name} onClick={() => library(name)} className="flex min-h-8 w-full items-center gap-2 px-2 text-left hover:bg-hair/60 pointer-coarse:min-h-10">
+                <span aria-hidden className="flex w-4 justify-center">
+                  {name === "Starred" ? "☆" : <Icon name={name === "Trash" ? "trash" : "undo"} />}
+                </span>
+                {name}
+                {name === "Trash" && notes.trash.length > 0 && <span className="ml-auto text-muted">{notes.trash.length}</span>}
+              </button>
+            ))}
           </div>
           <h2 className="mb-1 mt-4 px-2 text-xs text-muted">Pages and folders</h2>
           <ul aria-label="Pages and folders">
             {renderChildren(null, 0)}
           </ul>
           {empty && (
-            <div className="relative mx-3 mt-4 overflow-hidden border border-dashed border-hair px-4 pb-5 pt-6 text-center text-muted">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-70 [background-image:radial-gradient(var(--color-hair)_1px,transparent_1.2px)] [background-size:12px_12px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]"
-              />
-              <NotesArt className="relative mx-auto mb-3 h-auto w-[132px] text-ink drop-shadow-[3px_3px_0_var(--color-hair)]" />
-              <p className="relative text-[13px] font-medium text-ink">No pages yet</p>
-              <p className="relative mt-1 text-[12px] leading-[1.5] text-muted">Start with a note, a drawing, or a folder to keep things tidy.</p>
-              <button className="action primary relative mt-4 min-h-9 w-full justify-center" onClick={() => library("New")}>
+            <div className="mx-3 mt-4 border border-dashed border-hair px-4 py-4 text-center text-muted">
+              <p className="text-[13px] font-medium text-ink">No pages yet</p>
+              <button className="action primary mt-3 min-h-9 w-full justify-center" onClick={() => library("New")}>
                 Create your first note
               </button>
               <button
                 onClick={() => startCreate(null, "folder")}
-                className="relative mt-3 text-[12.5px] text-muted underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink"
+                className="mt-2 text-[12.5px] text-muted underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink"
                 aria-label="New folder"
               >
                 New folder
