@@ -6,6 +6,7 @@ import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { Icon, type IconName } from "../icons";
 import { download, type Data } from "./storage";
+import { docxBlob } from "./docx";
 
 const extensions = [
   StarterKit.configure({ link: { openOnClick: false } }),
@@ -124,6 +125,13 @@ export function Docs({ data, change }: { data: Data; change: (data: Data) => voi
         <Tool icon="addRow" label="Add row below" disabled={!active.table} onClick={() => chain().addRowAfter().run()} />
         <Tool icon="addColumn" label="Add column after" disabled={!active.table} onClick={() => chain().addColumnAfter().run()} />
         <Tool icon="removeTable" label="Remove table" disabled={!active.table} onClick={() => chain().deleteTable().run()} />
+        <button
+          type="button"
+          title="Download Word document (.docx)"
+          onClick={() => download(data.name + ".docx", docxBlob(data.name, editor.getJSON()))}
+        >
+          DOCX ↓
+        </button>
         <button type="button" onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}>
           Markdown ↓
         </button>
@@ -205,6 +213,13 @@ export function DocsView({ data }: { data: { name: string; document?: JSONConten
     <>
       <div className="tools doc-tools doc-view-tools" role="group" aria-label="Read-only document actions">
         <span className="view-badge">Read only</span>
+        <button
+          type="button"
+          title="Download Word document (.docx)"
+          onClick={() => download(data.name + ".docx", docxBlob(data.name, editor.getJSON()))}
+        >
+          Download DOCX
+        </button>
         <button
           type="button"
           onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}
