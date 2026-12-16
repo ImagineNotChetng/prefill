@@ -366,6 +366,96 @@ export class Vault {
     });
   }
 
+  // ── View-only sharing ─────────────────────────────────────────────────
+  // A share gets its own random key so the account key never leaves the browser. The key is
+  // either put in the link fragment (public view) or sealed to a recipient's public key.
+
+  /** Make a fresh share link: a random token, share key and sealed initial snapshot. */
+  async createShare(itemId: string, value: unknown): Promise<{ token: string; key: string; ownerKey: string; ciphertext: string }> {
+    await sodium.ready;
+    if (!this.#accountKey) throw new Error("locked");
+    const token = enc(sodium.randombytes_buf(24));
+    const key = sodium.randombytes_buf(32);
+    const ciphertext = enc(seal(key, `share:${token}`, sodium.from_string(JSON.stringify(value))));
+    const ownerKey = enc(seal(this.#accountKey, `share-owner:${itemId}`, key));
+    const encoded = enc(key);
+    sodium.memzero(key);
+    return { token, key: encoded, ownerKey, ciphertext };
+  }
+
+  /** Open the owner's wrapped share key. Null when the item or account doesn't match. */
+  #openOwnerShareKey(itemId: string, ownerKey: string): Uint8Array | null {
+    if (!this.#accountKey) throw new Error("locked");
+    return open(this.#accountKey, `share-owner:${itemId}`, dec(ownerKey));
+  }
+
+  /** Reveal the share key to the owner's browser so it can build a public link. */
+  async ownerShareKey(itemId: string, ownerKey: string): Promise<string> {
+    await sodium.ready;
+    const key = this.#openOwnerShareKey(itemId, ownerKey);
+    if (!key) throw new Error("share_key");
+    const encoded = enc(key);
+    sodium.memzero(key);
+    return encoded;
+  }
+
+  /** Re-encrypt the current item under an existing share key, for the same link token. */
+  async updateShare(itemId: string, ownerKey: string, token: string, value: unknown): Promise<string> {
+    await sodium.ready;
+    const key = this.#openOwnerShareKey(itemId, ownerKey);
+    if (!key) throw new Error("share_key");
+    try {
+      return enc(seal(key, `share:${token}`, sodium.from_string(JSON.stringify(value))));
+    } finally {
+      sodium.memzero(key);
+    }
+  }
+
+  /** Seal the share key to a recipient's public key (anonymous sealed box). */
+  async wrapShareKey(itemId: string, ownerKey: string, recipientPublicKey: string): Promise<string> {
+    await sodium.ready;
+    const key = this.#openOwnerShareKey(itemId, ownerKey);
+    if (!key) throw new Error("share_key");
+    try {
+      return enc(sodium.crypto_box_seal(key, dec(recipientPublicKey)));
+    } finally {
+      sodium.memzero(key);
+    }
+  }
+
+  /** Open a public link snapshot with the key carried in the URL fragment. */
+  async openPublicShare(token: string, keyText: string, ciphertext: string): Promise<unknown> {
+    await sodium.ready;
+    const key = dec(keyText);
+    const plain = open(key, `share:${token}`, dec(ciphertext));
+    if (!plain) throw new Error("share_key");
+    return JSON.parse(sodium.to_string(plain));
+  }
+
+  /** Open an account-granted share with the recipient's keypair and wrapped share key. */
+  async openAccountShare(
+    wrappedPrivateKey: string,
+    publicKey: string,
+    wrappedShareKey: string,
+    token: string,
+    ciphertext: string,
+  ): Promise<unknown> {
+    await sodium.ready;
+    if (!this.#accountKey) throw new Error("locked");
+    const privateKey = open(this.#accountKey, "private-key", dec(wrappedPrivateKey));
+    if (!privateKey) throw new Error("share_key");
+    try {
+      const key = sodium.crypto_box_seal_open(dec(wrappedShareKey), dec(publicKey), privateKey);
+      const plain = open(key, `share:${token}`, dec(ciphertext));
+      if (!plain) throw new Error("share_key");
+      return JSON.parse(sodium.to_string(plain));
+    } catch {
+      throw new Error("share_key");
+    } finally {
+      sodium.memzero(privateKey);
+    }
+  }
+
   /** Forget everything. */
   lock() {
     if (this.#recoveryKey) sodium.memzero(this.#recoveryKey);

@@ -61,6 +61,24 @@ export type Billing = {
 
 export type DeviceSession = { id: string; device: string; created_at: string; last_seen_at: string; current: boolean };
 
+export type ShareGrant = { user_id: string; email: string; created_at: number };
+export type OwnerShare = {
+  id: string;
+  item_id: string;
+  token: string;
+  public: boolean;
+  owner_key: string;
+  updated_at: number;
+  grants: ShareGrant[];
+};
+export type SharedItem = {
+  public: boolean;
+  ciphertext?: string;
+  wrapped_key?: string;
+  owner?: boolean;
+  item_id?: string;
+};
+
 export const api = {
   /** The signed-in account, or null when there is no session. */
   async me(): Promise<Me | null> {
@@ -123,6 +141,25 @@ export const api = {
   blobUrl: (id: string) => call<{ url: string }>(`/api/blobs/${id}`),
   deleteBlob: (id: string) => call<{ ok: true }>(`/api/blobs/${id}`, {}, "DELETE"),
   deleteAccount: (currentAuthKey: string) => call<{ ok: true }>("/api/account/delete", { current_auth_key: currentAuthKey }),
+  lookupAccount: (email: string) => call<{ id: string; public_key: string }>("/api/account/lookup", { email }),
+  createShare: (body: { token: string; item_id: string; public: boolean; owner_key: string; ciphertext: string }) =>
+    call<OwnerShare>("/api/shares", body),
+  ownerShare: async (itemId: string): Promise<OwnerShare | null> => {
+    try {
+      return await call<OwnerShare>(`/api/shares/item/${itemId}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "share_not_found") return null;
+      throw e;
+    }
+  },
+  updateShare: (id: string, body: { public?: boolean; ciphertext?: string }) =>
+    call<OwnerShare>(`/api/shares/${id}`, body, "PUT"),
+  deleteShare: (id: string) => call<{ ok: true }>(`/api/shares/${id}`, {}, "DELETE"),
+  addShareGrant: (id: string, userId: string, email: string, wrappedKey: string) =>
+    call<ShareGrant>(`/api/shares/${id}/grants/${userId}`, { email, wrapped_key: wrappedKey }, "PUT"),
+  removeShareGrant: (id: string, userId: string) =>
+    call<{ ok: true }>(`/api/shares/${id}/grants/${userId}`, {}, "DELETE"),
+  sharedItem: (token: string) => call<SharedItem>(`/api/shared/${encodeURIComponent(token)}`),
   verifyEmail: (token: string) => call<{ ok: true }>("/api/auth/verify-email", { token }),
   resendVerification: () => call<{ ok: true }>("/api/auth/resend-verification", {}),
 };
@@ -148,6 +185,13 @@ const MESSAGES: Record<string, string> = {
   upload_incomplete: "The upload didn't finish. Try again.",
   invalid_blob: "That file can't be stored.",
   network: "Couldn't reach the server. Check your connection.",
+  share_not_found: "This shared link doesn't exist or was turned off.",
+  not_shared: "This item is only shared with specific accounts.",
+  account_not_found: "No prefill account uses that email yet.",
+  share_exists: "This item already has a share link.",
+  invalid_share: "Couldn't update this share link.",
+  invalid_grant: "Couldn't add that person.",
+  sign_in_required: "Sign in to view this shared item.",
 };
 
 export function errorMessage(e: unknown): string {

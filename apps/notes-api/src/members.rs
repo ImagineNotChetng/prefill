@@ -68,7 +68,8 @@ pub async fn totals(db: &PgPool) -> anyhow::Result<Vec<(Uuid, i64)>> {
     Ok(sqlx::query_as(
         "SELECT m.user_id,
                 (COALESCE((SELECT sum(octet_length(ciphertext)) FROM records r WHERE r.user_id = m.user_id AND NOT r.deleted), 0)
-               + COALESCE((SELECT sum(size) FROM blobs b WHERE b.user_id = m.user_id), 0))::BIGINT
+               + COALESCE((SELECT sum(size) FROM blobs b WHERE b.user_id = m.user_id), 0)
+               + COALESCE((SELECT sum(octet_length(s.ciphertext)) FROM shares s WHERE s.owner_id = m.user_id), 0))::BIGINT
          FROM members m",
     )
     .fetch_all(db)
@@ -89,7 +90,13 @@ pub async fn purge(State(state): State<AppState>, headers: HeaderMap, Json(req):
     }
     crate::blobs::purge_user(&state, req.user_id).await?;
     let mut tx = state.db.begin().await.map_err(auth::db_error)?;
-    for q in ["DELETE FROM blobs WHERE user_id = $1", "DELETE FROM records WHERE user_id = $1", "DELETE FROM members WHERE user_id = $1"] {
+    for q in [
+        "DELETE FROM share_grants WHERE user_id = $1",
+        "DELETE FROM shares WHERE owner_id = $1",
+        "DELETE FROM blobs WHERE user_id = $1",
+        "DELETE FROM records WHERE user_id = $1",
+        "DELETE FROM members WHERE user_id = $1",
+    ] {
         sqlx::query(q).bind(req.user_id).execute(&mut *tx).await.map_err(auth::db_error)?;
     }
     tx.commit().await.map_err(auth::db_error)?;

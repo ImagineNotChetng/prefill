@@ -11,6 +11,7 @@ mod members;
 mod observe;
 mod records;
 mod s3;
+mod shares;
 mod util;
 #[cfg(test)]
 mod usage_tests;
@@ -134,6 +135,19 @@ fn router(state: AppState) -> Router {
         .route("/api/blobs/{id}", get(blobs::download).delete(blobs::remove))
         .route("/api/blobs/{id}/parts", post(blobs::parts))
         .route("/api/blobs/{id}/commit", post(blobs::commit))
+        .route(
+            "/api/shares",
+            get(shares::list).post(shares::create)
+                .layer(axum::extract::DefaultBodyLimit::max(shares::MAX_SHARE_BYTES * 4 / 3 + 4096)),
+        )
+        .route(
+            "/api/shares/{id}",
+            put(shares::update).delete(shares::delete)
+                .layer(axum::extract::DefaultBodyLimit::max(shares::MAX_SHARE_BYTES * 4 / 3 + 4096)),
+        )
+        .route("/api/shares/item/{item_id}", get(shares::item_share))
+        .route("/api/shares/{id}/grants/{user_id}", put(shares::add_grant).delete(shares::remove_grant))
+        .route("/api/shared/{token}", get(shares::shared))
         .route("/internal/purge", post(members::purge))
         .route("/internal/cleanup-list", post(blobs::inventory))
         .route("/internal/cleanup-item", post(blobs::evict))

@@ -195,6 +195,22 @@ pub async fn delete(
     if old.version != q.base_version {
         return Err(ApiError(StatusCode::CONFLICT, "version_conflict"));
     }
+    let share_size: Option<i64> = sqlx::query_scalar(
+        "SELECT octet_length(ciphertext)::BIGINT FROM shares WHERE owner_id = $1 AND item_id = $2 FOR UPDATE",
+    )
+    .bind(me.id)
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(auth::db_error)?;
+    if share_size.is_some() {
+        sqlx::query("DELETE FROM shares WHERE owner_id = $1 AND item_id = $2")
+            .bind(me.id)
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(auth::db_error)?;
+    }
     let seq: i64 = sqlx::query_scalar(
         "UPDATE records SET version = version + 1, seq = nextval('record_seq'), deleted = true,
                             ciphertext = ''::bytea, updated_at = now()
@@ -206,7 +222,7 @@ pub async fn delete(
     .await
     .map_err(auth::db_error)?;
     tx.commit().await.map_err(auth::db_error)?;
-    let used = members::give_back(&state, me.id, old.size).await.map_or(me.plan.storage_used_bytes, |u| u.used);
+    let used = members::give_back(&state, me.id, old.size + share_size.unwrap_or(0)).await.map_or(me.plan.storage_used_bytes, |u| u.used);
     Ok(Json(PutResponse { version: old.version + 1, seq, storage_used_bytes: used }))
 }
 

@@ -131,3 +131,36 @@ test("account keys, login, password change, recovery key and recovery", async ()
   rvault.lock();
   await assert.rejects(rvault.sealRecord(rid, {}), /locked/);
 });
+
+test("view-only share keys open for public links and granted accounts", async () => {
+  const owner = new Vault();
+  const ownerAcct = await owner.createAccount("owner password 123");
+  const recipient = new Vault();
+  const recipientAcct = await recipient.createAccount("recipient password 123");
+  const other = new Vault();
+  const otherAcct = await other.createAccount("someone else 123");
+
+  const payload = { kind: "docs", name: "Plan", body: "Hello" };
+  const share = await owner.createShare("item-1", payload);
+  assert.match(share.token, /^[A-Za-z0-9_-]{32}$/);
+
+  // Public link opens with the fragment key, but not with the wrong token or key.
+  assert.deepEqual(await new Vault().openPublicShare(share.token, share.key, share.ciphertext), payload);
+  await assert.rejects(() => new Vault().openPublicShare("another-token-1234567890", share.key, share.ciphertext));
+  await assert.rejects(() => new Vault().openPublicShare(share.token, ownerAcct.keys.public_key, share.ciphertext));
+
+  // The owner can refresh the snapshot through the same link and key.
+  const updated = { kind: "docs", name: "Plan", body: "Updated" };
+  const cipher2 = await owner.updateShare("item-1", share.ownerKey, share.token, updated);
+  assert.deepEqual(await new Vault().openPublicShare(share.token, share.key, cipher2), updated);
+
+  // The share key can be sealed to a recipient account and opened only by that account.
+  const wrapped = await owner.wrapShareKey("item-1", share.ownerKey, recipientAcct.keys.public_key);
+  assert.deepEqual(
+    await recipient.openAccountShare(recipientAcct.keys.wrapped_private_key, recipientAcct.keys.public_key, wrapped, share.token, cipher2),
+    updated,
+  );
+  await assert.rejects(() =>
+    other.openAccountShare(otherAcct.keys.wrapped_private_key, otherAcct.keys.public_key, wrapped, share.token, cipher2),
+  );
+});

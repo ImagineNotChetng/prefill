@@ -12,6 +12,7 @@ import { Shell as Notes } from "./screens/Shell";
 import { lazy, Suspense } from "react";
 import { APP_ID } from "./base";
 const Shell = APP_ID === "notes" ? Notes : lazy(()=>import("./suite/Suite"));
+const ShareView = lazy(() => import("./suite/ShareView").then((m) => ({ default: m.ShareView })));
 import { Signup } from "./screens/Signup";
 import { Unlock } from "./screens/Unlock";
 import { VerifyEmail } from "./screens/VerifyEmail";
@@ -35,7 +36,15 @@ export function App() {
   if (route === "/terms") return <Legal which="terms" />;
   if (route === "/privacy") return <Legal which="privacy" />;
   if (route === "/confirm-email") return <VerifyLink kind="email-change" />;
-  return route === "/verify" ? <VerifyLink /> : <Main />;
+  if (route === "/verify") return <VerifyLink />;
+  const share = route.match(/^\/s\/([A-Za-z0-9_-]{16,96})$/);
+  if (share)
+    return (
+      <Suspense fallback={<Loading label="Opening" />}>
+        <ShareView token={share[1]} />
+      </Suspense>
+    );
+  return <Main />;
 }
 
 function Main() {

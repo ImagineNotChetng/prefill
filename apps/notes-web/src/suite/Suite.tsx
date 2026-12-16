@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { AppMenu, AppGlyph } from "../AppMenu";
 import { Icon, type IconName } from "../icons";
 import { THEMES, setTheme, useTheme, type ThemeId } from "../theme";
@@ -29,6 +29,8 @@ import {
   type Data,
 } from "./storage";
 import { local } from "./local";
+import { Modal } from "./Modal";
+import { ShareDialog } from "./ShareDialog";
 import "./suite.css";
 
 const Sheets = lazy(() => import("./Sheets"));
@@ -57,26 +59,6 @@ function ThemePicker() {
   );
 }
 
-function Modal({ children, close }: { children: ReactNode; close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
-      <button type="button" className="close" onClick={close}>
-        Close ×
-      </button>
-      {children}
-    </dialog>
-  );
-}
 function PromptDialog({
   title,
   initial,
@@ -388,7 +370,8 @@ export default function Suite(props: Props) {
     [picker, choose] = useState(false),
     [source, filter] = useState(""),
     [menu, toggle] = useState(false),
-    [settings, setSettings] = useState(false);
+    [settings, setSettings] = useState(false),
+    [sharing, setSharing] = useState("");
   const [uploads, setUploads] = useState<string[]>([]),
     [transferring, busy] = useState(false),
     [uploadPct, setUploadPct] = useState<number | null>(null);
@@ -810,9 +793,14 @@ export default function Suite(props: Props) {
           {status}
         </span>
         {current && (
-          <button type="button" onClick={() => choose(true)} title="Attach a file from Drive">
-            ＋ <span>Attach</span>
-          </button>
+          <>
+            <button type="button" onClick={() => setSharing(current.id)} title="Share a read-only link">
+              Share
+            </button>
+            <button type="button" onClick={() => choose(true)} title="Attach a file from Drive">
+              ＋ <span>Attach</span>
+            </button>
+          </>
         )}
         <ThemePicker />
         <button
@@ -1189,6 +1177,18 @@ export default function Suite(props: Props) {
               </>
             ) : (
               <>
+                {(isFile(file) || file.data.type === "docs" || file.data.type === "sheets") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = file.id;
+                      close();
+                      setSharing(id);
+                    }}
+                  >
+                    Share view-only link
+                  </button>
+                )}
                 {file.data.type === "folder" && (
                   <button type="button" onClick={() => act(() => exportFolder(items, file.id, say))}>
                     Export folder
@@ -1292,6 +1292,10 @@ export default function Suite(props: Props) {
       {dialog?.kind === "confirm" && (
         <ConfirmDialog message={dialog.message} confirmLabel={dialog.confirmLabel} onDone={finishDialog} />
       )}
+      {(() => {
+        const shared = items.find((i) => i.id === sharing);
+        return shared ? <ShareDialog item={shared} me={me} onClose={() => setSharing("")} /> : null;
+      })()}
     </main>
   );
 }
