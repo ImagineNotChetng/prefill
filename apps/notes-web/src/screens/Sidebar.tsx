@@ -51,7 +51,7 @@ function InlineInput({ icon, depth, initial = "", label, onSubmit, onCancel }: {
   };
   return (
     <li>
-      <div style={pad(depth)} className="flex h-7 pointer-coarse:h-10 items-center gap-2 pr-2">
+      <div style={pad(depth)} className="flex h-8 pointer-coarse:h-10 items-center gap-2 pr-2">
         <Icon name={icon} />
         <input
           autoFocus
@@ -358,13 +358,13 @@ export function Sidebar({
             (x, y) => ((menuAt.current = { x, y }), cm.at(x, y, pageMenu(p))),
           )}
           style={pad(depth)}
-          className={`flex h-7 pointer-coarse:h-10 pointer-coarse:text-[15px] min-w-0 flex-1 cursor-grab items-center gap-2 pr-2 text-left text-[13.5px] active:cursor-grabbing ${drag?.id === p.id ? "opacity-40" : ""} ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
+          className={`flex h-8 pointer-coarse:h-10 pointer-coarse:text-[15px] min-w-0 flex-1 cursor-grab items-center gap-2 pr-2 text-left text-[13.5px] active:cursor-grabbing ${drag?.id === p.id ? "opacity-40" : ""} ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
         >
           <Icon name={isCanvas(p.data) ? "canvas" : "file"} />
           <span className="truncate">{p.data.title || <span className={active ? "opacity-60" : "text-muted"}>Untitled</span>}</span>
         </button>
         <button
-          className="w-8 shrink-0 text-xs pointer-coarse:w-11"
+          className="flex w-8 shrink-0 items-center justify-center text-xs pointer-coarse:w-11"
           aria-label={"Options for " + (p.data.title || "Untitled")}
           onClick={(e) => showMenu(e, pageMenu(p))}
         >
@@ -409,7 +409,7 @@ export function Sidebar({
             onContextMenu={(e) => showMenu(e, folderMenu(f))}
             onKeyDown={rowKeys(() => setRenaming(f.id), () => void removeFolder(f), (x, y) => ((menuAt.current = { x, y }), cm.at(x, y, folderMenu(f))), { id: f.id, open: isOpen })}
             style={pad(depth)}
-            className="flex h-7 pointer-coarse:h-10 min-w-0 flex-1 cursor-grab items-center gap-1.5 pr-1 text-left text-[13.5px] pointer-coarse:text-[15px] active:cursor-grabbing"
+            className="flex h-8 pointer-coarse:h-10 min-w-0 flex-1 cursor-grab items-center gap-1.5 pr-1 text-left text-[13.5px] pointer-coarse:text-[15px] active:cursor-grabbing"
           >
             <Icon name={isOpen ? "chevron-down" : "chevron-right"} className="text-muted" />
             <Icon name="folder" />
@@ -419,7 +419,7 @@ export function Sidebar({
             <IconBtn icon="file-plus" label={`New page in ${f.data.name}`} onClick={() => startCreate(f.id, "page")} />
             <IconBtn icon="folder-plus" label={`New folder in ${f.data.name}`} onClick={() => startCreate(f.id, "folder")} />
           </span>
-          <button className="h-7 w-8 shrink-0 text-xs pointer-coarse:size-11" aria-label={"Options for " + f.data.name} onClick={(e) => showMenu(e, folderMenu(f))}>
+          <button className="flex h-8 w-8 shrink-0 items-center justify-center text-xs pointer-coarse:size-11" aria-label={"Options for " + f.data.name} onClick={(e) => showMenu(e, folderMenu(f))}>
             •••
           </button>
         </div>

@@ -1029,3 +1029,69 @@
     font-size: 20px;
   }
 }
+
+/* ── consistency pass: one height per control group ────────────────── */
+.suite .mast { gap: 8px; padding: 8px 14px; min-height: 54px; }
+.suite .mast > button,
+.suite .mast .settings-btn,
+.suite .mast .logout,
+.suite .mast [aria-haspopup="menu"],
+.suite .share-home {
+  height: 36px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.suite .mast > button { padding: 0 10px; }
+.suite .mast .settings-btn { padding: 0 10px; gap: 6px; }
+.suite .mast .logout { padding: 0 10px; }
+.suite .mast [aria-haspopup="menu"] { margin-left: -4px; padding: 0 8px; }
+.suite .theme-picker { height: 36px; box-sizing: border-box; padding: 0 9px; gap: 6px; }
+.suite .mast .search { height: 36px; box-sizing: border-box; padding: 0 12px; }
+.suite .mast .title { height: 36px; box-sizing: border-box; padding: 0 4px; line-height: 36px; }
+.suite .crumb button,
+.suite .crumb select { height: 34px; min-height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 10px; }
+.suite .rail .new button { height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+.suite .rail nav button,
+.suite .folders button { height: 34px; min-height: 34px; }
+.suite .rail-actions button { height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+.suite .doc-tools button[aria-label] {
+  width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.suite .doc-tools button:not([aria-label]) { height: 32px; min-height: 0; padding: 0 10px; box-sizing: border-box; display: inline-flex; align-items: center; }
+.suite .sheet-actions select,
+.suite .sheet-actions button { height: 34px; min-height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; }
+.suite .sheet-actions select { padding: 0 8px; }
+.suite .sheet-actions button { padding: 0 10px; }
+.suite .share-link-row { align-items: center; }
+.suite .share-link-row input,
+.suite .share-link-row button { height: 40px; min-height: 40px; box-sizing: border-box; }
+.suite .share-link-row input,
+.suite .share-add-form input { padding: 0 10px; }
+.suite .share-link-row button,
+.suite .share-add-form button { display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; }
+.suite .share-add-form { align-items: center; }
+.suite .share-add-form input,
+.suite .share-add-form button { height: 40px; min-height: 40px; box-sizing: border-box; }
+.suite .share-people li button { height: 32px; min-height: 32px; padding: 0 10px; display: inline-flex; align-items: center; }
+.suite .share-row-actions button { height: 36px; min-height: 36px; padding: 0 12px; display: inline-flex; align-items: center; }
+.suite .share-create .solid { height: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; }
+.suite dialog .close { height: 32px; min-height: 32px; padding: 0 10px; display: inline-flex; align-items: center; }
+.suite .mast > button.mobile { display: none; flex: none; padding: 0 8px; }
+@media (max-width: 760px) {
+  .suite .mast { padding: 6px 8px; gap: 4px; }
+  .suite .mast > button.mobile { display: inline-flex; }
+  .suite .mast .logout { display: none; }
+  .suite .mast > button,
+  .suite .mast .settings-btn,
+  .suite .mast [aria-haspopup="menu"],
+  .suite .share-home { height: 38px; }
+  .suite .theme-picker { height: 38px; padding: 0 7px; }
+  .suite .mast .search,
+  .suite .mast .title { height: 38px; }
+  .suite .doc-tools button[aria-label] { width: 36px; height: 36px; }
+  .suite .doc-tools button:not([aria-label]) { height: 36px; }
+}
