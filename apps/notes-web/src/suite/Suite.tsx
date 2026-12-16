@@ -698,7 +698,6 @@ export default function Suite(props: Props) {
           (i.source !== "drive" || usedIn(i).length > 0) &&
           (!source || i.source === source || usedIn(i).some((v) => v.app === source))
         );
-      if (app === "drive" && view === "My files" && !search && isFile(i) && i.source !== "drive") return false;
       if (view === "Starred") return d.star;
       return (
         app !== "drive" ||
