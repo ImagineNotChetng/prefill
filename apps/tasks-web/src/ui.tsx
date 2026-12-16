@@ -1,4 +1,4 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { BASE } from "./base";
 
 /** The standard loading mark: a small animated dither. Colour follows the text around it. */
@@ -34,21 +34,34 @@ export function Logo({ tagClass = "" }: { tagClass?: string }) {
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode };
 
-export function Field({ label, hint, className = "", ...input }: FieldProps) {
+export function Field({ label, hint, className = "", type, ...input }: FieldProps) {
   const id = useId();
+  const [show, setShow] = useState(false);
+  const password = type === "password";
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium">
         {label}
       </label>
       {/* 1px border drawn as a notched wrapper: it turns black on focus. */}
-      <div className="notch bg-hair p-[1px] transition-colors duration-100 focus-within:bg-ink">
+      <div className="notch relative bg-hair p-[1px] transition-colors duration-100 focus-within:bg-ink">
         <input
           id={id}
+          type={password ? (show ? "text" : "password") : type}
           aria-describedby={hint ? `${id}-hint` : undefined}
           {...input}
-          className="notch h-11 w-full bg-paper px-4 text-[15px] outline-none placeholder:text-muted/70 disabled:opacity-60"
+          className={`notch h-11 w-full bg-paper px-4 text-[15px] outline-none placeholder:text-muted/70 disabled:opacity-60 ${password ? "pr-16" : ""}`}
         />
+        {password && (
+          <button
+            type="button"
+            onClick={() => setShow((v) => !v)}
+            aria-label={show ? "Hide password" : "Show password"}
+            className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11.5px] text-muted hover:text-ink"
+          >
+            {show ? "Hide" : "Show"}
+          </button>
+        )}
       </div>
       {hint && (
         <p id={`${id}-hint`} className="mt-1.5 text-[12.5px] leading-[1.5] text-muted">
