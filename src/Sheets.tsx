@@ -44,7 +44,7 @@ function palette() {
 }
 
 // Keep the canvas and its editing state stable across autosaves and usage updates.
-const Canvas = memo(function Canvas({ model }: { model: Model }) {
+const Canvas = memo(function Canvas({ model, canEdit = true }: { model: Model; canEdit?: boolean }) {
   const [root, mount] = useState<HTMLDivElement | null>(null);
   const [theme, setTheme] = useState(palette);
   useEffect(() => {
@@ -54,7 +54,7 @@ const Canvas = memo(function Canvas({ model }: { model: Model }) {
   }, []);
   return (
     <div ref={mount} className="sheet-canvas">
-      {root && <IronCalc model={model} rootContainer={root} themeVariables={theme} />}
+      {root && <IronCalc model={model} rootContainer={root} themeVariables={theme} canEdit={canEdit} />}
     </div>
   );
 });
@@ -185,6 +185,73 @@ export default function Sheets({
           Export values · CSV
         </button>
       </div>
+    </>
+  );
+}
+
+/** Read-only viewer for a shared spreadsheet link. */
+export function SheetsView({ data }: { data: WorkbookData & { name: string } }) {
+  const [model, setModel] = useState<Model>();
+  const [error, fail] = useState("");
+  useEffect(() => {
+    let closed = false;
+    let book: Model | undefined;
+    void initialize()
+      .then(() => init())
+      .then(() => {
+        if (closed) return;
+        book = openWorkbook(data);
+        book.flushSendQueue();
+        setModel(book);
+      })
+      .catch(() => fail("Could not open this workbook."));
+    return () => {
+      closed = true;
+      book?.free();
+    };
+  }, []);
+  if (!model) return <p role="status">{error || "Opening spreadsheet…"}</p>;
+  function exportFile(format: "xlsx" | "csv") {
+    if (!model) return;
+    try {
+      if (format === "xlsx") {
+        download(
+          data.name + ".xlsx",
+          new Blob([new Uint8Array(model.toXlsx())], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          }),
+        );
+      } else {
+        const sheet = model.getSelectedSheet();
+        download(
+          model.getWorksheetsProperties()[sheet].name + ".csv",
+          new Blob([csv(sheetValues(model, sheet))], { type: "text/csv" }),
+        );
+      }
+    } catch {
+      fail("Could not export this workbook.");
+    }
+  }
+  return (
+    <>
+      {error && (
+        <div role="alert">
+          {error}{" "}
+          <button type="button" onClick={() => fail("")}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      <div className="tools sheet-actions sheet-view-actions">
+        <span className="view-badge">Read only</span>
+        <button type="button" onClick={() => exportFile("xlsx")}>
+          Download XLSX
+        </button>
+        <button type="button" onClick={() => exportFile("csv")}>
+          Download values · CSV
+        </button>
+      </div>
+      <Canvas model={model} canEdit={false} />
     </>
   );
 }
