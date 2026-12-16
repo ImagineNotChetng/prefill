@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from "react";
 import { AppMenu, AppGlyph } from "../AppMenu";
-import { Icon } from "../icons";
+import { Icon, type IconName } from "../icons";
 import { THEMES, setTheme, useTheme, type ThemeId } from "../theme";
 import { APP_ID } from "../base";
 import { switchApp } from "../handoff";
@@ -77,6 +77,80 @@ function Modal({ children, close }: { children: ReactNode; close: () => void }) 
     </dialog>
   );
 }
+function PromptDialog({
+  title,
+  initial,
+  confirmLabel,
+  onDone,
+}: {
+  title: string;
+  initial: string;
+  confirmLabel: string;
+  onDone: (value: string | null) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+  return (
+    <Modal close={() => onDone(null)}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (value.trim()) onDone(value.trim());
+        }}
+      >
+        <h2>{title}</h2>
+        <input
+          ref={ref}
+          aria-label={title}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              onDone(null);
+            }
+          }}
+        />
+        <div className="dialog-actions">
+          <button type="button" onClick={() => onDone(null)}>
+            Cancel
+          </button>
+          <button type="submit" className="solid" disabled={!value.trim()}>
+            {confirmLabel}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+function ConfirmDialog({
+  message,
+  confirmLabel,
+  onDone,
+}: {
+  message: string;
+  confirmLabel: string;
+  onDone: (ok: boolean) => void;
+}) {
+  return (
+    <Modal close={() => onDone(false)}>
+      <h2>Are you sure?</h2>
+      <p>{message}</p>
+      <div className="dialog-actions">
+        <button type="button" onClick={() => onDone(false)}>
+          Cancel
+        </button>
+        <button type="button" className="solid danger" onClick={() => onDone(true)}>
+          {confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  );
+}
 function Media({ item }: { item: Item }) {
   const [url, set] = useState(""),
     [error, fail] = useState(false);
@@ -151,6 +225,26 @@ export default function Suite(props: Props) {
     [menu, toggle] = useState(false);
   const [uploads, setUploads] = useState<string[]>([]),
     [transferring, busy] = useState(false);
+  type DialogRequest =
+    | { kind: "prompt"; title: string; initial: string; confirmLabel: string; resolve: (value: string | null) => void }
+    | { kind: "confirm"; message: string; confirmLabel: string; resolve: (ok: boolean) => void };
+  const [dialog, setDialog] = useState<DialogRequest | null>(null);
+  const ask = (title: string, initial = "", confirmLabel = "Save") =>
+    new Promise<string | null>((resolve) => setDialog({ kind: "prompt", title, initial, confirmLabel, resolve }));
+  const askConfirm = (message: string, confirmLabel = "Confirm") =>
+    new Promise<boolean>((resolve) => setDialog({ kind: "confirm", message, confirmLabel, resolve }));
+  const finishDialog = (value: string | boolean | null) => {
+    const current = dialog;
+    setDialog(null);
+    if (!current) return;
+    if (current.kind === "prompt") current.resolve(typeof value === "string" ? value : null);
+    else current.resolve(!!value);
+  };
+  useEffect(() => {
+    if (status !== "Saved") return;
+    const t = setTimeout(() => say(""), 2500);
+    return () => clearTimeout(t);
+  }, [status]);
   async function checkUploads() {
     setUploads((await local.keys(prefix(me.user.id))).map(String));
   }
@@ -268,7 +362,7 @@ export default function Suite(props: Props) {
     if (raw) {
       const [draft] = await vault.openRecords([{ id: item.id, ciphertext: raw }]);
       const saved = draft as { data: Data; version: number } | null;
-      if (saved && confirm("Recover the unsaved local draft?")) {
+      if (saved && (await askConfirm("Recover the unsaved local draft?", "Recover"))) {
         if (saved.version !== item.version) {
           download("unsaved-draft.json", new Blob([JSON.stringify(saved.data)]));
           fail("Another device saved changes. Your draft was exported separately.");
@@ -335,7 +429,7 @@ export default function Suite(props: Props) {
     const name =
       f?.name.replace(/\.[^.]+$/, "") ??
       (type === "folder"
-        ? prompt("Folder name")?.trim()
+        ? (await ask("New folder", "", "Create"))?.trim()
         : type === "docs"
           ? "Untitled document"
           : "Untitled spreadsheet");
@@ -403,12 +497,13 @@ export default function Suite(props: Props) {
     const names = usedIn(i);
     if (
       !i.data.driveTrash &&
-      !confirm(
+      !(await askConfirm(
         "Move " +
           i.data.name +
           " to Trash everywhere? " +
           (names.length ? "Used in " + names.map((l) => l.name).join(", ") : ""),
-      )
+        "Move to Trash",
+      ))
     )
       return;
     await save({ ...i, data: { ...i.data, driveTrash: i.data.driveTrash ? undefined : Date.now() } });
@@ -437,6 +532,7 @@ export default function Suite(props: Props) {
           (i.source !== "drive" || usedIn(i).length > 0) &&
           (!source || i.source === source || usedIn(i).some((v) => v.app === source))
         );
+      if (app === "drive" && view === "My files" && !search && isFile(i) && i.source !== "drive") return false;
       if (view === "Starred") return d.star;
       return (
         app !== "drive" ||
@@ -555,12 +651,14 @@ export default function Suite(props: Props) {
           {pending.current && (
             <button
               onClick={() => {
-                if (confirm("Discard local edits and load the saved item?")) {
-                  const draft = pending.current;
-                  pending.current = null;
-                  clearTimeout(timer.current);
-                  if (draft) void local.remove(key + draft.id).then(() => location.reload());
-                }
+                void (async () => {
+                  if (await askConfirm("Discard local edits and load the saved item?", "Discard")) {
+                    const draft = pending.current;
+                    pending.current = null;
+                    clearTimeout(timer.current);
+                    if (draft) void local.remove(key + draft.id).then(() => location.reload());
+                  }
+                })();
               }}
             >
               Discard local edits
@@ -684,12 +782,22 @@ export default function Suite(props: Props) {
               <button onClick={trigger}>↑ Import {app === "docs" ? "Markdown" : "CSV or XLSX"}</button>
             )}
             <nav>
-              {(app === "drive"
-                ? ["My files", "Attachments", "Recent", "Starred", "Trash"]
-                : ["My files", "Recent", "Starred", "Trash"]
-              ).map((v, i) => (
+              {((app === "drive"
+                ? [
+                    ["My files", "file"],
+                    ["Attachments", "archive"],
+                    ["Recent", "undo"],
+                    ["Starred", "pin"],
+                    ["Trash", "trash"],
+                  ]
+                : [
+                    ["My files", "file"],
+                    ["Recent", "undo"],
+                    ["Starred", "pin"],
+                    ["Trash", "trash"],
+                  ]) as [string, IconName][]).map(([v, icon]) => (
                 <button key={v} data-on={view === v && !folder} onClick={() => home("", v)}>
-                  <span>{["▤", "↳", "◷", "☆", "⌫"][app !== "drive" && i ? i + 1 : i]}</span>
+                  <Icon name={icon} />
                   {v}
                 </button>
               ))}
@@ -699,7 +807,7 @@ export default function Suite(props: Props) {
                 <small>FOLDERS</small>
                 {folders.map((f) => (
                   <button key={f.id} data-on={folder === f.id} onClick={() => home(f.id)}>
-                    └{" "}
+                    <Icon name="folder" />
                     {parents(f.id)
                       .map((p) => p.data.name)
                       .join(" / ")}
@@ -827,7 +935,8 @@ export default function Suite(props: Props) {
           <small>
             {file.source} · {formatBytes(file.data.size ?? 0)}
           </small>
-          {error && <p>{error}</p>}
+          {error && <p role="alert">{error}</p>}
+          {isFile(file) && !file.data.driveTrash && <Media item={file} />}
           {!!usedIn(file).length && (
             <p>
               Used in{" "}
@@ -843,72 +952,18 @@ export default function Suite(props: Props) {
               ))}
             </p>
           )}
-          {file.data.driveTrash ? (
-            <>
-              <button onClick={() => act(() => trash(file))}>Restore</button>
-              <button
-                onClick={() =>
-                  act(async () => {
-                    if (confirm("Permanently delete " + file.data.name + " everywhere?")) {
-                      await remove(file);
-                      generation.current++;
-                      list((old) => old.filter((i) => i.id !== file.id));
-                      close();
-                      await usage();
-                    }
-                  })
-                }
-              >
-                Delete permanently
-              </button>
-            </>
-          ) : (
-            <>
-              {file.data.type === "folder" && (
-                <button onClick={() => act(() => exportFolder(items, file.id, say))}>Export folder</button>
-              )}
-              {isFile(file) && /\.(md|txt|csv|xlsx)$/i.test(file.data.name) && (
-                <button
-                  onClick={() =>
-                    act(async () => {
-                      const data = await bytes(file);
-                      if (data.length > 10 * 1024 * 1024) throw Error("Import limit is 10 MB.");
-                      await create(
-                        /\.(csv|xlsx)$/i.test(file.data.name) ? "sheets" : "docs",
-                        new File([data as BlobPart], file.data.name),
-                      );
-                    })
-                  }
-                >
-                  Open as a copy in {/\.(csv|xlsx)$/i.test(file.data.name) ? "Sheets" : "Docs"}
+          <div className="dialog-actions">
+            {file.data.driveTrash ? (
+              <>
+                <button type="button" onClick={() => act(() => trash(file))}>
+                  Restore
                 </button>
-              )}
-              {isFile(file) && (
-                <>
-                  <Media item={file} />
-                  <button
-                    onClick={() =>
-                      act(async () => download(file.data.name, new Blob([(await bytes(file)) as BlobPart])))
-                    }
-                  >
-                    Download
-                  </button>
-                </>
-              )}
-              <button
-                onClick={() => {
-                  const name = prompt("Rename", file.data.name)?.trim();
-                  if (name) act(() => save({ ...file, data: { ...file.data, name } }));
-                }}
-              >
-                Rename
-              </button>
-              <button onClick={() => moving(!move)}>Move</button>
-              {used > limit && (
                 <button
+                  type="button"
+                  className="danger"
                   onClick={() =>
                     act(async () => {
-                      if (confirm("Permanently delete " + file.data.name + " to free space? This cannot be undone.")) {
+                      if (await askConfirm("Permanently delete " + file.data.name + " everywhere? This cannot be undone.", "Delete permanently")) {
                         await remove(file);
                         generation.current++;
                         list((old) => old.filter((i) => i.id !== file.id));
@@ -920,33 +975,111 @@ export default function Suite(props: Props) {
                 >
                   Delete permanently
                 </button>
-              )}
-              <button onClick={() => act(() => trash(file))}>
-                {isFile(file) ? "Delete everywhere" : "Move to Trash"}
-              </button>
-              {move &&
-                ["", ...folders.map((f) => f.id)]
-                  .filter((id) => !parents(id).some((i) => i.id === file.id))
-                  .map((id) => (
-                    <button
-                      key={id}
-                      className="choice"
-                      onClick={() =>
-                        act(async () => {
-                          await save({ ...file, data: { ...file.data, parent: id } });
+              </>
+            ) : (
+              <>
+                {file.data.type === "folder" && (
+                  <button type="button" onClick={() => act(() => exportFolder(items, file.id, say))}>
+                    Export folder
+                  </button>
+                )}
+                {isFile(file) && /\.(md|txt|csv|xlsx)$/i.test(file.data.name) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      act(async () => {
+                        const data = await bytes(file);
+                        if (data.length > 10 * 1024 * 1024) throw Error("Import limit is 10 MB.");
+                        await create(
+                          /\.(csv|xlsx)$/i.test(file.data.name) ? "sheets" : "docs",
+                          new File([data as BlobPart], file.data.name),
+                        );
+                      })
+                    }
+                  >
+                    Open as a copy in {/\.(csv|xlsx)$/i.test(file.data.name) ? "Sheets" : "Docs"}
+                  </button>
+                )}
+                {isFile(file) && (
+                  <button
+                    type="button"
+                    onClick={() => act(async () => download(file.data.name, new Blob([(await bytes(file)) as BlobPart])))}
+                  >
+                    Download
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void (async () => {
+                      const name = (await ask("Rename", file.data.name, "Rename"))?.trim();
+                      if (name) act(() => save({ ...file, data: { ...file.data, name } }));
+                    })();
+                  }}
+                >
+                  Rename
+                </button>
+                <button type="button" onClick={() => moving(!move)}>
+                  Move
+                </button>
+                {used > limit && (
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() =>
+                      act(async () => {
+                        if (
+                          await askConfirm(
+                            "Permanently delete " + file.data.name + " to free space? This cannot be undone.",
+                            "Delete permanently",
+                          )
+                        ) {
+                          await remove(file);
+                          generation.current++;
+                          list((old) => old.filter((i) => i.id !== file.id));
                           close();
-                        })
-                      }
-                    >
-                      My files /{" "}
-                      {parents(id)
-                        .map((i) => i.data.name)
-                        .join(" / ")}
-                    </button>
-                  ))}
-            </>
-          )}
+                          await usage();
+                        }
+                      })
+                    }
+                  >
+                    Delete permanently
+                  </button>
+                )}
+                <button type="button" className="danger" onClick={() => act(() => trash(file))}>
+                  {isFile(file) ? "Delete everywhere" : "Move to Trash"}
+                </button>
+                {move &&
+                  ["", ...folders.map((f) => f.id)]
+                    .filter((id) => !parents(id).some((i) => i.id === file.id))
+                    .map((id) => (
+                      <button
+                        type="button"
+                        key={id}
+                        className="choice"
+                        onClick={() =>
+                          act(async () => {
+                            await save({ ...file, data: { ...file.data, parent: id } });
+                            close();
+                          })
+                        }
+                      >
+                        My files /{" "}
+                        {parents(id)
+                          .map((i) => i.data.name)
+                          .join(" / ")}
+                      </button>
+                    ))}
+              </>
+            )}
+          </div>
         </Modal>
+      )}
+      {dialog?.kind === "prompt" && (
+        <PromptDialog title={dialog.title} initial={dialog.initial} confirmLabel={dialog.confirmLabel} onDone={finishDialog} />
+      )}
+      {dialog?.kind === "confirm" && (
+        <ConfirmDialog message={dialog.message} confirmLabel={dialog.confirmLabel} onDone={finishDialog} />
       )}
     </main>
   );
