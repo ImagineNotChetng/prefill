@@ -81,7 +81,7 @@ export const PRODUCT: {
     ],
     [
       "Do I need a separate account for each app?",
-      "No. One prefill account works in Notes, Journal and Tasks."
+      "No. One prefill account works in Notes, Journal, Tasks, Drive, Docs and Sheets."
     ],
     [
       "What if I forget my password?",
