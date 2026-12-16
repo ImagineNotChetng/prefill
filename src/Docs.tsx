@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import { TableKit } from "@tiptap/extension-table";
@@ -183,6 +183,39 @@ export function Docs({ data, change }: { data: Data; change: (data: Data) => voi
             <small>{editor.getText().trim().split(/\s+/).filter(Boolean).length} words</small>
           </aside>
         )}
+        <article>
+          <EditorContent editor={editor} />
+        </article>
+      </section>
+    </>
+  );
+}
+
+/** Read-only renderer for a shared document link. */
+export function DocsView({ data }: { data: { name: string; document?: JSONContent; body?: string } }) {
+  const editor = useEditor({
+    extensions,
+    editable: false,
+    content: data.document ?? data.body ?? "",
+    contentType: data.document ? "json" : "markdown",
+    editorProps: { attributes: { class: "page-body", "aria-label": "Document body" } },
+  });
+  if (!editor) return null;
+  return (
+    <>
+      <div className="tools doc-tools doc-view-tools" role="group" aria-label="Read-only document actions">
+        <span className="view-badge">Read only</span>
+        <button
+          type="button"
+          onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}
+        >
+          Download Markdown
+        </button>
+        <button type="button" onClick={() => window.print()}>
+          Print / PDF
+        </button>
+      </div>
+      <section className="paperdesk">
         <article>
           <h1>{data.name}</h1>
           <EditorContent editor={editor} />
