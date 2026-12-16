@@ -111,7 +111,7 @@ export function AppMenu({ current, children }: { current: AppId; /** Extra brand
         aria-expanded={open}
         title="Switch app"
         onClick={() => setOpen((v) => !v)}
-        className={`-ml-1 flex h-7 items-center gap-1.5 px-1.5 text-[14px] font-semibold tracking-tight pointer-coarse:h-10 ${open ? "bg-ink text-paper" : "hover:bg-hair/60"}`}
+        className={`-ml-1 flex h-8 items-center gap-1.5 px-1.5 text-[14px] font-semibold tracking-tight pointer-coarse:h-10 ${open ? "bg-ink text-paper" : "hover:bg-hair/60"}`}
       >
         {children}
         {NAME[current]}

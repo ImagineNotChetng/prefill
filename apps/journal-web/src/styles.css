@@ -631,7 +631,7 @@ html[data-motion="off"] :is(.enter, .enter-fade) { animation: none !important; }
 .dialog-body .choice:hover, .action:hover { background: var(--color-hair); }
 .action {
   display: inline-flex; justify-content: center; align-items: center; gap: .35rem;
-  min-height: 34px; padding: .25rem .65rem; border: 1px solid var(--color-hair);
+  min-height: 32px; padding: .25rem .65rem; border: 1px solid var(--color-hair);
   font-size: 13px; white-space: nowrap;
 }
 .action[aria-pressed=true], .action.primary { color: var(--color-paper); background: var(--color-ink); }

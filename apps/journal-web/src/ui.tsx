@@ -51,7 +51,7 @@ export function IconBtn({ icon, label, pressed, className = "", ...rest }: Butto
       title={label}
       aria-pressed={pressed}
       {...rest}
-      className={`flex size-7 shrink-0 items-center justify-center disabled:cursor-default disabled:opacity-35 pointer-coarse:size-10 ${pressed ? "bg-ink text-paper" : "text-muted enabled:hover:bg-hair/60 enabled:hover:text-ink"} ${className}`}
+      className={`flex size-8 shrink-0 items-center justify-center disabled:cursor-default disabled:opacity-35 pointer-coarse:size-10 ${pressed ? "bg-ink text-paper" : "text-muted enabled:hover:bg-hair/60 enabled:hover:text-ink"} ${className}`}
     >
       <Icon name={icon} />
     </button>

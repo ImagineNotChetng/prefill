@@ -74,13 +74,13 @@ export function Sidebar({
     const name = journalTitle(j.data);
     return (
       <li key={j.id}>
-        <div className="group flex h-7 items-center pr-1 hover:bg-hair/50 pointer-coarse:h-10">
+        <div className="group flex h-8 items-center pr-1 hover:bg-hair/50 pointer-coarse:h-10">
           <button
             type="button"
             aria-expanded={open}
             aria-label={`${open ? "Hide" : "Show"} the days in ${name}`}
             onClick={() => setToggled((t) => ({ ...t, [j.id]: !open }))}
-            className="flex h-full w-7 shrink-0 items-center justify-center text-muted"
+            className="flex h-full w-8 shrink-0 items-center justify-center text-muted"
           >
             <Icon name={open ? "chevron-down" : "chevron-right"} />
           </button>
@@ -104,7 +104,7 @@ export function Sidebar({
                 <span className="truncate opacity-60">{firstLine(byDay.get(day)!.data.body, 60)}</span>
               </Row>
             ))}
-            {days.length === 0 && <li className="flex h-7 items-center pl-9 text-[13px] text-muted">No pages yet</li>}
+            {days.length === 0 && <li className="flex h-8 items-center pl-9 text-[13px] text-muted">No pages yet</li>}
             {days.length > RECENT && (
               <Row active={false} onClick={() => onBrowse(j.id)}>
                 <span className="text-muted">{days.length - RECENT} older days</span>
@@ -166,7 +166,7 @@ export function Sidebar({
               type="button"
               aria-expanded={shelfOpen}
               onClick={() => setShelfOpen((v) => !v)}
-              className="mt-4 flex h-7 w-full items-center gap-1.5 pl-1.5 text-left text-[12px] font-medium text-muted hover:text-ink"
+              className="mt-4 flex h-8 w-full items-center gap-1.5 pl-1.5 text-left text-[12px] font-medium text-muted hover:text-ink"
             >
               <Icon name={shelfOpen ? "chevron-down" : "chevron-right"} />
               Shelf
@@ -203,7 +203,7 @@ export function Sidebar({
   );
 }
 
-const Heading = ({ children }: { children: ReactNode }) => <h2 className="mt-4 flex h-7 items-center pl-2.5 text-[12px] font-medium text-muted">{children}</h2>;
+const Heading = ({ children }: { children: ReactNode }) => <h2 className="mt-4 flex h-8 items-center pl-2.5 text-[12px] font-medium text-muted">{children}</h2>;
 
 function Nav({ icon, label, hint, active = false, onClick }: { icon: IconName; label: string; hint?: string; active?: boolean; onClick: () => void }) {
   return (
@@ -211,7 +211,7 @@ function Nav({ icon, label, hint, active = false, onClick }: { icon: IconName; l
       type="button"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      className={`flex h-7 w-full items-center gap-2 px-2.5 text-left text-[13.5px] pointer-coarse:h-10 pointer-coarse:text-[15px] ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
+      className={`flex h-8 w-full items-center gap-2 px-2.5 text-left text-[13.5px] pointer-coarse:h-10 pointer-coarse:text-[15px] ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
     >
       <Icon name={icon} />
       <span className="flex-1">{label}</span>
@@ -227,7 +227,7 @@ function Row({ active, onClick, children }: { active: boolean; onClick: () => vo
         type="button"
         aria-current={active ? "page" : undefined}
         onClick={onClick}
-        className={`flex h-7 w-full items-center gap-2 pr-2 pl-9 text-left text-[13px] whitespace-nowrap pointer-coarse:h-10 pointer-coarse:text-[15px] ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
+        className={`flex h-8 w-full items-center gap-2 pr-2 pl-9 text-left text-[13px] whitespace-nowrap pointer-coarse:h-10 pointer-coarse:text-[15px] ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
       >
         {children}
       </button>

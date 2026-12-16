@@ -277,8 +277,8 @@ export function Editor({
             <IconBtn icon="sidebar" label="Show the sidebar (Alt B)" onClick={onToggleSidebar} />
           </span>
         )}
-        <p className="flex min-w-0 flex-1 items-center gap-1.5 pl-1 text-[13px] whitespace-nowrap">
-          <button type="button" onClick={onDetails} title="Journal details" className="min-w-0 truncate text-muted hover:text-ink">
+        <p className="flex h-8 min-w-0 flex-1 items-center gap-1.5 pl-1 text-[13px] whitespace-nowrap">
+          <button type="button" onClick={onDetails} title="Journal details" className="flex h-full min-w-0 items-center truncate text-muted hover:text-ink">
             {journalTitle(j)}
           </button>
           <button
@@ -286,7 +286,7 @@ export function Editor({
               setJump(right ?? today);
               setPanel("Go to date");
             }}
-            className="shrink-0 font-medium hover:underline"
+            className="flex h-full shrink-0 items-center font-medium hover:underline"
             aria-label="Go to date"
           >
             {right ? shortDay(right) : "Date"} ▾
@@ -294,7 +294,7 @@ export function Editor({
         </p>
         <IconBtn icon="chevron-left" label="Previous page" disabled={index <= 0} onClick={() => go(index - 1)} />
         <span
-          className="px-1 font-mono text-[12px] whitespace-nowrap text-muted max-lg:hidden"
+          className="flex h-8 items-center px-1 font-mono text-[12px] whitespace-nowrap text-muted max-lg:hidden"
           aria-label={j.pages ? `Page ${number} of ${j.pages}` : `Page ${number}`}
           title={j.pages ? `Page ${number} of ${j.pages}` : `Page ${number}`}
         >
@@ -308,7 +308,7 @@ export function Editor({
           </button>
         )}
         {rightPages[0] && (
-          <button className="h-10 px-2 text-sm" aria-label="Entry options" onClick={() => onEntry(rightPages[0].id)}>
+          <button className="h-8 w-8 text-sm" aria-label="Entry options" onClick={() => onEntry(rightPages[0].id)}>
             {page?.starred ? "★ " : ""}•••
           </button>
         )}
