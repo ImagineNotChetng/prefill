@@ -15,7 +15,7 @@ pnpm test
 pnpm build
 ```
 
-Open [/drive/](http://localhost:5184/drive/). The dev proxy expects Accounts on port 8090, Drive on 8084 and Notes on 8080. Journal and Tasks use their dev servers on 5182 and 5183. Serve the products under a single origin for shared sessions and live theme sync.
+Open [/drive/](http://localhost:5184/drive/). The dev proxy expects Accounts on port 8090, Drive on 8084 and Notes on 8080. Journal, Tasks, Notes, Docs and Sheets use their dev servers on 5182, 5183, 5181, 5185 and 5186; run them all to switch apps without leaving the single origin.
 
 `platform.mjs` extracts the pinned shared web source from a sibling checkout or fetches the commit from GitHub on first use. Product files in `src/` replace the corresponding suite modules at build time. Edit those files directly. The generated `.platform/` directory is disposable. The production output is `dist/`, served under `/drive/` with the API proxied separately.
 
