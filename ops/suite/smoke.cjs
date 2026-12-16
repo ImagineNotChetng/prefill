@@ -57,6 +57,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     if (process.env.SCREENSHOT_DIR) await p.screenshot({ path: process.env.SCREENSHOT_DIR + "/docs-page.png" });
     await click("Share");
     await p.waitForSelector("dialog .share-dialog");
+    await click("Anyone with the link");
     await click("Create view-only link");
     await p.waitForSelector('dialog input[aria-label="Share link"]');
     const shareLink = await p.locator('dialog input[aria-label="Share link"]').inputValue();

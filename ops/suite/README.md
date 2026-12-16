@@ -44,22 +44,29 @@ The browser test uses Playwright. Set PLAYWRIGHT_MODULE to its installed directo
 ## View-only sharing
 
 Drive files, Docs documents and Sheets spreadsheets have a Share action that creates a read-only
-snapshot link. There are two access modes:
+snapshot link. The dialog has three access modes and the owner can change between them at any time:
 
+- **Only me** — sharing is off and the server copy is deleted. If sharing is turned on again later it
+  creates a brand-new token and key, so old links never come back to life.
 - **Anyone with the link** — no account needed. The per-share encryption key is carried in the URL
   fragment after `#k=`, so the server and proxies never see it. The viewer page fetches the
   encrypted snapshot and decrypts it in the browser.
 - **Only people I add** — the owner adds recipient emails; Accounts resolves each exact email to the
-  recipient's public sharing key (`POST /api/account/lookup`) and the browser seals the share key to
-  that key. The recipient must sign in to that prefill account to receive the wrapped key and view
-  the item. Non-recipients get a private message even when signed in.
+  recipient's public sharing key (`POST /api/account/lookup`, verified accounts only) and the browser
+  seals the share key to that key. The recipient must sign in to that prefill account to receive the
+  wrapped key and view the item. Non-recipients get a private message even when signed in.
+
+Switching between **Anyone with the link** and **Only people I add** rotates the share token and
+re-encrypts the snapshot under the same share key, so links copied under the old mode stop working
+immediately while existing account grants keep working on the new link. Removing a person blocks
+their future opens; it does not rotate the share key for people who already viewed the item, so use
+**Only me** and create a fresh link when full revocation is needed.
 
 Viewers can read the item and download a copy (Markdown / Print PDF for Docs, XLSX / CSV for Sheets,
 the original bytes for Drive files), but cannot edit it, rename it, or see the owner's other files.
 Folders and files above 25 MiB cannot be shared yet, and shared Docs/Sheets include their content
 but not their Drive attachments. The link is a snapshot: the owner clicks **Update shared view**
-after editing to refresh what viewers see. **Stop sharing** deletes the server copy; anyone who
-already downloaded a copy keeps it.
+after editing to refresh what viewers see. Anyone who already downloaded a copy keeps it.
 
 Implementation: migration `0014_shares.sql` adds `shares` and `share_grants` to each product schema;
 `shares.rs` exposes `/api/shares*` and `/api/shared/{token}`; the share ciphertext counts toward the
