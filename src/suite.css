@@ -149,10 +149,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  nav span {
-    display: inline-block;
-    width: 28px;
-    font: 16px var(--font-mono);
+  nav button,
+  .folders button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  nav button svg,
+  .folders button svg {
+    flex: none;
+  }
+  nav button {
+    min-height: 32px;
   }
   small,
   .labels {
@@ -260,10 +268,53 @@
     box-shadow: 4px 4px var(--ink);
   }
   dialog::backdrop {
-    background: #17171755;
+    background: #17171766;
   }
   .close {
     float: right;
+    min-height: 32px;
+  }
+  dialog h2 {
+    padding-right: 64px;
+  }
+  dialog input {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    height: 40px;
+    border: var(--line);
+    background: var(--paper);
+    padding: 0 10px;
+    font: 14px var(--font-sans);
+    color: var(--ink);
+  }
+  .dialog-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 14px;
+  }
+  .dialog-actions button,
+  .dialog-actions .choice {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 12px;
+    text-align: left;
+  }
+  .dialog-actions .danger,
+  dialog.danger {
+    color: color-mix(in srgb, var(--ink) 55%, #c62828);
+  }
+  .dialog-actions .solid {
+    justify-content: center;
+    background: var(--ink);
+    color: var(--paper);
+    text-align: center;
+  }
+  .dialog-actions .solid.danger {
+    color: var(--paper);
   }
   dialog img,
   video,
@@ -312,6 +363,43 @@
   .doc-tools button:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+  .doc-tools button[aria-label="Undo"],
+  .doc-tools button[aria-label="Heading 1"],
+  .doc-tools button[aria-label="Bold"],
+  .doc-tools button[aria-label="Bulleted list"],
+  .doc-tools button[aria-label="Link"],
+  .doc-tools button[aria-label="Insert table"] {
+    margin-left: 6px;
+    padding-left: 10px;
+    box-shadow: inset 1px 0 0 var(--color-hair);
+  }
+  .doc-tools button[aria-label="Heading 1"][aria-pressed="true"],
+  .doc-tools button[aria-label="Bold"][aria-pressed="true"],
+  .doc-tools button[aria-label="Link"][aria-pressed="true"] {
+    box-shadow: inset 1px 0 0 var(--color-hair), inset 0 0 0 1px var(--color-hair);
+  }
+  .doc-link-editor {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-bottom: var(--line);
+    background: var(--side);
+    flex: none;
+  }
+  .doc-link-editor input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    padding: 0 8px;
+    font: 13px var(--font-sans);
+    color: var(--ink);
+  }
+  .doc-link-editor button {
+    min-height: 32px;
   }
   .prose-placeholder p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);
@@ -523,5 +611,25 @@
   .suite .sheet-actions button {
     min-height: 34px;
     padding-block: 4px;
+  }
+  .suite .doc-tools {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding: 4px 8px;
+    gap: 2px 4px;
+  }
+  .suite .doc-tools button[aria-label] {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .suite .doc-tools button:not([aria-label]) {
+    min-height: 36px;
+  }
+  .suite nav button {
+    min-height: 40px;
   }
 }
