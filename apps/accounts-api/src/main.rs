@@ -46,6 +46,7 @@ pub struct Limits {
     pub recover_ip: RateLimiter,
     pub recover_email: RateLimiter,
     pub account: RateLimiter,
+    pub lookup: RateLimiter,
 }
 
 impl Limits {
@@ -60,6 +61,7 @@ impl Limits {
             recover_ip: RateLimiter::new(20, TEN_MINUTES),
             recover_email: RateLimiter::new(8, TEN_MINUTES),
             account: RateLimiter::new(5, TEN_MINUTES),
+            lookup: RateLimiter::new(120, TEN_MINUTES),
         }
     }
 }
@@ -145,6 +147,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/api/auth/confirm-email-change", post(account::confirm_email_change))
         .route("/api/account/cleanup", post(internal::preview).get(internal::preview))
         .route("/api/account/me", get(auth::me))
+        .route("/api/account/lookup", post(account::lookup))
         .route("/api/billing", get(billing::info))
         .route("/api/billing/checkout", post(billing::checkout))
         .route("/api/billing/portal", post(billing::portal))

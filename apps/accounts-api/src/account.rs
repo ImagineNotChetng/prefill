@@ -344,3 +344,33 @@ pub async fn confirm_email_change(
     auth::notify(&state, &old, &format!("The email address for your prefill account was changed to {new}"));
     Ok(Json(Done { ok: true }))
 }
+
+/// Resolve an exact email to the account id and public sharing key, for a signed-in owner
+/// adding someone to a share. Never returns the email or any private material.
+#[derive(Deserialize)]
+pub struct LookupRequest {
+    email: String,
+}
+
+#[derive(Serialize)]
+pub struct LookupResponse {
+    id: Uuid,
+    public_key: String,
+}
+
+pub async fn lookup(State(state): State<AppState>, headers: HeaderMap, Json(req): Json<LookupRequest>) -> Result<Json<LookupResponse>, ApiError> {
+    let user = auth::session_user(&state, &headers).await?;
+    if !state.limits.lookup.allow(&user.id.to_string()) {
+        return Err(ApiError::RATE_LIMITED);
+    }
+    let email = normalize_email(&req.email).ok_or(ApiError(StatusCode::BAD_REQUEST, "invalid_email"))?;
+    let row: Option<(Uuid, Vec<u8>)> = sqlx::query_as("SELECT id, public_key FROM users WHERE email = $1")
+        .bind(&email)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(auth::db_error)?;
+    let Some((id, public_key)) = row else {
+        return Err(ApiError(StatusCode::NOT_FOUND, "account_not_found"));
+    };
+    Ok(Json(LookupResponse { id, public_key: b64_encode(&public_key) }))
+}
