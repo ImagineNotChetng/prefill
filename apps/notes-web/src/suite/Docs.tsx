@@ -184,7 +184,6 @@ export function Docs({ data, change }: { data: Data; change: (data: Data) => voi
           </aside>
         )}
         <article>
-          <h1>{data.name}</h1>
           <EditorContent editor={editor} />
         </article>
       </section>

@@ -96,16 +96,22 @@ export async function maxFileBytes(): Promise<number> {
  * Encrypt a file here, reserve room, and put it in the bucket. The file's bytes never leave
  * the browser unencrypted. Throws an ApiError (storage_full, network…) for the caller to show.
  */
-export async function uploadFile(id: string, f: File): Promise<void> {
+export async function uploadFile(id: string, f: File, onProgress?: (fraction: number) => void): Promise<void> {
   const sealed = await vault.sealBlob(id, new Uint8Array(await f.arrayBuffer()));
   const { url } = await api.reserveBlob(id, sealed.length);
-  let res: Response;
-  try {
-    res = await fetch(url, { method: "PUT", body: sealed as BlobPart });
-  } catch {
-    throw new ApiError("network", 0);
-  }
-  if (!res.ok) throw new ApiError("upload_incomplete", res.status);
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress?.(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new ApiError("upload_incomplete", xhr.status));
+    };
+    xhr.onerror = () => reject(new ApiError("network", 0));
+    xhr.send(sealed as unknown as XMLHttpRequestBodyInit);
+  });
   await api.commitBlob(id);
   urls.delete(id);
 }

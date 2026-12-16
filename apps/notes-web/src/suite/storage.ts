@@ -135,7 +135,12 @@ export async function bytes({ source, id, data }: Item) {
   if (!plain) throw Error("Could not decrypt this file.");
   return plain;
 }
-export async function upload(file: File, parent: string, user: string, progress: (s: string) => void) {
+export async function upload(
+  file: File,
+  parent: string,
+  user: string,
+  progress: (s: string, fraction?: number) => void,
+) {
   const id = crypto.randomUUID();
   const limit = await maxFileBytes();
   if (!file.size || file.size > limit) throw Error("Choose a nonempty file up to " + limit / 1024 / 1024 + " MB.");
@@ -151,7 +156,13 @@ export async function upload(file: File, parent: string, user: string, progress:
     await local.put(key, { id, sealed, metadata: await vault.sealRecord(id, item.data), started: Date.now() });
     return resume(key, progress);
   }
-  if (external) await uploadFile(id, file);
+  if (external) {
+    progress("Uploading " + file.name, 0);
+    await uploadFile(id, file, (f) =>
+      progress("Uploading " + file.name + " · " + Math.round(f * 100) + "%", f),
+    );
+    progress("Saving " + file.name);
+  }
   try {
     item.version = (await write(item)).version;
   } catch (e) {
@@ -164,7 +175,7 @@ export async function upload(file: File, parent: string, user: string, progress:
 const PART = 8 * 1024 * 1024;
 export const prefix = (user: string) => "upload:" + user + ":";
 type Pending = { id: string; sealed: Uint8Array; metadata: string; started: number };
-export async function resume(key: string, progress: (s: string) => void) {
+export async function resume(key: string, progress: (s: string, fraction?: number) => void) {
   const pending = await local.get<Pending>(key);
   if (!pending) throw Error("Upload no longer pending.");
   const { id, sealed, metadata } = pending;
@@ -180,7 +191,10 @@ export async function resume(key: string, progress: (s: string) => void) {
     const upload = urls.length ? new URL(urls[0]).searchParams.get("uploadId") : "";
     const tags = saved?.upload === upload && saved ? saved.tags : [];
     for (let i = tags.length; i < urls.length; i++) {
-      progress("Uploading " + item.data.name + " · " + (i + 1) + "/" + urls.length);
+      progress(
+        "Uploading " + item.data.name + " · " + (i + 1) + "/" + urls.length,
+        (i + 0.5) / urls.length,
+      );
       const res = await fetch(urls[i], { method: "PUT", body: sealed.slice(i * PART, (i + 1) * PART) });
       const tag = res.headers.get("etag");
       if (!res.ok || !tag) throw Error("Upload interrupted. Check your connection and bucket CORS settings.");

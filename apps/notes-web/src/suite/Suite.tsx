@@ -390,7 +390,12 @@ export default function Suite(props: Props) {
     [menu, toggle] = useState(false),
     [settings, setSettings] = useState(false);
   const [uploads, setUploads] = useState<string[]>([]),
-    [transferring, busy] = useState(false);
+    [transferring, busy] = useState(false),
+    [uploadPct, setUploadPct] = useState<number | null>(null);
+  const report = (text: string, fraction?: number) => {
+    say(text);
+    setUploadPct(fraction ?? null);
+  };
   type DialogRequest =
     | { kind: "prompt"; title: string; initial: string; confirmLabel: string; resolve: (value: string | null) => void }
     | { kind: "confirm"; message: string; confirmLabel: string; resolve: (ok: boolean) => void };
@@ -639,7 +644,7 @@ export default function Suite(props: Props) {
           say("");
           return;
         }
-        const item = await upload(f, folder, me.user.id, say);
+        const item = await upload(f, folder, me.user.id, report);
         replace(item);
         if (current) attach(item.id);
         await usage();
@@ -647,6 +652,7 @@ export default function Suite(props: Props) {
       say("");
     } finally {
       busy(false);
+      setUploadPct(null);
       await checkUploads();
     }
   }
@@ -803,13 +809,38 @@ export default function Suite(props: Props) {
         <span className="status" aria-live="polite">
           {status}
         </span>
-        {current && <button onClick={() => choose(true)}>＋ Attach</button>}
+        {current && (
+          <button type="button" onClick={() => choose(true)} title="Attach a file from Drive">
+            ＋ <span>Attach</span>
+          </button>
+        )}
         <ThemePicker />
-        <button onClick={() => account(() => setSettings(true))}>Settings</button>
+        <button
+          type="button"
+          className="settings-btn"
+          aria-label="Settings"
+          title="Settings"
+          onClick={() => account(() => setSettings(true))}
+        >
+          <Icon name="settings" />
+          <span className="max-sm:hidden">Settings</span>
+        </button>
         <button className="logout" onClick={() => account(onLogout)}>
           Sign out
         </button>
       </header>
+      {transferring && (
+        <div
+          className="upload-progress"
+          role="progressbar"
+          aria-label={status || "Uploading"}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={uploadPct == null ? undefined : Math.round(uploadPct * 100)}
+        >
+          <i style={uploadPct == null ? undefined : { width: Math.max(4, uploadPct * 100) + "%" }} />
+        </div>
+      )}
       {error && (
         <div role="alert">
           {error} <button onClick={() => (pending.current ? act(flush) : location.reload())}>Retry</button>
@@ -850,13 +881,14 @@ export default function Suite(props: Props) {
               act(async () => {
                 busy(true);
                 try {
-                  const i = await resume(k, say);
+                  const i = await resume(k, report);
                   replace(i);
                   if (current) attach(i.id);
                   say("");
                   await usage();
                 } finally {
                   busy(false);
+                  setUploadPct(null);
                   await checkUploads();
                 }
               })
@@ -944,6 +976,10 @@ export default function Suite(props: Props) {
         <div className="workspace">
           {menu && <button type="button" className="rail-scrim" aria-label="Close menu" onClick={() => toggle(false)} />}
           <aside className={"rail " + (menu ? "expanded" : "")}>
+            <button type="button" className="rail-close mobile" aria-label="Close menu" onClick={() => toggle(false)}>
+              <Icon name="x" />
+              <span>Close</span>
+            </button>
             <button className="solid" onClick={() => (app === "drive" ? trigger() : act(() => create(app)))}>
               {app === "drive" ? "↑  Upload files" : app === "docs" ? "＋  New document" : "＋  New spreadsheet"}
             </button>

@@ -274,6 +274,35 @@
     float: right;
     min-height: 32px;
   }
+  .upload-progress {
+    flex: none;
+    height: 3px;
+    background: var(--color-hair);
+    overflow: hidden;
+  }
+  .upload-progress i {
+    display: block;
+    height: 100%;
+    width: 35%;
+    background: var(--ink);
+    animation: upload-indeterminate 1.2s linear infinite;
+  }
+  .upload-progress i[style] {
+    animation: none;
+    transition: width 0.12s linear;
+  }
+  .settings-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .rail-close {
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    min-height: 36px;
+    text-align: left;
+  }
   dialog h2 {
     padding-right: 64px;
   }
@@ -477,6 +506,9 @@
     .mobile {
       display: block;
     }
+    .rail-close.mobile {
+      display: flex;
+    }
     .theme-picker span,
     .rail,
     .logout,
@@ -631,5 +663,14 @@
   }
   .suite nav button {
     min-height: 40px;
+  }
+}
+
+@keyframes upload-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
   }
 }
