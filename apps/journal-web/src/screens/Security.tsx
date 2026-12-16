@@ -495,15 +495,24 @@ function Devices({ onSignedOut }: { onSignedOut: () => void }) {
     setBusy(null);
   }
 
+  const [showAll, setShowAll] = useState(false);
   const others = list?.filter((s) => !s.current).length ?? 0;
+  const sorted = list ? [...list].sort((a, b) => Number(b.current) - Number(a.current) || new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime()) : [];
+  const visible = showAll ? sorted : sorted.slice(0, 3);
+  const hidden = sorted.length - visible.length;
   return (
     <Card>
       <div className="flex flex-col gap-4 p-6">
         <h2 id="devices" className="scroll-mt-6 text-[17px] font-semibold">Signed-in devices</h2>
         <p className="text-[13.5px] leading-[1.55] text-muted">Where you are logged in. Signing a device out ends its session; it needs your password to get back in.</p>
+        {others > 0 && (
+          <Button type="button" variant="plain" busy={busy === "others"} onClick={() => run("others", api.revokeOtherSessions)}>
+            Sign out all other devices
+          </Button>
+        )}
         {list === null && !error && <p className="text-[13.5px] text-muted">Loading…</p>}
         <ul className="flex flex-col gap-2">
-          {list?.map((s) => (
+          {visible.map((s) => (
             <li key={s.id} className="flex items-center justify-between gap-4 border border-hair p-3">
               <span>
                 <span className="block text-[14px] font-medium">
@@ -518,10 +527,15 @@ function Devices({ onSignedOut }: { onSignedOut: () => void }) {
             </li>
           ))}
         </ul>
-        {others > 0 && (
-          <Button type="button" variant="plain" busy={busy === "others"} onClick={() => run("others", api.revokeOtherSessions)}>
-            Sign out all other devices
-          </Button>
+        {hidden > 0 && (
+          <button type="button" onClick={() => setShowAll(true)} className="self-start font-mono text-[12px] text-muted underline underline-offset-4 hover:text-ink">
+            Show {hidden} more {hidden === 1 ? "session" : "sessions"}
+          </button>
+        )}
+        {showAll && sorted.length > 3 && (
+          <button type="button" onClick={() => setShowAll(false)} className="self-start font-mono text-[12px] text-muted underline underline-offset-4 hover:text-ink">
+            Show fewer
+          </button>
         )}
         <div aria-live="polite">{error && <FormError>{error}</FormError>}</div>
       </div>
