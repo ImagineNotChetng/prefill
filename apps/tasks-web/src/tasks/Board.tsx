@@ -15,8 +15,7 @@ type Drag = { id: string; x: number; y: number; dx: number; dy: number; w: numbe
  * order. Drag a card to move it (on touch, press and hold first), or set its section in details.
  */
 export function Board({
-  open,
-  doneThisWeek,
+  tasks,
   sections,
   ctx,
   onMove,
@@ -26,8 +25,7 @@ export function Board({
   onDuplicate,
   onSchedule,
 }: {
-  open: Entry<Task>[];
-  doneThisWeek: Entry<Task>[];
+  tasks: Entry<Task>[];
   sections: Section[];
   ctx: RowContext;
   /** Puts a task in a section, before the task at `index` among that column's others. */
@@ -38,7 +36,7 @@ export function Board({
   onDuplicate: (id: string) => void;
   onSchedule: (id: string) => void;
 }) {
-  const columns = bySection(open, sections);
+  const columns = bySection(tasks, sections);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   dragRef.current = drag;
@@ -48,7 +46,7 @@ export function Board({
   const moved = useRef(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const selected = open.find((t) => t.id === menu);
+  const selected = tasks.find((t) => t.id === menu);
   const [moving, setMoving] = useState<{ from: string; to: string } | null>(null);
   const action = "block min-h-11 w-full px-4 text-left text-sm hover:bg-paper";
 
@@ -145,7 +143,7 @@ export function Board({
     },
   });
 
-  const dragging = drag && open.find((t) => t.id === drag.id);
+  const dragging = drag && tasks.find((t) => t.id === drag.id);
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
@@ -157,11 +155,13 @@ export function Board({
             : "Drag cards to move them or use ••• for options."}
       </p>
       <div className="-mx-10 flex scroll-px-10 max-lg:scroll-px-6 max-md:scroll-px-4 snap-x snap-mandatory items-start gap-4 overflow-x-auto px-10 pb-4 max-lg:-mx-6 max-lg:px-6 max-md:mx-0 max-md:gap-3 max-md:px-4">
-        {columns.map(({ section, tasks }) => {
+        {columns.map(({ section, tasks: columnTasks }) => {
           const id = section?.id ?? null;
           const over = drag?.over && drag.over.section === id ? drag.over.index : -1;
           let n = 0;
-          const left = minutesLeft(tasks);
+          const left = minutesLeft(columnTasks);
+          const openCount = columnTasks.filter((t) => t.data.done === null).length;
+          const doneCount = columnTasks.length - openCount;
           return (
             <section
               key={id ?? "all"}
@@ -169,7 +169,7 @@ export function Board({
               data-target={moving?.to === id}
               data-col={id ?? ""}
               aria-label={colName(id)}
-              className="flex w-[280px] flex-none snap-start flex-col border border-ink data-[target=true]:outline-2 data-[target=true]:-outline-offset-4 bg-[color-mix(in_srgb,var(--color-ink)_3%,var(--color-paper))] max-md:w-[82vw]"
+              className="flex min-w-[240px] max-w-[320px] flex-1 basis-[260px] snap-start flex-col border border-ink data-[target=true]:outline-2 data-[target=true]:-outline-offset-4 bg-[color-mix(in_srgb,var(--color-ink)_3%,var(--color-paper))] max-md:min-w-[78vw] max-md:max-w-[78vw] max-md:basis-auto max-md:flex-none"
             >
               <div className="flex items-center border-b border-hair px-1 py-1">
                 {id && sections.length > 1 && (
@@ -205,7 +205,13 @@ export function Board({
                   <button title="Rename column" onClick={() => controls.open("rename", id)} className="truncate py-2 hover:underline">
                     {colName(id)}
                   </button>
-                  <span className="font-mono text-xs font-normal text-muted">{tasks.length}</span>
+                  <span
+                    title={`${openCount} open${doneCount ? `, ${doneCount} done` : ""}`}
+                    className="flex items-baseline gap-1 font-mono text-xs font-normal text-muted"
+                  >
+                    {openCount}
+                    {doneCount > 0 && <span className="text-[11px]">+{doneCount} done</span>}
+                  </span>
                 </h2>
                 <button
                   aria-label={"Add task to " + colName(id)}
@@ -218,8 +224,8 @@ export function Board({
               </div>
               {left > 0 && <p className="px-3 pt-2 font-mono text-xs text-muted">{durationLabel(left)} left</p>}
               <ul className="flex min-h-[60px] flex-col gap-2 p-2">
-                {!tasks.length && over < 0 && <li className="border border-dashed border-hair px-2 py-4 text-center text-sm text-muted">Drop a task here</li>}
-                {tasks.map((t) => {
+                {!columnTasks.length && over < 0 && <li className="border border-dashed border-hair px-2 py-4 text-center text-sm text-muted">Drop a task here</li>}
+                {columnTasks.map((t) => {
                   // The card being dragged keeps its place (it holds the pointer) but fades.
                   const mine = t.id === drag?.id;
                   const here = !mine && over === n++;
@@ -242,7 +248,7 @@ export function Board({
                     </li>
                   );
                 })}
-                {over >= 0 && over === tasks.filter((t) => t.id !== drag?.id).length && <DropHere />}
+                {over >= 0 && over === columnTasks.filter((t) => t.id !== drag?.id).length && <DropHere />}
               </ul>
               <button
                 type="button"
@@ -254,24 +260,6 @@ export function Board({
             </section>
           );
         })}
-        {doneThisWeek.length > 0 && (
-          <section aria-label="Done this week" className="flex w-[280px] flex-none snap-start flex-col border border-dashed border-hair max-md:w-[82vw]">
-            <h2 className="flex items-center gap-2 border-b border-hair px-3 py-2.5 text-[13.5px] font-semibold">
-              Done this week <span className="font-mono text-[12px] font-normal text-muted">{doneThisWeek.length}</span>
-            </h2>
-            <ul className="flex flex-col gap-1 p-2">
-              {doneThisWeek.map((t) => (
-                <li key={t.id}>
-                  <button type="button" onClick={() => ctx.onOpen(t.id)} className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-[13.5px]">
-                    <Tick />
-                    <span className="struck min-w-0 flex-1 truncate">{t.data.title || "Untitled"}</span>
-                    {t.data.estimate ? <span className="font-mono text-[11.5px] text-muted">{durationLabel(t.data.estimate).replace(" min", "m")}</span> : null}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </div>
       {selected && (
         <TaskDialog label="Task actions" onClose={() => setMenu(null)}>
@@ -309,12 +297,21 @@ export function Board({
                 className={action}
                 onClick={() => {
                   setMenu(null);
+                  ctx.onToggle(selected.id);
+                }}
+              >
+                {selected.data.done === null ? "Complete task" : "Reopen task"}
+              </button>
+              <button
+                className={action}
+                onClick={() => {
+                  setMenu(null);
                   onSchedule(selected.id);
                 }}
               >
                 Schedule
               </button>
-              {sections.length > 1 && (
+              {sections.length > 0 && (
                 <label className="flex items-center gap-3 px-4 py-2 text-sm">
                   Move to
                   <select
@@ -370,12 +367,14 @@ function DropHere() {
 
 function Card({ task, ctx, lifted, ...rest }: { task: Entry<Task>; ctx: RowContext; lifted?: boolean } & React.HTMLAttributes<HTMLDivElement>) {
   const t = task.data;
-  const late = t.due !== null && t.due < ctx.today;
+  const done = t.done !== null;
+  const late = !done && t.due !== null && t.due < ctx.today;
   const subDone = t.subtasks.filter((s) => s.done).length;
   const selected = ctx.selected === task.id;
   return (
     <div
       data-card={task.id}
+      data-done={done}
       role="button"
       tabIndex={0}
       aria-label={t.title || "Untitled"}
@@ -384,7 +383,7 @@ function Card({ task, ctx, lifted, ...rest }: { task: Entry<Task>; ctx: RowConte
         if (e.key === " ") (e.preventDefault(), ctx.onToggle(task.id));
       }}
       onFocus={() => ctx.onSelect(task.id)}
-      className={`cursor-grab select-none border border-ink bg-card px-3 py-2.5 text-left [-webkit-touch-callout:none] ${lifted ? "shadow-[4px_4px_0_var(--color-ink)]" : "hover:shadow-[2px_2px_0_var(--color-ink)]"} ${selected ? "outline outline-2 outline-offset-1 outline-ink" : ""}`}
+      className={`cursor-grab select-none border border-ink bg-card px-3 py-2.5 text-left [-webkit-touch-callout:none] ${done ? "bg-paper" : ""} ${lifted ? "shadow-[4px_4px_0_var(--color-ink)]" : "hover:shadow-[2px_2px_0_var(--color-ink)]"} ${selected ? "outline outline-2 outline-offset-1 outline-ink" : ""}`}
       {...rest}
     >
       <div className="flex items-start gap-2.5 pr-7">
@@ -392,11 +391,14 @@ function Card({ task, ctx, lifted, ...rest }: { task: Entry<Task>; ctx: RowConte
           type="button"
           data-nodrag
           onKeyDown={(e) => e.stopPropagation()}
-          aria-label={`Complete ${t.title || "task"}`}
+          aria-label={`${done ? "Reopen" : "Complete"} ${t.title || "task"}`}
+          aria-pressed={done}
           className="cb small mt-[2px]"
           onClick={(e) => (e.stopPropagation(), ctx.onToggle(task.id))}
-        />
-        <span className="min-w-0 flex-1 break-words text-[14px] leading-[1.35]">{t.title || "Untitled"}</span>
+        >
+          {done && <Tick />}
+        </button>
+        <span className={`min-w-0 flex-1 break-words text-[14px] leading-[1.35] ${done ? "struck" : ""}`}>{t.title || "Untitled"}</span>
       </div>
       {(t.priority || t.repeat || t.remind !== null || t.tags.length > 0 || t.due || t.subtasks.length > 0 || t.estimate) && (
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-[26px] font-mono text-[11.5px] text-muted">

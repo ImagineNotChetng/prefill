@@ -33,7 +33,7 @@ const NAV: [group: string, items: [id: string, label: string][]][] = [
 ];
 
 const seg =
-  "flex flex-wrap border border-ink [&>button]:h-[30px] [&>button]:border-r [&>button]:border-ink [&>button]:bg-card [&>button]:px-3 [&>button]:font-mono [&>button]:text-[12px] [&>button:last-child]:border-r-0 [&>button[aria-pressed=true]]:bg-ink [&>button[aria-pressed=true]]:text-paper [&>button:disabled]:text-off max-md:[&>button]:h-10";
+  "flex flex-wrap border border-ink [&>button]:h-[30px] [&>button]:border-r [&>button]:border-ink [&>button]:bg-card [&>button]:px-3 [&>button]:font-mono [&>button]:text-[12px] [&>button:last-child]:border-r-0 [&>button[aria-pressed=true]]:bg-ink [&>button[aria-pressed=true]]:text-paper [&>button:disabled]:cursor-not-allowed [&>button:disabled]:text-off [&>button:disabled]:opacity-45 max-md:[&>button]:h-10";
 const sel = "h-8 border border-ink bg-card px-2 font-mono text-[12.5px] max-md:h-10";
 const link = "font-mono text-[12px] underline underline-offset-4";
 
@@ -214,7 +214,12 @@ export function Settings({ store, lists, account, remote, section, onRetag, onCl
           <Tags store={store} onRetag={onRetag} />
           <Appearance />
           <Section id="shortcuts" title="Keyboard shortcuts">
-            <ShortcutGrid />
+            <details className="px-[18px] py-3.5">
+              <summary className="cursor-pointer font-mono text-[12px] text-muted hover:text-ink">Show all shortcuts</summary>
+              <div className="-mx-[18px] -mb-3.5 mt-2 border-t border-hair">
+                <ShortcutGrid />
+              </div>
+            </details>
           </Section>
           <ImportExport store={store} lists={lists} />
         </div>
@@ -408,14 +413,16 @@ function General({ prefs, setPrefs, lists }: PrefProps & { lists: Entry<List>[] 
       <Row title="Read dates in quick add" hint="tomorrow, every mon, 9am, 30m, /list and !1 in the title become the task's details.">
         <Switch on={prefs.sentence} label="Read dates in quick add" onChange={(on) => setPrefs({ sentence: on })} />
       </Row>
-      <Row title="Completed tasks" hint="Move to the Logbook after">
-        <Seg<Prefs["logbookAfter"]>
-          label="Move completed tasks to the Logbook after"
-          value={prefs.logbookAfter}
-          onChange={(v) => setPrefs({ logbookAfter: v })}
+      <Row title="Show completed tasks" hint="Keep finished tasks visible in lists and boards. The Logbook always keeps everything.">
+        <Seg<Prefs["showCompleted"]>
+          label="Show completed tasks"
+          value={prefs.showCompleted}
+          onChange={(v) => setPrefs({ showCompleted: v })}
           options={[
-            ["day", "End of day"],
-            ["now", "Right away"],
+            ["day", "Until end of day"],
+            ["week", "This week"],
+            ["always", "Always"],
+            ["hidden", "Hidden"],
           ]}
         />
       </Row>

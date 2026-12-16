@@ -68,6 +68,9 @@ export type Attachment = { id: string; name: string; mime: string; size: number;
 export type Place = { id: string; name: string; lat: number; lng: number };
 export type PlaceReminder = { place: Place; when: "arrive" | "leave"; radius: 100 | 250 | 500; once: boolean };
 
+/** How long finished tasks stay visible in lists and boards before only the Logbook has them. */
+export type ShowDone = "day" | "week" | "always" | "hidden";
+
 /** Settings that follow the account to every device. One record of them, encrypted like the rest. */
 export type Prefs = {
   type: "prefs";
@@ -76,8 +79,8 @@ export type Prefs = {
   /** 1 for Monday, 0 for Sunday. */
   weekStart: 0 | 1;
   clock: "auto" | "12" | "24";
-  /** Finished tasks stay in their list until the end of the day, or leave right away. */
-  logbookAfter: "day" | "now";
+  /** Finished tasks stay visible in their list/board for this long before only the Logbook has them. */
+  showCompleted: ShowDone;
   showTags: boolean;
   /** For new tasks given a time: minutes before to remind, or null for none. */
   remindDefault: number | null;
@@ -97,7 +100,7 @@ export const DEFAULT_PREFS: Prefs = {
   defaultList: "",
   weekStart: 1,
   clock: "auto",
-  logbookAfter: "day",
+  showCompleted: "day",
   showTags: true,
   remindDefault: null,
   dateOnlyTime: "09:00",
@@ -130,7 +133,11 @@ export function normalize(v: unknown): Content | null {
   }
   if (v.type === "prefs") {
     const q = isObject(v.quiet) ? v.quiet : {};
-    return { ...DEFAULT_PREFS, ...v, quiet: { ...DEFAULT_PREFS.quiet, ...q } } as Prefs;
+    const { logbookAfter, ...rest } = v as Record<string, unknown>;
+    const old = logbookAfter === "now" ? "hidden" : logbookAfter === "day" ? "day" : undefined;
+    const valid = (x: unknown): x is ShowDone => x === "day" || x === "week" || x === "always" || x === "hidden";
+    const showCompleted = valid(v.showCompleted) ? v.showCompleted : (old ?? DEFAULT_PREFS.showCompleted);
+    return { ...DEFAULT_PREFS, ...rest, showCompleted, quiet: { ...DEFAULT_PREFS.quiet, ...q } } as Prefs;
   }
   if (v.type === "task" && typeof v.title === "string") {
     const p = v.priority;

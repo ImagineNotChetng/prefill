@@ -33,8 +33,9 @@ export function TagScreen({
   const [draft, setDraft] = useState(name);
   const [confirm, setConfirm] = useState(false);
   const picked = [name, ...extra.filter((t) => t !== name && allTags.includes(t))];
-  const v = withTag(tasks, picked, ctx.recent);
+  const v = withTag(tasks, picked, ctx.recent, ctx.today, ctx.showDone);
   const groups = byList(v.open, lists.map((l) => l.id));
+  const openCount = v.open.filter((t) => t.data.done === null).length;
   const tagged = tasks.filter((t) => t.data.tags.includes(name)).length;
   const toggle = (t: string) => setExtra((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
 
@@ -77,7 +78,7 @@ export function TagScreen({
 
   return (
     <>
-      <Heading title={`#${picked.join(" + #")}`} sub={`${v.open.length} open across ${groups.length === 1 ? "1 list" : `${groups.length} lists`}`} right={actions} />
+      <Heading title={`#${picked.join(" + #")}`} sub={`${openCount} open across ${groups.length === 1 ? "1 list" : `${groups.length} lists`}`} right={actions} />
       {allTags.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 max-md:px-4">
           <span className="font-mono text-[12px] text-muted">Show tasks tagged</span>

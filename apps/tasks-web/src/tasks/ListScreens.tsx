@@ -88,6 +88,7 @@ export function Heading({ title, sub, right, swatch }: { title: string; sub?: st
 
 export function TodayScreen({ v, ctx, day, onAdd, onMoveAll, onUpcoming }: { v: TodayView; ctx: RowContext; day: string; onAdd: () => void; onMoveAll: () => void; onUpcoming: () => void }) {
   const open = v.due.filter((t) => t.data.done === null).length;
+  const done = v.due.length - open;
   const fresh = v.total === 0 && v.overdue.length === 0;
   const allDone = v.total > 0 && v.overdue.length === 0 && open === 0;
   return (
@@ -147,7 +148,7 @@ export function TodayScreen({ v, ctx, day, onAdd, onMoveAll, onUpcoming }: { v: 
           }
         />
       ) : (
-        <Group title="Due today" count={`${open} open`}>
+        <Group title="Due today" count={`${open} open${done ? ` · ${done} done` : ""}`}>
           {v.due.map((t) => (
             <TaskRow key={t.id} task={t} ctx={{ ...ctx, hideDue: true }} />
           ))}
@@ -200,14 +201,24 @@ export function ListScreen({
           <Empty art={<BlankArt />} title="No open tasks with this tag" text="Type #tag in a task's title to tag it, and everything with that tag gathers here." />
         )
       ) : sections.length > 0 ? (
-        bySection(v.open, sections).map(({ section, tasks }) => (
-          <Group id={"section-"+section!.id} key={section!.id} action={controls?.options(section)} title={section!.name || "Untitled section"} count={`${tasks.length}${minutesLeft(tasks) ? ` · ${durationLabel(minutesLeft(tasks))} left` : ""}`}>
-            {tasks.map((t) => (
-              <TaskRow key={t.id} task={t} ctx={ctx} />
-            ))}
-            <AddRow label={`Add to ${section!.name || "this section"}`} onClick={() => (onAddIn ? onAddIn(section!.id) : onAdd())} />
-          </Group>
-        ))
+        bySection(v.open, sections).map(({ section, tasks }) => {
+          const openCount = tasks.filter((t) => t.data.done === null).length;
+          const doneCount = tasks.length - openCount;
+          return (
+            <Group
+              id={"section-" + section!.id}
+              key={section!.id}
+              action={controls?.options(section)}
+              title={section!.name || "Untitled section"}
+              count={`${openCount} open${doneCount ? ` · ${doneCount} done` : ""}${minutesLeft(tasks) ? ` · ${durationLabel(minutesLeft(tasks))} left` : ""}`}
+            >
+              {tasks.map((t) => (
+                <TaskRow key={t.id} task={t} ctx={ctx} />
+              ))}
+              <AddRow label={`Add to ${section!.name || "this section"}`} onClick={() => (onAddIn ? onAddIn(section!.id) : onAdd())} />
+            </Group>
+          );
+        })
       ) : (
         <Group>
           {v.open.map((t) => (
@@ -216,13 +227,29 @@ export function ListScreen({
           <AddRow label={addLabel} onClick={onAdd} />
         </Group>
       )}
-      <DoneToggle tasks={v.done} ctx={ctx} label={`${v.done.length} done today`} />
+      <DoneToggle tasks={v.done} ctx={ctx} label={`${v.done.length} completed`} />
     </>
   );
 }
 
-/** Phones: the Lists tab, every list with its count. */
-export function ListsScreen({ lists, counts, onOpen, onAddList }: { lists: Entry<List>[]; counts: Map<string, number>; onOpen: (id: string) => void; onAddList: (name: string) => void }) {
+/** Phones: the Lists tab, every list with its count, and all tags. */
+export function ListsScreen({
+  lists,
+  counts,
+  tags,
+  tagCounts,
+  onOpen,
+  onAddList,
+  onOpenTag,
+}: {
+  lists: Entry<List>[];
+  counts: Map<string, number>;
+  tags: string[];
+  tagCounts: Map<string, number>;
+  onOpen: (id: string) => void;
+  onAddList: (name: string) => void;
+  onOpenTag: (name: string) => void;
+}) {
   const [name, setName] = useState("");
   return (
     <>
@@ -248,6 +275,25 @@ export function ListsScreen({ lists, counts, onOpen, onAddList }: { lists: Entry
           <input aria-label="New list" value={name} onChange={(e) => setName(e.target.value)} placeholder="New list" enterKeyHint="done" className="min-w-0 flex-1 bg-transparent py-3 text-[15px] outline-none" />
         </form>
       </div>
+      {tags.length > 0 && (
+        <>
+          <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold max-md:mb-0 max-md:border-b max-md:border-hair max-md:px-4 max-md:pb-1.5 max-md:pt-3.5 max-md:font-mono max-md:text-[12px] max-md:font-normal max-md:text-muted">
+            Tags
+          </h2>
+          <div className="task-card">
+            {tags.map((t) => (
+              <button key={t} type="button" onClick={() => onOpenTag(t)} className="task-row w-full text-left text-[15px]">
+                <span aria-hidden className="w-3.5 flex-none text-center font-mono text-[13px] font-semibold">
+                  #
+                </span>
+                <span className="min-w-0 flex-1 truncate">{t}</span>
+                <span className="font-mono text-[12px] text-muted">{tagCounts.get(t) ?? ""}</span>
+                <Chevron />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }

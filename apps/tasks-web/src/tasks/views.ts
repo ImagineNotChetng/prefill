@@ -1,5 +1,5 @@
 import { addDays, dayKey, sameDay, startOfWeek } from "./dates.ts";
-import type { Entry, List, Section, Task } from "./types.ts";
+import type { Entry, List, Section, ShowDone, Task } from "./types.ts";
 
 export type View =
   | { kind: "today" }
@@ -39,6 +39,19 @@ export const byOrder = (a: Entry<Task>, b: Entry<Task>) => a.data.order - b.data
 /** Rows stay in place while their completion can still be undone. */
 const shown = (t: Entry<Task>, recent: ReadonlySet<string>) => t.data.done === null || recent.has(t.id);
 
+/** Whether a finished task is still shown in place on `day` for the chosen setting. */
+export function doneInWindow(done: number, day: string, show: ShowDone): boolean {
+  if (show === "hidden") return false;
+  if (show === "always") return true;
+  const key = dayKey(new Date(done));
+  if (show === "day") return key === day;
+  return key >= startOfWeek(day) && key <= day;
+}
+
+/** A row is visible in a list or board when open, just finished (Undo window), or within the completed window. */
+const inPlace = (t: Entry<Task>, recent: ReadonlySet<string>, day?: string, show: ShowDone = "hidden") =>
+  t.data.done === null || recent.has(t.id) || (!!day && doneInWindow(t.data.done, day, show));
+
 export type TodayView = {
   overdue: Entry<Task>[];
   due: Entry<Task>[];
@@ -49,7 +62,7 @@ export type TodayView = {
   finished: number;
 };
 
-export function today(tasks: Entry<Task>[], day: string, recent: ReadonlySet<string> = new Set()): TodayView {
+export function today(tasks: Entry<Task>[], day: string, recent: ReadonlySet<string> = new Set(), show: ShowDone = "hidden"): TodayView {
   const overdue: Entry<Task>[] = [];
   const due: Entry<Task>[] = [];
   const doneEarlier: Entry<Task>[] = [];
@@ -63,9 +76,10 @@ export function today(tasks: Entry<Task>[], day: string, recent: ReadonlySet<str
       total++;
       if (d.done !== null) finished++;
     }
+    const place = inPlace(t, recent, day, show);
     if (d.done === null && d.due !== null && d.due < day) overdue.push(t);
-    else if (d.due === day && shown(t, recent)) due.push(t);
-    else if (doneToday && !recent.has(t.id)) doneEarlier.push(t);
+    else if (d.due === day && place) due.push(t);
+    else if (doneToday && !place) doneEarlier.push(t);
   }
   overdue.sort((a, b) => (a.data.due! < b.data.due! ? -1 : a.data.due! > b.data.due! ? 1 : byOrder(a, b)));
   due.sort(byTimeThenOrder);
@@ -85,15 +99,15 @@ export function byTimeThenOrder(a: Entry<Task>, b: Entry<Task>): number {
 
 export type ListView = { open: Entry<Task>[]; done: Entry<Task>[] };
 
-/** A list's tasks: the open ones in manual order, and the finished ones newest first. */
-export function inList(tasks: Entry<Task>[], list: string, recent: ReadonlySet<string> = new Set()): ListView {
-  return split(tasks.filter((t) => t.data.list === list), recent);
+/** A list's tasks: the ones shown in place in manual order, and the finished ones kept to the side. */
+export function inList(tasks: Entry<Task>[], list: string, recent: ReadonlySet<string> = new Set(), day?: string, show: ShowDone = "hidden"): ListView {
+  return split(tasks.filter((t) => t.data.list === list), recent, day, show);
 }
 
 /** Tasks with every one of these tags. */
-export function withTag(tasks: Entry<Task>[], tag: string | string[], recent: ReadonlySet<string> = new Set()): ListView {
+export function withTag(tasks: Entry<Task>[], tag: string | string[], recent: ReadonlySet<string> = new Set(), day?: string, show: ShowDone = "hidden"): ListView {
   const tags = typeof tag === "string" ? [tag] : tag;
-  return split(tasks.filter((t) => tags.every((g) => t.data.tags.includes(g))), recent);
+  return split(tasks.filter((t) => tags.every((g) => t.data.tags.includes(g))), recent, day, show);
 }
 
 /** Open tasks grouped by list, in the lists' order with the Inbox first. */
@@ -119,9 +133,10 @@ export function retag(tasks: Entry<Task>[], from: string, to: string): [string, 
   return out;
 }
 
-function split(tasks: Entry<Task>[], recent: ReadonlySet<string>): ListView {
-  const open = tasks.filter((t) => shown(t, recent)).sort(byOrder);
-  const done = tasks.filter((t) => !shown(t, recent)).sort((a, b) => b.data.done! - a.data.done!);
+function split(tasks: Entry<Task>[], recent: ReadonlySet<string>, day?: string, show: ShowDone = "hidden"): ListView {
+  const open = tasks.filter((t) => inPlace(t, recent, day, show)).sort(byOrder);
+  const kept = new Set(open.map((t) => t.id));
+  const done = tasks.filter((t) => !kept.has(t.id)).sort((a, b) => b.data.done! - a.data.done!);
   return { open, done };
 }
 

@@ -214,6 +214,7 @@ export function LogbookScreen({
   setList,
   listName,
   onReopen,
+  onShowMore,
 }: {
   v: LogbookView;
   day: string;
@@ -222,6 +223,7 @@ export function LogbookScreen({
   setList: (id: string | null) => void;
   listName: (id: string) => string | null;
   onReopen: (id: string) => void;
+  onShowMore?: () => void;
 }) {
   const quiet = v.groups.length === 0 && v.doneThisYear === 0 && v.thisWeek === 0 && v.streak === 0;
   return (
@@ -279,7 +281,16 @@ export function LogbookScreen({
           </div>
         </section>
       ))}
-      {v.more && <p className="font-mono text-[12px] text-muted max-md:px-4">Showing the last 30 days with something finished.</p>}
+      {v.more && (
+        <p className="flex flex-wrap items-center gap-3 font-mono text-[12px] text-muted max-md:px-4">
+          Showing the last 30 days with something finished.
+          {onShowMore && (
+            <button type="button" onClick={onShowMore} className="text-ink underline underline-offset-4">
+              Show all
+            </button>
+          )}
+        </p>
+      )}
     </>
   );
 }

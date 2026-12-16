@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePhone } from "../device";
 import { Loading } from "../ui";
-import { dayKey, parseDay, sameDay, setClock, setWeekStart, shortDate, startOfWeek } from "./dates";
-import { Back, Collapse, Mark, Menu, Search } from "./pixels";
+import { dayKey, setClock, setWeekStart, shortDate } from "./dates";
+import { Back, Collapse, Gear, Mark, Menu, Search } from "./pixels";
 import { QuickAdd, type QuickDefaults } from "./QuickAdd";
 import { AppMenu } from "../AppMenu";
 import { appPath, routePath } from "../base";
@@ -22,7 +22,7 @@ import { useColumns } from "./Columns";
 import { Board } from "./Board";
 import { Calendar } from "./Calendar";
 import { Heading } from "./ListScreens";
-import type { Priority, Task } from "./types";
+import type { Entry, Priority, ShowDone, Task } from "./types";
 import { PlaceDialog } from "./Extras";
 
 import { bySection, counts as countAll, inList, orderBetween, retag, logbook as logbookOf, sortLists, tagNames, today as todayOf, upcoming as upcomingOf, viewFromPath, viewPath, withTag, type View } from "./views";
@@ -202,10 +202,12 @@ export function TasksApp({
   };
 
   // ── what this view shows
+  const showDone = prefs.showCompleted;
   const ctx: RowContext = {
     today: day,
     listName: (id) => listName(id),
     recent,
+    showDone,
     selected,
     onToggle: toggle,
     onSelect: setSelected,
@@ -214,24 +216,23 @@ export function TasksApp({
     hideTags: !prefs.showTags,
   };
 
-  // Finished tasks stay in place until the end of the day, or go to the Logbook right away.
-  const keepDone = prefs.logbookAfter === "day";
-  const todayView = useMemo(() => {
-    const v = todayOf(store.tasks, day, recent);
-    return keepDone ? v : { ...v, doneEarlier: [] };
-  }, [store.tasks, day, recent, keepDone]);
+  // Finished tasks stay in place according to the person's setting, in lists, boards and today.
+  const todayView = useMemo(() => todayOf(store.tasks, day, recent, showDone), [store.tasks, day, recent, showDone]);
   const current = view.kind === "list" ? lists.find((l) => l.id === view.id) : undefined;
   const columns = useColumns(current, store.tasks, store.editList, store.editTask, section => {
     if (current) setQuick({ list: current.id, due: null, section });
   });
   const listView = useMemo(() => {
-    const v = view.kind === "inbox" ? inList(store.tasks, "", recent) : view.kind === "list" ? inList(store.tasks, view.id, current?.data.layout==="board" ? undefined : recent) : view.kind === "tag" ? withTag(store.tasks, view.name, recent) : null;
-    return v && { ...v, done: keepDone ? v.done.filter((t) => sameDay(t.data.done!, day)) : [] };
-  }, [store.tasks, view, recent, keepDone, day, current?.data.layout]);
+    if (view.kind === "inbox") return inList(store.tasks, "", recent, day, showDone);
+    if (view.kind === "list") return inList(store.tasks, view.id, recent, day, showDone);
+    if (view.kind === "tag") return withTag(store.tasks, view.name, recent, day, showDone);
+    return null;
+  }, [store.tasks, view, recent, showDone, day]);
 
   const [logList, setLogList] = useState<string | null>(null);
+  const [logDays, setLogDays] = useState(30);
   const upcomingView = useMemo(() => (view.kind === "upcoming" ? upcomingOf(store.tasks, day, 14, recent) : null), [store.tasks, view.kind, day, recent]);
-  const logbookView = useMemo(() => (view.kind === "logbook" ? logbookOf(store.tasks, day, logList) : null), [store.tasks, view.kind, day, logList, prefs.weekStart]); // eslint-disable-line react-hooks/exhaustive-deps
+  const logbookView = useMemo(() => (view.kind === "logbook" ? logbookOf(store.tasks, day, logList, logDays) : null), [store.tasks, view.kind, day, logList, logDays, prefs.weekStart]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The rows on screen, top to bottom, for J and K. */
   const visible = useMemo(() => {
@@ -372,6 +373,12 @@ export function TasksApp({
     for (const [id, next] of retag(store.tasks, from, to)) store.editTask(id, { tags: next });
   };
 
+  const countLabel = (v: { open: Entry<Task>[]; done: Entry<Task>[] }) => {
+    const open = v.open.filter((t) => t.data.done === null).length;
+    const done = v.open.length - open;
+    return `${open} open${done ? ` · ${done} done` : ""}`;
+  };
+
   const listHeaderRight = (l: (typeof lists)[number]) => (
     <div className="flex flex-wrap items-center gap-2">
       <button className="nbtn" onClick={() => columns.open("add")}>+ Add {l.data.layout === "board" ? "column" : "section"}</button>
@@ -383,7 +390,13 @@ export function TasksApp({
           Board
         </button>
       </div>
-      <ListMenu name={l.data.name} onRename={(n) => store.renameList(l.id, n)} onDelete={() => (void store.removeList(l.id), go({ kind: "inbox" }))} />
+      <ListMenu
+        name={l.data.name}
+        showCompleted={showDone}
+        onShowCompleted={(showCompleted) => store.setPrefs({ showCompleted })}
+        onRename={(n) => store.renameList(l.id, n)}
+        onDelete={() => (void store.removeList(l.id), go({ kind: "inbox" }))}
+      />
     </div>
   );
 
@@ -407,19 +420,17 @@ export function TasksApp({
       break;
     case "inbox":
       title = "Inbox";
-      body = <ListScreen title="Inbox" sub={`${listView!.open.length} open · no list yet`} v={listView!} ctx={{ ...ctx, hideList: true }} onAdd={openQuick} addLabel="Add to Inbox" empty="inbox" />;
+      body = <ListScreen title="Inbox" sub={`${countLabel(listView!)} · no list yet`} v={listView!} ctx={{ ...ctx, hideList: true }} onAdd={openQuick} addLabel="Add to Inbox" empty="inbox" />;
       break;
     case "list":
       title = current?.data.name ?? "List";
       if (current && current.data.layout === "board") {
         const list = current;
-        const weekStart = parseDay(startOfWeek(day)).getTime();
         body = (
           <>
-            <Heading title={list.data.name || "Untitled list"} sub={`${listView!.open.length} open · ${Math.max(1, list.data.sections.length)} ${list.data.sections.length > 1 ? "columns" : "column"}`} swatch={list.data.pattern} right={listHeaderRight(list)} />
+            <Heading title={list.data.name || "Untitled list"} sub={`${countLabel(listView!)} · ${Math.max(1, list.data.sections.length)} ${list.data.sections.length > 1 ? "columns" : "column"}`} swatch={list.data.pattern} right={listHeaderRight(list)} />
             <Board
-              open={listView!.open}
-              doneThisWeek={store.tasks.filter((t) => t.data.list === list.id && t.data.done !== null && t.data.done >= weekStart).sort((a, b) => b.data.done! - a.data.done!)}
+              tasks={listView!.open}
               sections={list.data.sections}
               ctx={{ ...ctx, hideList: true }}
               onAdd={(section) => setQuick({ list: list.id, due: null, section })}
@@ -439,7 +450,7 @@ export function TasksApp({
       body = current ? (
         <ListScreen
           title={current.data.name || "Untitled list"}
-          sub={`${listView!.open.length} open`}
+          sub={countLabel(listView!)}
           swatch={current.data.pattern}
           v={listView!}
           ctx={{ ...ctx, hideList: true }}
@@ -476,7 +487,17 @@ export function TasksApp({
       break;
     case "lists":
       title = "Lists";
-      body = <ListsScreen lists={lists} counts={c.lists} onOpen={(id) => go({ kind: "list", id })} onAddList={(n) => store.addList(n)} />;
+      body = (
+        <ListsScreen
+          lists={lists}
+          counts={c.lists}
+          tags={tags}
+          tagCounts={c.tags}
+          onOpen={(id) => go({ kind: "list", id })}
+          onAddList={(n) => store.addList(n)}
+          onOpenTag={(name) => go({ kind: "tag", name })}
+        />
+      );
       break;
     case "upcoming":
       title = "Upcoming";
@@ -497,6 +518,7 @@ export function TasksApp({
           setList={setLogList}
           listName={listName}
           onReopen={(id) => store.setDone(id, false)}
+          onShowMore={() => setLogDays(3650)}
         />
       );
       break;
@@ -562,7 +584,7 @@ export function TasksApp({
       onClose={() => setPicker(null)}
     />
   );
-  const toast = lastDone && current?.data.layout==="board" && !deleted ? (
+  const toast = lastDone && !deleted ? (
     <div role="status" className="fixed bottom-6 left-1/2 z-30 flex -translate-x-1/2 gap-4 whitespace-nowrap bg-ink px-4 py-3 text-sm text-paper max-md:bottom-36">
       Task completed <button className="underline" onClick={()=>toggle(lastDone)}>Undo</button>
     </div>
@@ -650,7 +672,7 @@ export function TasksApp({
             </span>
           )}
           <button type="button" aria-label="Account and settings" onClick={onSettings} className="ml-auto grid size-11 place-items-center">
-            <Menu />
+            <Gear />
           </button>
           <button type="button" aria-label="Search" onClick={() => setPalette(true)} className="-mr-2 grid size-11 place-items-center">
             <Search />
@@ -721,6 +743,7 @@ function PhoneTabs({ tab, go }: { tab: string; go: (v: View) => void }) {
     { id: "inbox", label: "Inbox", icon: "h-3 w-4 border-2 border-current" },
     { id: "today", label: "Today", icon: "size-4 border-2 border-current" },
     { id: "upcoming", label: "Upcoming", icon: "size-4 border-2 border-current [background:radial-gradient(currentColor_.8px,transparent_1px)_0_0/4px_4px]" },
+    { id: "calendar", label: "Calendar", icon: "size-4 border-2 border-current [background:linear-gradient(currentColor,currentColor)_1px_3px/4px_1px_no-repeat,linear-gradient(currentColor,currentColor)_1px_1px/1px_7px_no-repeat,linear-gradient(currentColor,currentColor)_6px_6px/1px_2px_no-repeat]" },
     { id: "logbook", label: "Logbook", icon: "size-4 border-2 border-current [background:linear-gradient(currentColor,currentColor)_2px_3px/6px_1px_no-repeat,linear-gradient(currentColor,currentColor)_2px_6px/6px_1px_no-repeat]" },
     { id: "lists", label: "Lists", icon: "size-4 border-2 border-t-[5px] border-current" },
   ] as const;
@@ -734,7 +757,7 @@ function PhoneTabs({ tab, go }: { tab: string; go: (v: View) => void }) {
             type="button"
             aria-current={on ? "page" : undefined}
             onClick={() => go({ kind: t.id })}
-            className={`flex min-h-[54px] flex-1 flex-col items-center justify-center gap-1 font-mono text-[11px] ${on ? "font-semibold text-ink shadow-[inset_0_3px_0_var(--color-ink)]" : "text-muted"}`}
+            className={`flex min-h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 font-mono text-[10.5px] ${on ? "font-semibold text-ink shadow-[inset_0_3px_0_var(--color-ink)]" : "text-muted"}`}
           >
             <span aria-hidden className={`${t.icon} ${on ? "bg-ink" : ""}`} />
             {t.label}
@@ -745,7 +768,26 @@ function PhoneTabs({ tab, go }: { tab: string; go: (v: View) => void }) {
   );
 }
 
-function ListMenu({ name, onRename, onDelete }: { name: string; onRename: (name: string) => void; onDelete: () => void }) {
+const SHOW_DONE: [ShowDone, string][] = [
+  ["day", "Today"],
+  ["week", "This week"],
+  ["always", "Always"],
+  ["hidden", "Hidden"],
+];
+
+function ListMenu({
+  name,
+  onRename,
+  onDelete,
+  showCompleted,
+  onShowCompleted,
+}: {
+  name: string;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+  showCompleted: ShowDone;
+  onShowCompleted: (show: ShowDone) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [value, setValue] = useState(name);
@@ -777,7 +819,27 @@ function ListMenu({ name, onRename, onDelete }: { name: string; onRename: (name:
         <Menu />
       </button>
       {open && (
-        <div role="menu" className="hard-shadow-sm absolute right-0 top-10 z-20 w-56 border border-ink bg-card py-1 text-[14px]">
+        <div role="menu" className="hard-shadow-sm absolute right-0 top-10 z-20 w-64 border border-ink bg-card py-1 text-[14px]">
+          <div className="border-b border-hair px-3.5 pb-2.5 pt-1.5">
+            <div className="mb-1.5 font-mono text-[11px] text-muted">Show completed</div>
+            <div className="grid grid-cols-2 gap-1">
+              {SHOW_DONE.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={showCompleted === value}
+                  onClick={() => {
+                    onShowCompleted(value);
+                    setOpen(false);
+                  }}
+                  className={`h-8 border border-ink px-2 font-mono text-[12px] ${showCompleted === value ? "bg-ink text-paper" : "bg-card hover:bg-paper"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <button type="button" role="menuitem" onClick={() => (setValue(name), setRenaming(true))} className="block w-full px-3.5 py-2 text-left hover:bg-paper">
             Rename list
           </button>

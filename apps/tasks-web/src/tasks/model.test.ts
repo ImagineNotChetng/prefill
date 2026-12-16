@@ -74,6 +74,35 @@ test("lists keep manual order and put finished tasks apart", () => {
   assert.deepEqual(v.done.map((t) => t.id), [b.id]);
 });
 
+test("completed tasks stay visible in place for the chosen window", () => {
+  const todayTask = task({ list: "L", due: DAY, done: at(DAY) });
+  const yesterday = task({ list: "L", done: at("2026-12-10") });
+  const lastWeek = task({ list: "L", done: at("2026-12-02") });
+  const tasks = [todayTask, yesterday, lastWeek];
+  const hidden = inList(tasks, "L", new Set(), DAY, "hidden");
+  assert.deepEqual(hidden.open, []);
+  assert.equal(hidden.done.length, 3);
+  const day = inList(tasks, "L", new Set(), DAY, "day");
+  assert.deepEqual(day.open.map((t) => t.id), [todayTask.id]);
+  const week = inList(tasks, "L", new Set(), DAY, "week");
+  assert.deepEqual(week.open.map((t) => t.id), [todayTask.id, yesterday.id]);
+  const always = inList(tasks, "L", new Set(), DAY, "always");
+  assert.deepEqual(always.open.map((t) => t.id), [todayTask.id, yesterday.id, lastWeek.id]);
+  // Today keeps tasks completed today in place instead of collapsing them.
+  const t = today([todayTask], DAY, new Set(), "day");
+  assert.deepEqual(t.due.map((x) => x.id), [todayTask.id]);
+  assert.deepEqual(t.doneEarlier, []);
+});
+
+test("old completed-task preference migrates to showCompleted", () => {
+  const now = normalize({ type: "prefs", logbookAfter: "now" });
+  assert.equal(now?.type === "prefs" && now.showCompleted, "hidden");
+  const day = normalize({ type: "prefs", logbookAfter: "day" });
+  assert.equal(day?.type === "prefs" && day.showCompleted, "day");
+  const explicit = normalize({ type: "prefs", showCompleted: "always", logbookAfter: "now" });
+  assert.equal(explicit?.type === "prefs" && explicit.showCompleted, "always");
+});
+
 test("sidebar counts", () => {
   const c = counts([task({}), task({ list: "L", tags: ["x"] }), task({ list: "L", due: "2026-12-01" }), task({ done: 1 })], DAY);
   assert.equal(c.inbox, 1);

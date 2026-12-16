@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { dueLabel, durationLabel, timeLabel } from "./dates";
 import { Clock, PriorityBars, Repeat, Tick } from "./pixels";
-import type { Entry, Task } from "./types";
+import type { Entry, ShowDone, Task } from "./types";
 
 export type RowContext = {
   today: string;
@@ -9,6 +9,8 @@ export type RowContext = {
   listName: (id: string) => string | null;
   /** Ids completed a moment ago, still in place with Undo. */
   recent: ReadonlySet<string>;
+  /** How long completed tasks stay visible in place. */
+  showDone: ShowDone;
   selected: string | null;
   onToggle: (id: string) => void;
   onSelect: (id: string) => void;
@@ -67,11 +69,15 @@ export const TaskRow = memo(function TaskRow({ task, ctx }: { task: Entry<Task>;
           ))}
         </span>
       )}
-      <span className="min-w-0 flex-1 cursor-default py-2 text-[14.5px] leading-[1.35] md:py-0 max-md:text-[15px]" onClick={() => ctx.onOpen(task.id)}>
+      <button
+        type="button"
+        className="min-w-0 flex-1 cursor-pointer bg-transparent py-2 text-left text-[14.5px] leading-[1.35] md:py-0 max-md:text-[15px]"
+        onClick={() => ctx.onOpen(task.id)}
+      >
         <span className={justDone ? "strike" : done ? "struck" : ""}>{t.title || "Untitled"}</span>
         {/* On phones the details sit under the title. */}
         <Meta task={task} ctx={ctx} list={list} late={late} subDone={subDone} justDone={justDone} className="mt-1 flex md:hidden" />
-      </span>
+      </button>
       <Meta task={task} ctx={ctx} list={list} late={late} subDone={subDone} justDone={justDone} className="hidden md:flex" />
     </div>
   );
