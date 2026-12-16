@@ -14,6 +14,7 @@ import { IconBtn } from "../ui";
 import { DoodleLayer, type DrawTool } from "./Doodle";
 import { PrintLayer } from "./Prints";
 import { journalTitle, shortDay } from "./Sidebar";
+import { burstOn } from "../celebrate";
 
 const RIBBON = "prefill-journal-ribbon";
 
@@ -134,11 +135,17 @@ export function Editor({
     if (!canWrite || !files.length) return;
     setProblems([]);
     const width = sheet.current?.clientWidth ?? 600;
+    const before = prints.length;
     setSavingFiles(true);
     try {
       const errors = await store.addFiles(id, right, files, width);
       setProblems(errors);
       setRetry(files.filter((f) => errors.some((e) => e.name === f.name)));
+      requestAnimationFrame(() => {
+        const nodes = sheet.current?.querySelectorAll("[data-print]");
+        const fresh = nodes && nodes.length > before ? nodes[nodes.length - 1] : null;
+        if (fresh) burstOn(fresh, { count: 20, distance: 66, size: 5 });
+      });
     } finally {
       setSavingFiles(false);
     }

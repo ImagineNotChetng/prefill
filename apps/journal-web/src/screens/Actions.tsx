@@ -5,6 +5,7 @@ import type { Journals } from "../journal/store";
 import { Dialog } from "./Dialog";
 import { ExportAll } from "./Settings";
 import { journalTitle } from "./Sidebar";
+import { burstOn } from "../celebrate";
 
 export type Action = { kind: "journal" | "entry" | "trash"; id: string };
 export function Actions({
@@ -139,7 +140,13 @@ export function Actions({
         <>
           {page ? (
             <>
-              <button className="choice" onClick={() => run(() => store.star(page.id))}>
+              <button
+                className="choice"
+                onClick={(e) => {
+                  if (!page.data.starred) burstOn(e.currentTarget, { count: 18, distance: 48, size: 4 });
+                  run(() => store.star(page.id));
+                }}
+              >
                 {page.data.starred ? "Unstar entry" : "Star entry"}
               </button>
               {!journal.data.shelved && (

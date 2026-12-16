@@ -357,7 +357,9 @@ function StatusBar({
   return (
     <footer className="flex h-[calc(2rem+env(safe-area-inset-bottom))] shrink-0 items-stretch overflow-hidden border-t border-hair bg-side pb-[env(safe-area-inset-bottom)] font-mono text-[12px] whitespace-nowrap">
       <span role="status" aria-live="polite" title={saveText} className="flex w-10 shrink-0 items-center justify-center bg-ink text-paper">
-        {save.kind === "saving" ? <Dither className="size-4 [--px:2px]" /> : <Icon name={save.kind === "saved" ? "check" : "alert"} />}
+        <span key={save.kind} className="save-icon-pop flex items-center justify-center">
+          {save.kind === "saving" ? <Dither className="size-4 [--px:2px]" /> : <Icon name={save.kind === "saved" ? "check" : "alert"} />}
+        </span>
       </span>
       <span className={`flex min-w-0 items-center truncate px-2.5 ${save.kind === "saved" ? "text-muted max-sm:hidden" : ""}`}>{saveText}</span>
       {words !== null && (

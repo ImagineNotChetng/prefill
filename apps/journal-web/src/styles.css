@@ -750,3 +750,16 @@ html[data-motion="off"] :is(.enter, .enter-fade) { animation: none !important; }
     margin-inline: 1px;
   }
 }
+
+
+/* ── micro animations ─────────────────────────────────────────────── */
+.sheet { animation: journal-page-in 220ms steps(4) both; }
+.print { animation: journal-print-in 360ms steps(5) both; }
+.save-icon-pop { animation: save-icon-pop 260ms steps(4) both; }
+.action:active, .tool-dock button:active, .tool-dock select:active, header button:active, aside button:active, .print button:active { transform: translateY(1px); }
+.action, .tool-dock button, .tool-dock select { transition: background-color 120ms steps(2), color 120ms steps(2), transform 70ms steps(2); }
+@keyframes journal-page-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@keyframes journal-print-in { 0% { opacity: 0; translate: 0 10px; scale: .96; } 70% { opacity: 1; translate: 0 -2px; scale: 1.01; } 100% { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes save-icon-pop { 0% { transform: scale(.7); opacity: .5; } 55% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+html[data-motion="off"] :is(.sheet, .print, .save-icon-pop) { animation: none !important; }
+html[data-motion="off"] :is(.action, .tool-dock button, .tool-dock select, header button, aside button, .print button) { transform: none !important; }
