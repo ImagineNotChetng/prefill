@@ -1,8 +1,10 @@
 /** The app lives under its own path on the prefill origin: /notes/, /journal/, /tasks/. */
 /** This app's id on the prefill origin: its path and its id in the accounts APPS list. */
-export const APP_ID = "notes";
-
-export const BASE = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const route = location.pathname.split("/")[1];
+export const APP_ID = route === "drive" || route === "docs" || route === "sheets" ? route : "notes";
+export const BASE = "/" + APP_ID + "/";
+export const APP_NAME = APP_ID[0].toUpperCase() + APP_ID.slice(1);
+document.title = "prefill " + APP_NAME;
 
 /** An app path (like "/login") as a full address on this origin. */
 export const appPath = (path = "/") => `${BASE}${path.replace(/^\/+/, "")}`;

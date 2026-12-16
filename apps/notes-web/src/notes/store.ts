@@ -1,5 +1,6 @@
+import {reference} from "../DrivePicker";
 import { retention, trashGroups } from "./tree";
-import { emptyDoc, parse, serialize } from "./draw";
+import { emptyDoc, serialize } from "./draw";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { api, ApiError, errorMessage } from "../api";
 import { vault } from "../crypto/client";
@@ -81,6 +82,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
           continue;
         }
         const data = byId.get(r.id);
+        if ((data as {driveTrash?:number} | undefined)?.driveTrash) { entries.current.delete(r.id); continue; }
         if (!isContent(data) || keepLocal) continue;
         entries.current.set(r.id, { id: r.id, version: r.version, data });
         if (r.id === force) dirty.current.delete(r.id);
@@ -142,7 +144,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
       if (!mine || !entry) return;
       setState({ save: { kind: "saving" } });
       try {
-        const res = await api.putRecord(id, entry.version, await vault.sealRecord(id, mine));
+        const res = await api.putRecord(id, entry.version, await vault.sealRecord(id, mine), ["file","image"].includes(mine.type) ? "file" : ("trash" in mine && mine.trash || "trashed" in mine && mine.trashed) ? "trash" : "record");
         usage.current(res.storage_used_bytes);
         const now = entries.current.get(id);
         if (now) now.version = res.version;
@@ -325,6 +327,11 @@ export function useNotes(onUsage: (bytes: number) => void) {
 
   /** A file's bytes as a record of their own. Null when it is empty or over the size ceiling. */
   async function createFile(f: File): Promise<string | null> {
+    const link=reference(f)
+    if(link) {
+      if(!entries.current.has(link.id))create(link.meta,link.id)
+      return link.id
+    }
     const external = await usesBucket();
     if (external === null || f.size === 0 || f.size > (await maxFileBytes())) return null;
     // Files go to object storage, encrypted here first; the record only points at them.
@@ -393,24 +400,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
     }
   });
 
-  // Pictures that no drawing refers to any more (deleted from a board, or the board was deleted)
-  // are removed after a day, so they stop using storage. A day, not sooner: a drawing edited
-  // offline on another device may not have synced yet.
-  const orphanKey = state.status === "ready" && !reportedOpen.current ? `${allPages.length}:${images.size}:${files.size}` : "";
-  useEffect(() => {
-    if (!orphanKey) return;
-    const used = new Set<string>();
-    for (const p of allPages) if (p.data.kind === "canvas") for (const el of parse(p.data.body).els) if (el.t === "image") used.add(el.blob);
-    // Files are used by a text page (::file[id]), a drawing's file card, or a PDF reader page.
-    for (const p of allPages) {
-      if (p.data.kind === "pdf") used.add(parsePdf(p.data.body).file);
-      else if (p.data.kind === "canvas") { for (const el of parse(p.data.body).els) if (el.t === "file") used.add(el.blob); }
-      else for (const m of p.data.body.matchAll(/::file\[([0-9a-fA-F-]{8,64})(?: link)?\]/g)) used.add(m[1]);
-    }
-    const stale = [...images.values(), ...files.values()].filter((i) => !used.has(i.id) && Date.now() - i.data.created > 24 * 3600_000).map((i) => i.id);
-    if (stale.length) void remove(stale);
-  }, [orphanKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // Unlinked files remain available in Drive.
   return {
     ...state,
     notebooks,

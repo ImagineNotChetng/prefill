@@ -146,6 +146,30 @@ const ART = {
   undo: draw((c) => {
     c.line(6, 3, 3, 6), c.line(3, 6, 6, 9), c.h(3, 6, 8), c.line(10, 6, 12, 8), c.v(12, 8, 2), c.line(12, 10, 10, 12), c.h(5, 12, 6);
   }),
+  underline: draw((c) => {
+    c.v(4, 2, 8), c.v(11, 2, 8), c.h(5, 10, 6), c.h(3, 13, 10);
+  }),
+  bullets: draw((c) => {
+    for (const y of [3, 7, 11]) c.fill(2, y, 2, 2), c.h(6, y, 8);
+  }),
+  numbered: draw((c) => {
+    c.glyph(1, 2, ["##.", ".#.", "###", "...", "###", "..#", "###", "#..", "###"]);
+    for (const y of [3, 8]) c.h(6, y, 8);
+  }),
+  table: draw((c) => {
+    c.rect(1, 2, 14, 12), c.h(1, 5, 14), c.h(1, 9, 14), c.v(6, 5, 9);
+  }),
+  addRow: draw((c) => {
+    c.rect(1, 2, 14, 6), c.v(7, 2, 6), plusAt(c, 8, 11);
+  }),
+  addColumn: draw((c) => {
+    c.rect(2, 1, 6, 14), c.h(2, 7, 6), plusAt(c, 11, 8);
+  }),
+  removeTable: draw((c) => {
+    c.rect(1, 2, 12, 11), c.h(1, 5, 12), c.v(5, 5, 8);
+    for (let i = 8; i < 14; i++) c.set(12, i, false), c.set(i, 12, false);
+    c.line(9, 9, 14, 14), c.line(14, 9, 9, 14);
+  }),
   bold: draw((c) => {
     c.v(5, 3, 10), c.h(5, 3, 5), c.v(10, 4, 3), c.h(5, 7, 6), c.v(11, 8, 4), c.h(5, 12, 6);
   }),

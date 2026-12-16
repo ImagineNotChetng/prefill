@@ -1,3 +1,4 @@
+import {DrivePicker} from "../DrivePicker";
 import { Glyph } from "./Glyph";
 import type { Editor } from "@tiptap/react";
 import { useRef, useState } from "react";
@@ -113,6 +114,7 @@ export function Formatting({
       {tool === "Insert" && (
         <Dialog title="Insert" close={close}>
           <div className="grid grid-cols-2">
+            <DrivePicker pick={async f=>{setTool(null);const id=await drawings.addFile(f);if(id&&!e.isDestroyed)embed("fileEmbed",id)}}/>
             {COMMANDS.map((cmd) => (
               <button
                 className="choice"

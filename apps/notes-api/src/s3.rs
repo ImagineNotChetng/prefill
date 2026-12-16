@@ -52,6 +52,7 @@ fn presign_query(
     region: &str,
     now: DateTime<Utc>,
     expires: u64,
+    suffix: &str,
 ) -> String {
     let date = now.format("%Y%m%d").to_string();
     let stamp = now.format("%Y%m%dT%H%M%SZ").to_string();
@@ -62,7 +63,7 @@ fn presign_query(
     };
     // Already in alphabetical order, as the canonical form requires.
     let query = format!(
-        "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential={}&X-Amz-Date={stamp}&X-Amz-Expires={expires}&X-Amz-SignedHeaders={}",
+        "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential={}&X-Amz-Date={stamp}&X-Amz-Expires={expires}&X-Amz-SignedHeaders={}{suffix}",
         encode(&format!("{access_key}/{scope}"), false),
         encode(signed, false),
     );
@@ -108,13 +109,93 @@ impl ObjectStore {
     #[cfg(test)]
     pub(crate) fn at(endpoint: &str) -> Self {
         let host = endpoint.split("://").nth(1).unwrap_or(endpoint).to_owned();
-        Self { endpoint: endpoint.to_owned(), host, bucket: "b".into(), access_key: "a".into(), secret_key: "s".into(), http: reqwest::Client::new() }
+        Self {
+            endpoint: endpoint.to_owned(),
+            host,
+            bucket: "b".into(),
+            access_key: "a".into(),
+            secret_key: "s".into(),
+            http: reqwest::Client::new(),
+        }
     }
 
     fn url(&self, method: &str, key: &str, content_length: Option<u64>, expires: u64) -> String {
+        self.multipart_url(method, key, content_length, expires, "")
+    }
+
+    fn multipart_url(&self, method: &str, key: &str, content_length: Option<u64>, expires: u64, suffix: &str) -> String {
         let path = format!("/{}/{key}", self.bucket);
-        let q = presign_query(method, &self.host, &path, content_length, &self.access_key, &self.secret_key, "auto", Utc::now(), expires);
+        let q = presign_query(
+            method,
+            &self.host,
+            &path,
+            content_length,
+            &self.access_key,
+            &self.secret_key,
+            "auto",
+            Utc::now(),
+            expires,
+            suffix,
+        );
         format!("{}{}?{q}", self.endpoint, encode(&path, true))
+    }
+
+    pub async fn begin(&self, key: &str) -> anyhow::Result<String> {
+        let url = self.multipart_url("POST", key, None, 60, "&uploads=");
+        let xml = self.http.post(url).send().await?.error_for_status()?.text().await?;
+        let id = xml
+            .split_once("<UploadId>")
+            .and_then(|(_, rest)| rest.split_once("</UploadId>"))
+            .map(|(id, _)| id);
+        Ok(id
+            .filter(|v| !v.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("missing multipart id"))?
+            .to_string())
+    }
+
+    pub fn part_url(&self, key: &str, id: &str, n: i64, bytes: i64) -> String {
+        self.multipart_url(
+            "PUT",
+            key,
+            Some(bytes as u64),
+            900,
+            &format!("&partNumber={n}&uploadId={}", encode(id, false)),
+        )
+    }
+
+    pub async fn finish(&self, key: &str, id: &str, tags: &[String]) -> anyhow::Result<()> {
+        let url = self.multipart_url("POST", key, None, 60, &format!("&uploadId={}", encode(id, false)));
+        let mut body = String::from("<CompleteMultipartUpload>");
+        for (i, tag) in tags.iter().enumerate() {
+            anyhow::ensure!(
+                !tag.is_empty() && tag.len() < 128 && tag.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_\"".contains(&c)),
+                "bad tag"
+            );
+            body.push_str(&format!("<Part><PartNumber>{}</PartNumber><ETag>{tag}</ETag></Part>", i + 1));
+        }
+        body.push_str("</CompleteMultipartUpload>");
+        let xml = self
+            .http
+            .post(url)
+            .header("Content-Type", "application/xml")
+            .body(body)
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await?;
+        anyhow::ensure!(xml.contains("CompleteMultipartUploadResult"), "multipart upload failed");
+        Ok(())
+    }
+
+    pub async fn abort(&self, key: &str, id: &str) -> anyhow::Result<()> {
+        let url = self.multipart_url("DELETE", key, None, 60, &format!("&uploadId={}", encode(id, false)));
+        let res = self.http.delete(url).send().await?;
+        anyhow::ensure!(
+            res.status().is_success() || res.status() == reqwest::StatusCode::NOT_FOUND,
+            "abort failed"
+        );
+        Ok(())
     }
 
     /// A URL the browser can PUT exactly `size` bytes to, for the next fifteen minutes.
@@ -134,13 +215,21 @@ impl ObjectStore {
             return Ok(None);
         }
         anyhow::ensure!(res.status().is_success(), "storage answered {}", res.status());
-        Ok(res.headers().get(reqwest::header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()))
+        Ok(res
+            .headers()
+            .get(reqwest::header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse().ok()))
     }
 
     /// Delete an object. Already gone counts as deleted.
     pub async fn delete(&self, key: &str) -> anyhow::Result<()> {
         let res = self.http.delete(self.url("DELETE", key, None, 60)).send().await?;
-        anyhow::ensure!(res.status().is_success() || res.status() == reqwest::StatusCode::NOT_FOUND, "storage answered {}", res.status());
+        anyhow::ensure!(
+            res.status().is_success() || res.status() == reqwest::StatusCode::NOT_FOUND,
+            "storage answered {}",
+            res.status()
+        );
         Ok(())
     }
 }
@@ -152,17 +241,46 @@ mod tests {
     /// The worked example from AWS's Signature Version 4 query-string documentation.
     #[test]
     fn matches_the_aws_example() {
-        let now = DateTime::parse_from_rfc3339("2013-05-24T00:00:00Z").unwrap().with_timezone(&Utc);
-        let q = presign_query("GET", "examplebucket.s3.amazonaws.com", "/test.txt", None, "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "us-east-1", now, 86400);
-        assert!(q.ends_with("X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"), "{q}");
+        let now = DateTime::parse_from_rfc3339("2013-05-24T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let q = presign_query(
+            "GET",
+            "examplebucket.s3.amazonaws.com",
+            "/test.txt",
+            None,
+            "AKIAIOSFODNN7EXAMPLE",
+            "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+            "us-east-1",
+            now,
+            86400,
+            "",
+        );
+        assert!(
+            q.ends_with("X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"),
+            "{q}"
+        );
     }
 
     #[test]
     fn upload_urls_sign_the_length() {
         let now = Utc::now();
-        let a = presign_query("PUT", "h", "/b/k", Some(10), "a", "s", "auto", now, 60);
-        let b = presign_query("PUT", "h", "/b/k", Some(11), "a", "s", "auto", now, 60);
+        let a = presign_query("PUT", "h", "/b/k", Some(10), "a", "s", "auto", now, 60, "");
+        let b = presign_query("PUT", "h", "/b/k", Some(11), "a", "s", "auto", now, 60, "");
         assert_ne!(a, b);
         assert!(a.contains("content-length%3Bhost") || a.contains("content-length;host"));
+    }
+}
+
+#[cfg(test)]
+mod multipart_tests {
+    use super::*;
+    #[test]
+    fn part_urls_bind_number_upload_and_exact_length() {
+        let store = ObjectStore::at("http://localhost:9211");
+        let part = store.part_url("user/file", "abc+/=", 2, 345);
+        assert!(part.contains("&partNumber=2&uploadId=abc%2B%2F%3D&X-Amz-Signature="));
+        assert_ne!(part, store.part_url("user/file", "abc+/=", 2, 344));
+        assert_ne!(part, store.part_url("user/file", "abc+/=", 1, 345));
     }
 }

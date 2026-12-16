@@ -33,7 +33,7 @@ export function Unlock({ me, onDone, onLogout }: { me: Me; onDone: () => void; o
 
   return (
     <AuthPage
-      title="Unlock your notes"
+      title="Unlock your workspace"
       subtitle={
         <>
           Signed in as <span className="font-medium text-ink">{me.user.email}</span>. Enter your password to decrypt in this browser.

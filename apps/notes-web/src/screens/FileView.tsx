@@ -78,6 +78,7 @@ export function FileChip({ id, rec, onOpenPdf, onDownload, trailing, className =
         <button type="button" onClick={onDownload} className={act} title="Download">
           Save
         </button>
+        <a className={act} href={`/drive/#${id}`} target="_blank" rel="noopener">Drive</a>
         {trailing}
       </span>
     </div>

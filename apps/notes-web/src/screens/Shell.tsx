@@ -443,6 +443,20 @@ export function Shell({
     { id: "prev", label: "Previous tab", icon: "chevron-right" as IconName, hint: "Alt [", run: () => dispatch({ type: "cycle", delta: -1 }) },
     ...(page
       ? [
+          ...(!isCanvas(page.data)&&!isPdfPage(page.data)?[{
+            id:"to-doc",label:"Make a document",icon:"file" as IconName,
+            run:()=>{void (async()=>{
+              const {write}=await import("../suite/storage")
+              const id=crypto.randomUUID()
+              const links=[...page.data.body.matchAll(/::file\[([0-9a-f-]{36})(?: link)?\]/gi)].map(m=>m[1])
+              const body=page.data.body.replace(/::file\[([0-9a-f-]{36})(?: link)?\]/gi,"")+"\n\n[Original note]("+location.origin+"/notes/#"+page.id+")"
+              await write({source:"drive",id,version:0,data:{type:"docs",name:page.data.title||"Untitled",body,links:[...new Set(links)],created:Date.now()}})
+              const {vault}=await import("../crypto/client")
+              const key=await vault.handOver()
+              if(key)window.name="prefill-handoff:docs:"+key
+              location.assign("/docs/#"+id)
+            })().catch(()=>alert("Could not make a document. Check storage and try again."))}
+          }]:[]),
           { id: "export", label: "Export this page", icon: "download" as IconName, run: () => exportPage(page) },
           { id: "delete", label: "Move this page to trash", icon: "trash" as IconName, run: () => void removeActive() },
         ]

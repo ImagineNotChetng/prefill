@@ -67,7 +67,7 @@ export function Signup({ onDone, goLogin }: { onDone: (me: Me) => void; goLogin:
   return (
     <AuthPage
       title="Create your account"
-      subtitle="Free: 100 MB and every feature. Your notes are encrypted in your browser before they're saved."
+      subtitle="Free: 100 MB and every feature. Your files are encrypted in your browser before they're saved."
       footer={
         <>
           Already have an account?{" "}

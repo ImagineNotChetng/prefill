@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, errorMessage, type Me } from "../api";
 import { vault } from "../crypto/client";
 import { AuthPage, Button, Field, FormError } from "../ui";
-import { appPath } from "../base";
+import { APP_NAME, appPath } from "../base";
 
 export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => void; goSignup: () => void; goRecover: () => void }) {
   const [email, setEmail] = useState("");
@@ -30,8 +30,8 @@ export function Login({ onDone, goSignup, goRecover }: { onDone: (me: Me) => voi
 
   return (
     <AuthPage
-      title="Sign in to prefill Notes"
-      subtitle="Your password unlocks your notes in this browser. We never see it."
+      title={`Sign in to prefill ${APP_NAME}`}
+      subtitle="Your password unlocks your workspace in this browser. We never see it."
       footer={
         <>
           New here?{" "}

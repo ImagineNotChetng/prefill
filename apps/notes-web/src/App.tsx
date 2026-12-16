@@ -8,7 +8,10 @@ import { Login } from "./screens/Login";
 import { Loading } from "./ui";
 import { Recover } from "./screens/Recover";
 import { Security } from "./screens/Security";
-import { Shell } from "./screens/Shell";
+import { Shell as Notes } from "./screens/Shell";
+import { lazy, Suspense } from "react";
+import { APP_ID } from "./base";
+const Shell = APP_ID === "notes" ? Notes : lazy(()=>import("./suite/Suite"));
 import { Signup } from "./screens/Signup";
 import { Unlock } from "./screens/Unlock";
 import { VerifyEmail } from "./screens/VerifyEmail";
@@ -139,14 +142,14 @@ function Main() {
         return <Security me={me} section={section} onBack={() => setView("home")} onChanged={(latest) => setState({ kind: "ready", me: latest })} onSignedOut={logout} />;
       }
       return me.user.email_verified ? (
-        <Shell
+        <Suspense fallback={<Loading label="Opening" />}><Shell
           me={me}
           onLogout={logout}
           onOpenSecurity={(to) => (setSection(to), setView("security"))}
           onUsage={(bytes) =>
             setState((s) => (s.kind === "ready" ? { kind: "ready", me: { ...s.me, plan: { ...s.me.plan, storage_used_bytes: bytes } } } : s))
           }
-        />
+        /></Suspense>
       ) : (
         <VerifyEmail me={me} onVerified={(latest) => setState({ kind: "ready", me: latest })} onLogout={logout} />
       );

@@ -24,7 +24,7 @@ export function Security({ me, section, onBack, onChanged, onSignedOut }: { me: 
         <div className="mx-auto flex h-14 max-w-[880px] items-center justify-between gap-4 px-5">
           <Logo />
           <button onClick={onBack} className="text-[13px] font-medium underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink">
-            Back to notes
+            Back to workspace
           </button>
         </div>
       </header>
@@ -83,7 +83,7 @@ function ChangePassword({ me, onChanged }: { me: Me; onChanged: (me: Me) => void
     <Card>
       <form onSubmit={submit} className="flex flex-col gap-4 p-6">
         <h2 id="password" className="scroll-mt-6 text-[17px] font-semibold">Change password</h2>
-        <p className="text-[13.5px] leading-[1.55] text-muted">Your notes aren't re-encrypted, and your recovery key keeps working. Other devices are logged out.</p>
+        <p className="text-[13.5px] leading-[1.55] text-muted">Your files aren't re-encrypted, and your recovery key keeps working. Other devices are logged out.</p>
         <input type="text" name="email" autoComplete="username" value={me.user.email} readOnly hidden />
         <Field label="Current password" type="password" name="current-password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
         <Field label="New password" type="password" name="new-password" autoComplete="new-password" required minLength={MIN_PASSWORD} value={next} onChange={(e) => setNext(e.target.value)} hint={`${MIN_PASSWORD}+ characters.`} />
@@ -164,7 +164,7 @@ function RecoveryKey({ me, onChanged }: { me: Me; onChanged: (me: Me) => void })
         {me.user.recovery_key_set ? (
           <p className="text-[13.5px] leading-[1.55] text-muted">Lost your recovery key, or think someone saw it? Make a new one. The old one stops working.</p>
         ) : (
-          <p className="border-l-2 border-ink py-0.5 pl-3 text-[13.5px] leading-[1.55]">You don't have a working recovery key yet. Without one, a forgotten password means your notes can't be opened. Make one now.</p>
+          <p className="border-l-2 border-ink py-0.5 pl-3 text-[13.5px] leading-[1.55]">You don't have a working recovery key yet. Without one, a forgotten password means your workspace can't be opened. Make one now.</p>
         )}
         <Field label="Your password" type="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <div aria-live="polite">
@@ -263,7 +263,7 @@ function PlanCard({ me, onChanged, onBack }: { me: Me; onChanged: (me: Me) => vo
         <p className="text-[14px]">
           <span className="font-medium">{me.plan.name}</span> · {formatBytes(used)} of {formatBytes(limit)} used
         </p>
-        <p className="text-[13px] leading-[1.55] text-muted">Your plan and storage are shared by every prefill app you use: Notes, Journal and Tasks.</p>
+        <p className="text-[13px] leading-[1.55] text-muted">Your plan and storage are shared by every prefill app you use: Notes, Journal, Tasks, Drive, Docs and Sheets.</p>
         <div role="meter" aria-label="Storage used" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} className="flex gap-[2px]">
           {Array.from({ length: 20 }, (_, i) => (
             <span key={i} className={`h-2 flex-1 ${used > 0 && i < Math.max(1, Math.round((used / limit) * 20)) ? "bg-ink" : "bg-hair"}`} />
@@ -271,7 +271,7 @@ function PlanCard({ me, onChanged, onBack }: { me: Me; onChanged: (me: Me) => vo
         </div>
         {cur?.files_deletion_at ? (
           <Notice>
-            Your paid plan has ended and you store more than the free plan holds. On {new Date(cur.files_deletion_at).toLocaleDateString(undefined, { dateStyle: "long" })}, the files you attached in every prefill app are deleted. Text stays. To keep them, subscribe again, or download them (Settings, Download all files, in each app you use) and delete enough to fit.
+            Your paid plan has ended and you store more than the free plan holds. On {new Date(cur.files_deletion_at).toLocaleDateString(undefined, { dateStyle: "long" })}, we’ll remove trash, then the oldest files and attachments, then the oldest documents and records if needed to fit 100 MB. Download what you need and free space or renew before then. <a className="underline" href="/drive/">Review cleanup in Drive</a>
           </Notice>
         ) : (
           full && <Notice>You're out of storage. You can still read, export and delete everything. To add more, free some space or upgrade.</Notice>
@@ -321,7 +321,7 @@ function PlanCard({ me, onChanged, onBack }: { me: Me; onChanged: (me: Me) => vo
                     {short > 0 && (
                       <Notice>
                         You store {formatBytes(used)}, and {p.name} holds {formatBytes(p.storage_limit_bytes)}. Across your prefill apps, export and delete at least {formatBytes(short)}, then come back to switch.{" "}
-                        <button type="button" onClick={onBack} className="font-medium underline">Back to my notes</button>
+                        <button type="button" onClick={onBack} className="font-medium underline">Back to my workspace</button>
                       </Notice>
                     )}
                   </li>
@@ -337,7 +337,7 @@ function PlanCard({ me, onChanged, onBack }: { me: Me; onChanged: (me: Me) => vo
               <Button type="button" variant="plain" busy={busy === "resume"} onClick={() => act("resume", api.resumePlan)}>Keep my plan (undo cancel)</Button>
             ) : confirmCancel ? (
               <div className="flex flex-col gap-3 border border-ink p-3.5">
-                <p className="text-[13.5px] leading-[1.55]">Your plan stays until {when}, then every prefill app moves to the free plan ({formatBytes(free.storage_limit_bytes)}). {over(free) > 0 ? `You store ${formatBytes(used)}, which is more than that. You'll have 60 days to read and download it, then the files you attached are deleted. The text of your notes, journal pages and tasks stays.` : `You've ${formatBytes(used)} stored, which fits, so everything is kept.`}</p>
+                <p className="text-[13.5px] leading-[1.55]">Your plan stays until {when}, then every prefill app moves to the free plan ({formatBytes(free.storage_limit_bytes)}). {over(free) > 0 ? `You store ${formatBytes(used)}, which is more than that. You'll have 60 days to read and download it, then we'll remove trash, oldest attachments and files, and finally oldest records until the account fits.` : `You've ${formatBytes(used)} stored, which fits, so everything is kept.`}</p>
                 <div className="flex gap-2">
                   <Button type="button" busy={busy === "cancel"} onClick={() => act("cancel", api.cancelPlan)}>Cancel at {when}</Button>
                   <Button type="button" variant="plain" onClick={() => setConfirmCancel(false)}>Keep my plan</Button>
@@ -394,7 +394,7 @@ function DeleteAccount({ me }: { me: Me }) {
       <form onSubmit={submit} className="flex flex-col gap-4 p-6">
         <h2 id="delete" className="scroll-mt-6 text-[17px] font-semibold">Delete account</h2>
         <p className="text-[13.5px] leading-[1.55] text-muted">
-          This deletes your prefill account, which you use for Notes, Journal and Tasks. Everything you stored in every prefill app is removed from our server, and a paid plan ends. It can't be undone. Export from each app first if you want a copy.
+          This deletes your prefill account, which you use for Notes, Journal, Tasks, Drive, Docs and Sheets. Everything you stored in every prefill app is removed from our server, and a paid plan ends. It can't be undone. Export from each app first if you want a copy.
         </p>
         {!open ? (
           <Button type="button" variant="plain" onClick={() => setOpen(true)}>Delete my account…</Button>
@@ -446,7 +446,7 @@ function ChangeEmail({ me }: { me: Me }) {
       <form onSubmit={submit} className="flex flex-col gap-4 p-6">
         <h2 id="email" className="scroll-mt-6 text-[17px] font-semibold">Email address</h2>
         <p className="text-[13.5px] leading-[1.55] text-muted">
-          Now <span className="text-ink">{me.user.email}</span>. We email a link to the new address, and nothing changes until you open it. Your notes and password stay as they are.
+          Now <span className="text-ink">{me.user.email}</span>. We email a link to the new address, and nothing changes until you open it. Your files and password stay as they are.
         </p>
         <Field label="New email" type="email" name="new-email" autoComplete="off" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Your password" type="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />

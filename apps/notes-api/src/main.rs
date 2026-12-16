@@ -126,15 +126,17 @@ fn router(state: AppState) -> Router {
         .route("/api/records", get(records::list))
         .route(
             "/api/records/{id}",
-            put(records::put)
+            put(records::put).get(records::one)
                 .delete(records::delete)
                 .layer(axum::extract::DefaultBodyLimit::max(records::MAX_RECORD_BYTES * 4 / 3 + 4096)),
         )
         .route("/api/blobs", get(blobs::info).post(blobs::reserve))
         .route("/api/blobs/{id}", get(blobs::download).delete(blobs::remove))
+        .route("/api/blobs/{id}/parts", post(blobs::parts))
         .route("/api/blobs/{id}/commit", post(blobs::commit))
         .route("/internal/purge", post(members::purge))
-        .route("/internal/purge-files", post(blobs::purge_files))
+        .route("/internal/cleanup-list", post(blobs::inventory))
+        .route("/internal/cleanup-item", post(blobs::evict))
         // One line per request: status and time, inside the request's own span (id, route).
         .layer(
             TraceLayer::new_for_http()

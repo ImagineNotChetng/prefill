@@ -1,3 +1,4 @@
+import {driveBytes} from "../DrivePicker";
 import * as Comlink from "comlink";
 import { api, ApiError } from "../api";
 import { vault } from "../crypto/client";
@@ -61,6 +62,7 @@ async function fetchBlob(id: string): Promise<Uint8Array> {
 
 /** The file's bytes, from the record or from object storage. */
 export async function fileBytes(id: string, rec: FileRec): Promise<Uint8Array> {
+  if(rec.fromDrive)return driveBytes(rec.fromDrive,id);
   return rec.ext ? fetchBlob(id) : Uint8Array.from(atob(rec.data), (c) => c.charCodeAt(0));
 }
 

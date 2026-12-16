@@ -25,8 +25,8 @@ fi
 psql_ -c "CREATE DATABASE $scratch" >/dev/null
 trap 'psql_ -c "DROP DATABASE IF EXISTS $scratch" >/dev/null' EXIT
 restore_
-users=$(psql_scratch -c "SELECT count(*) FROM $schema.users")
+members=$(psql_scratch -c "SELECT count(*) FROM $schema.members")
 records=$(psql_scratch -c "SELECT count(*) FROM $schema.records")
 migrations=$(psql_scratch -c "SELECT count(*) FROM $schema._sqlx_migrations")
-echo "restored $dump: $users users, $records records, $migrations migrations applied"
+echo "restored $dump: $members members, $records records, $migrations migrations applied"
 [[ "$migrations" -ge 1 ]] || { echo "restore looks empty or wrong" >&2; exit 1; }

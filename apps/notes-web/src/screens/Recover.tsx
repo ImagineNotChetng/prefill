@@ -81,7 +81,7 @@ export function Recover({ onDone, goLogin }: { onDone: (me: Me) => void; goLogin
   return (
     <AuthPage
       title="Recover your account"
-      subtitle="Enter the recovery key you saved when you signed up, and choose a new password. Your notes stay exactly as they are."
+      subtitle="Enter the recovery key you saved when you signed up, and choose a new password. Your files stay exactly as they are."
       footer={
         <>
           Remembered it?{" "}

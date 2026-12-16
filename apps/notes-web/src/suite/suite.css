@@ -1,0 +1,449 @@
+.suite {
+  --line: 1px solid var(--color-hair);
+  --paper: var(--color-paper);
+  --ink: var(--color-ink);
+  --side: var(--color-side);
+  --muted: var(--color-muted);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+  button,
+  a,
+  select {
+    cursor: pointer;
+  }
+  button:not([class]),
+  .tools button,
+  dialog button,
+  select {
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  button:hover,
+  a:hover,
+  select:hover,
+  button[data-on="true"] {
+    background: var(--color-hair);
+  }
+  input {
+    min-width: 0;
+  }
+  .mast,
+  .tools,
+  .crumb,
+  .new,
+  .attachments {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mast {
+    padding: 10px 18px;
+    border-bottom: var(--line);
+    gap: 14px;
+    min-height: 54px;
+  }
+  .status {
+    font: 11px var(--font-mono);
+    margin-left: auto;
+    color: var(--muted);
+  }
+  .theme-picker {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+  }
+  .theme-picker:hover {
+    background: var(--color-hair);
+  }
+  .theme-picker:focus-within {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+  .theme-picker select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    padding: 0;
+  }
+  .mast .search {
+    background: var(--side);
+    padding: 7px 12px;
+    width: min(32vw, 400px);
+    border: var(--line);
+  }
+  .title {
+    flex: 1;
+    font-weight: 500;
+  }
+  .mobile {
+    display: none;
+  }
+  [role="alert"] {
+    padding: 8px 20px;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  [role="alert"] button {
+    text-decoration: underline;
+  }
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .rail {
+    width: 228px;
+    display: flex;
+    flex-direction: column;
+    padding: 22px 14px;
+    background: var(--side);
+    border-right: var(--line);
+    overflow: auto;
+  }
+  .solid {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 10px 15px;
+    font-weight: 550;
+    clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  }
+  .solid:hover {
+    background: var(--muted);
+  }
+  .new {
+    justify-content: space-between;
+    font-size: 13px;
+    margin-top: 5px;
+  }
+  nav,
+  .folders {
+    border-top: var(--line);
+    margin: 18px 0 6px;
+    padding: 14px 0;
+  }
+  nav button,
+  .folders button,
+  .choice,
+  .docoutline button {
+    display: block;
+    text-align: left;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  nav span {
+    display: inline-block;
+    width: 28px;
+    font: 16px var(--font-mono);
+  }
+  small,
+  .labels {
+    font: 11px var(--font-mono);
+    letter-spacing: 0.055em;
+    color: var(--muted);
+  }
+  small {
+    display: block;
+    margin: 12px 0;
+  }
+  .quota {
+    margin-top: auto;
+    font: 12px var(--font-mono);
+    text-align: left;
+    padding: 12px;
+  }
+  .quota div {
+    background: var(--color-hair);
+    mask: repeating-linear-gradient(90deg, black 0 6px, transparent 6px 8px);
+    margin: 10px 0;
+  }
+  .quota i {
+    display: block;
+    background: var(--ink);
+    height: 12px;
+  }
+  .library {
+    flex: 1;
+    overflow: auto;
+    padding: 26px clamp(16px, 4vw, 70px);
+  }
+  .crumb {
+    margin-bottom: 20px;
+  }
+  h1,
+  h2 {
+    font-weight: 600;
+    letter-spacing: -0.04em;
+  }
+  h1 {
+    font-size: 26px;
+    margin-right: auto;
+  }
+  h2 {
+    font-size: 21px;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+  }
+  .listing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 13% 12% 110px 36px 38px;
+    align-items: center;
+    min-height: 48px;
+    border-bottom: var(--line);
+  }
+  .listing > :first-child {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    text-align: left;
+    min-width: 0;
+    padding: 10px 6px;
+  }
+  .listing > :first-child span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .listing > span:not(:first-child) {
+    font: 12px var(--font-mono);
+    color: var(--muted);
+  }
+  .labels {
+    min-height: 34px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--ink);
+  }
+  .fileicon {
+    font: 18px var(--font-mono);
+    width: 16px;
+  }
+  .empty {
+    display: grid;
+    justify-items: center;
+    margin: 14vh auto;
+    text-align: center;
+  }
+  .empty button {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  dialog {
+    margin: auto;
+    padding: 24px;
+    width: min(580px, 94vw);
+    max-height: 85dvh;
+    overflow: auto;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid;
+    box-shadow: 4px 4px var(--ink);
+  }
+  dialog::backdrop {
+    background: #17171755;
+  }
+  .close {
+    float: right;
+  }
+  dialog img,
+  video,
+  iframe {
+    max-height: 52vh;
+    max-width: 100%;
+    margin: 12px auto;
+    display: block;
+  }
+  iframe {
+    width: 100%;
+    height: 50vh;
+  }
+  .tools,
+  .attachments {
+    border-bottom: var(--line);
+    padding: 5px 12px;
+    overflow: auto;
+    flex: none;
+    font-size: 13px;
+  }
+  .attachments {
+    max-height: 140px;
+  }
+  .attachments > div {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    background: var(--side);
+  }
+  .attachments img {
+    max-height: 96px;
+  }
+  .doc-tools {
+    gap: 2px;
+  }
+  .doc-tools button[aria-label] {
+    padding: 8px;
+    border-radius: 4px;
+    flex: none;
+  }
+  .tools input {
+    background: var(--paper);
+    flex: 1;
+    min-width: 140px;
+    padding: 5px 10px;
+  }
+  .paperdesk {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    align-items: flex-start;
+    background: var(--side);
+  }
+  .docoutline {
+    outline: none;
+    padding: 20px;
+    width: 215px;
+    position: sticky;
+    top: 0;
+    max-height: 100%;
+    overflow: auto;
+    flex: none;
+  }
+  article {
+    width: min(790px, 100%);
+    margin: 24px auto;
+    min-height: 1000px;
+    background: var(--paper);
+    border: var(--line);
+    padding: clamp(20px, 6vw, 85px);
+  }
+  article h1 {
+    font-size: 36px;
+    margin-bottom: 24px;
+  }
+  .page-body {
+    min-height: 70vh;
+    font-size: 16px;
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+  .page-body table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  td,
+  th {
+    border: var(--line);
+    padding: 6px;
+    min-width: 50px;
+  }
+  th {
+    background: var(--side);
+  }
+}
+@media (max-width: 760px) {
+  .suite {
+    .mast {
+      gap: 3px;
+      padding: 8px;
+      font-size: 12px;
+    }
+    .mobile {
+      display: block;
+    }
+    .theme-picker span,
+    .rail,
+    .logout,
+    .listing > :nth-child(2),
+    .listing > :nth-child(3),
+    .listing > :nth-child(4) {
+      display: none;
+    }
+    .docoutline {
+      position: absolute;
+      z-index: 3;
+      top: auto;
+      background: var(--paper);
+      border: var(--line);
+    }
+    .status {
+      position: absolute;
+      bottom: 6px;
+      right: 8px;
+      background: var(--paper);
+      z-index: 3;
+    }
+    .rail.expanded {
+      display: flex;
+      position: absolute;
+      top: 54px;
+      bottom: 0;
+      z-index: 4;
+    }
+    .listing {
+      grid-template-columns: minmax(0, 1fr) 36px 38px;
+    }
+    .mast .search {
+      flex: 1;
+    }
+    .mast button:not([class]) {
+      padding: 5px;
+    }
+    article {
+      margin: 0;
+      border: 0;
+    }
+  }
+}
+@media print {
+  .suite {
+    height: auto;
+    display: block;
+    overflow: visible;
+    background: white;
+    color: black;
+  }
+  .suite .mast,
+  .suite .tools,
+  .suite .docoutline,
+  .suite .attachments button {
+    display: none;
+  }
+  .suite .paperdesk,
+  .suite article,
+  .suite .attachments {
+    display: block;
+    background: white;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    border: none;
+    max-height: none;
+    min-height: 0;
+    width: 100%;
+  }
+  .suite .attachments img {
+    max-height: 280px;
+  }
+}
+
+.suite .sheet-canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+}
+.suite .sheet-actions {
+  border-top: var(--line);
+  border-bottom: 0;
+  background: var(--side);
+  padding-block: 1px;
+}

@@ -5,6 +5,9 @@ const APPS = [
   { id: "notes", name: "Notes" },
   { id: "journal", name: "Journal" },
   { id: "tasks", name: "Tasks" },
+  { id: "drive", name: "Drive" },
+  { id: "docs", name: "Docs" },
+  { id: "sheets", name: "Sheets" },
 ] as const;
 
 type AppId = (typeof APPS)[number]["id"];
@@ -22,6 +25,9 @@ function Caret({ open }: { open: boolean }) {
 export function AppGlyph({ id, size = 16 }: { id: AppId; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" shapeRendering="crispEdges" fill="none" stroke="currentColor" strokeWidth="2" className="flex-none">
+      {id === "drive" && <path d="M2 7V3h5l2 2h5v8H2V7h12" />}
+      {id === "docs" && <path d="M3 2h7l3 3v9H3zM6 7h4M6 10h4" />}
+      {id === "sheets" && <path d="M2 2h12v12H2zM2 6h12M2 10h12M7 6v8" />}
       {id === "notes" && (
         <>
           <rect x="3" y="2" width="10" height="12" />
@@ -58,7 +64,7 @@ function Check() {
  * this origin (/notes/, /journal/, /tasks/) and hand the unlocked key over in this tab, so
  * switching apps does not ask for the password again.
  */
-export function AppMenu({ current, children }: { current: AppId; /** Extra brand content shown inside the trigger (unused by the default label). */ children?: ReactNode }) {
+export function AppMenu({ current, children,beforeSwitch }: { beforeSwitch?:()=>Promise<void>; current: AppId; /** Extra brand content shown inside the trigger (unused by the default label). */ children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -133,7 +139,7 @@ export function AppMenu({ current, children }: { current: AppId; /** Extra brand
                 key={app.id}
                 role="menuitem"
                 href={`/${app.id}/`}
-                onClick={(e) => void switchApp(e, app.id)}
+                onClick={(e) => void switchApp(e, app.id,beforeSwitch)}
                 className="flex h-9 items-center gap-2.5 px-2 text-[13.5px] hover:bg-side focus-visible:bg-side focus-visible:outline-none pointer-coarse:h-10"
               >
                 <AppGlyph id={app.id} />

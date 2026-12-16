@@ -12,7 +12,7 @@ import { installLongPress, registerServiceWorker } from "./device";
 applyTheme();
 startReporting();
 installLongPress();
-registerServiceWorker();
+if(location.pathname.startsWith("/notes/")) registerServiceWorker();
 
 // React reports render errors here, not to window.onerror.
 createRoot(document.getElementById("root")!, {

@@ -53,6 +53,30 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  drive-api:
+    build:
+      context: ..
+      dockerfile: apps/notes-api/Dockerfile
+    image: prefill-notes-api:local
+    restart: unless-stopped
+    logging: *logging
+    env_file: ../.env
+    environment:
+      BIND_ADDR: 0.0.0.0:8080
+      TRUST_PROXY: "true"
+      APP_ID: drive
+      DATABASE_SCHEMA: prefill_drive
+      DATABASE_URL: ${DRIVE_DATABASE_URL:-${DATABASE_URL}}
+      ACCOUNTS_URL: ${ACCOUNTS_URL:-http://accounts-api:8090}
+      LOG_FORMAT: json
+    networks:
+      shared:
+        aliases: [drive-api]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
   notes-api:
     build:
       context: ..

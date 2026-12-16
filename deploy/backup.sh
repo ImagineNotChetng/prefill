@@ -11,8 +11,14 @@ set -euo pipefail
 dir="${1:-./backups}"
 schema="${DATABASE_SCHEMA:-prefill_notes}"
 keep="${KEEP:-14}"
+prefix=notes
+if [[ "$schema" == *drive ]]; then
+  prefix=drive
+  keep="${KEEP:-1}"
+fi
+umask 077
 mkdir -p "$dir"
-out="$dir/notes-$(date -u +%Y%m%dT%H%M%SZ).dump"
+out="$dir/$prefix-$(date -u +%Y%m%dT%H%M%SZ).dump"
 
 if [[ -n "${PG_CONTAINER:-}" ]]; then
   : "${PG_USER:?set PG_USER and PG_DB with PG_CONTAINER}" "${PG_DB:?}"
@@ -26,4 +32,4 @@ chmod 600 "$out"
 echo "wrote $out ($(wc -c < "$out" | tr -d ' ') bytes)"
 
 # keep the newest $keep dumps
-ls -1t "$dir"/notes-*.dump 2>/dev/null | tail -n +"$((keep + 1))" | while read -r old; do rm -f -- "$old"; echo "pruned $old"; done
+ls -1t "$dir"/"$prefix"-*.dump 2>/dev/null | tail -n +"$((keep + 1))" | while read -r old; do rm -f -- "$old"; echo "pruned $old"; done
