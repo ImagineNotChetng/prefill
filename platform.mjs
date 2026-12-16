@@ -6,7 +6,7 @@ const revision = "b26b79b77b33e079493850731d907a0b8d59d69f";
 const git = (repo, ...args) => execFileSync("git", ["-C", repo, ...args], { maxBuffer: 8 * 1024 * 1024 });
 const hasRevision = (repo) => {
   try {
-    git(repo, "cat-file", "-e", revision + "^{commit}");
+    git(repo, "rev-parse", "--verify", "--quiet", revision + "^{commit}");
     return true;
   } catch {
     return false;
