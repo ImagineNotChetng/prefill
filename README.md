@@ -1,6 +1,6 @@
 # prefill accounts
 
-One prefill account for every prefill app (Notes, Journal, Tasks, and whatever comes next): sign-up, sign-in, sessions and devices, recovery, email changes, the plan and billing, and the storage limit across every app. In production the apps live under one origin at paths (`prefill.here/notes`, `/journal`, `/tasks`): each app calls `/api/*` under its own base path, the reverse proxy strips the prefix, and the app sends `X-Prefill-App` so emails and billing redirects return to the right path.
+One prefill account for every prefill app (Notes, Journal, Tasks, Drive, Docs, Sheets and whatever comes next): sign-up, sign-in, sessions and devices, recovery, email changes, the plan and billing, and the storage limit across every app. In production the apps live under one origin at paths (`prefill.here/notes`, `/journal`, `/tasks`, `/drive`, `/docs`, `/sheets`): each app calls `/api/*` under its own base path, the reverse proxy strips the prefix, and the app sends `X-Prefill-App` so emails and billing redirects return to the right path.
 
 It is zero-knowledge. The browser turns the password into two keys with Argon2id; this service only sees the *auth key* (and hashes it again) and keys wrapped in ways it can't open. The same account key unlocks every app's data, so one account works everywhere.
 
