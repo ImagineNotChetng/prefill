@@ -43,8 +43,9 @@ export function Desk({
   const phone = usePhone();
   const theme = useTheme();
   const [view, setView] = useState<View>({ kind: startIn === "settings" ? "settings" : "home" });
-  /** On a phone one of the two shows at a time; it starts on the list. */
+  /** On a phone one of the two shows at a time; it opens today's page straight away. */
   const [showList, setShowList] = useState(startIn !== "settings");
+  const openedOnPhone = useRef(false);
   const [sidebar, setSidebar] = useState(true);
   const [searching, setSearching] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
@@ -100,9 +101,14 @@ export function Desk({
   const newJournal = () => show({ kind: "new", name: "" });
   const goToday = () => (daily ? openToday(daily.id) : newJournal());
 
-  // On a computer the app opens straight onto today's page, without taking a phone off its list.
+  // Open straight onto today's page, on computers and on a phone's first visit.
   useEffect(() => {
-    if (store.status !== "ready" || view.kind !== "home" || !daily || phone) return;
+    if (store.status !== "ready" || view.kind !== "home" || !daily) return;
+    if (phone) {
+      if (openedOnPhone.current) return;
+      openedOnPhone.current = true;
+      setShowList(false);
+    }
     setView({ kind: "page", id: store.openForToday(daily.id, today), day: localDay(today) });
   }, [store.status, view.kind, daily?.id, phone]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -265,7 +271,7 @@ export function Desk({
               </span>
             </div>
           )}
-          {view.kind === "page" ? main : <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{main}</div>}
+          {view.kind === "page" ? main : view.kind === "settings" ? <div className="flex min-h-0 flex-1 flex-col">{main}</div> : <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{main}</div>}
         </main>
       </div>
 
@@ -352,9 +358,8 @@ function StatusBar({
     <footer className="flex h-[calc(2rem+env(safe-area-inset-bottom))] shrink-0 items-stretch overflow-hidden border-t border-hair bg-side pb-[env(safe-area-inset-bottom)] font-mono text-[12px] whitespace-nowrap">
       <span role="status" aria-live="polite" title={saveText} className="flex w-10 shrink-0 items-center justify-center bg-ink text-paper">
         {save.kind === "saving" ? <Dither className="size-4 [--px:2px]" /> : <Icon name={save.kind === "saved" ? "check" : "alert"} />}
-        <span className="sr-only">{saveText}</span>
       </span>
-      {(save.kind === "error" || save.kind === "offline") && <span className="flex min-w-0 items-center truncate px-2.5">{saveText}</span>}
+      <span className={`flex min-w-0 items-center truncate px-2.5 ${save.kind === "saved" ? "text-muted max-sm:hidden" : ""}`}>{saveText}</span>
       {words !== null && (
         <span className="flex items-center gap-4 px-2.5 text-muted">
           <span>
@@ -397,7 +402,7 @@ function StatusBar({
       >
         {THEMES.map((t) => (
           <option key={t.id} value={t.id}>
-            {t.label}
+            {`Theme: ${t.label}`}
           </option>
         ))}
       </select>
