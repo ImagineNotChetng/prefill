@@ -13,7 +13,7 @@ One prefill account and one plan cover every app ([source](https://github.com/sa
 
 prefill also learns AI in public: [Learn](https://prefill.here/learn/) ([source](https://github.com/sahil0x01/prefill-learn)) and [Code](https://code.prefill.here), an open-source cloud coding agent ([source](https://github.com/sahil0x01/code)).
 
-Plain HTML and CSS in `public/`, no build step. The 90-second showcase film, vertical cut and six app loops in `public/media/` are recorded from the current apps and edited with `../dev/demo-video` (`showcase`, `showcase-vertical` and `loop-*` compositions). Served as static assets by a Cloudflare Worker (`prefill-home`). The same Worker routes `prefill.here/notes`, `/journal`, `/tasks`, `/drive`, `/docs` and `/sheets` to the prefill VPS (`worker.js`), while `prefill.here/learn` belongs to the `prefill-learn` Worker; the old `learn.prefill.here` hostname redirects to `/learn/`. It uses the same design system as the prefill apps: paper and ink, pixel corners and hard shadows.
+Plain HTML and CSS in `public/`, no build step. The 65-second showcase film, vertical cut and six app loops in `public/media/` are recorded from the current apps and edited with `../dev/demo-video` (`showcase`, `showcase-vertical` and `loop-*` compositions). Served as static assets by a Cloudflare Worker (`prefill-home`). The same Worker routes `prefill.here/notes`, `/journal`, `/tasks`, `/drive`, `/docs` and `/sheets` to the prefill VPS (`worker.js`), while `prefill.here/learn` belongs to the `prefill-learn` Worker; the old `learn.prefill.here` hostname redirects to `/learn/`. It uses the same design system as the prefill apps: paper and ink, pixel corners and hard shadows.
 
 ```bash
 npm install      # once
