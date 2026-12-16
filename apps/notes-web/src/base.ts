@@ -32,7 +32,11 @@ const setMeta = (selector: string, content: string) => document.querySelector(se
 setMeta('meta[name="description"]', meta.description);
 setMeta('meta[name="prefill-app"]', APP_ID);
 setMeta('meta[name="apple-mobile-web-app-title"]', APP_NAME);
-document.querySelector('link[rel="manifest"]')?.setAttribute("href", `${BASE}${meta.manifest}`);
+const manifestLink = document.querySelector('link[rel="manifest"]');
+const currentManifest = manifestLink?.getAttribute("href") ?? "";
+if (manifestLink && (APP_ID === "notes" || currentManifest.startsWith("/notes/"))) {
+  manifestLink.setAttribute("href", `${BASE}${meta.manifest}`);
+}
 
 /** An app path (like "/login") as a full address on this origin. */
 export const appPath = (path = "/") => `${BASE}${path.replace(/^\/+/, "")}`;
