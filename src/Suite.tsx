@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { AppMenu, AppGlyph } from "../AppMenu";
 import { Icon, type IconName } from "../icons";
 import { THEMES, setTheme, useTheme, type ThemeId } from "../theme";
@@ -29,6 +29,8 @@ import {
   type Data,
 } from "./storage";
 import { local } from "./local";
+import { Modal } from "./Modal";
+import { ShareDialog } from "./ShareDialog";
 import "./suite.css";
 
 const Sheets = lazy(() => import("./Sheets"));
@@ -57,26 +59,6 @@ function ThemePicker() {
   );
 }
 
-function Modal({ children, close }: { children: ReactNode; close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
-      <button type="button" className="close" onClick={close}>
-        Close ×
-      </button>
-      {children}
-    </dialog>
-  );
-}
 function PromptDialog({
   title,
   initial,
@@ -388,9 +370,15 @@ export default function Suite(props: Props) {
     [picker, choose] = useState(false),
     [source, filter] = useState(""),
     [menu, toggle] = useState(false),
-    [settings, setSettings] = useState(false);
+    [settings, setSettings] = useState(false),
+    [sharing, setSharing] = useState("");
   const [uploads, setUploads] = useState<string[]>([]),
-    [transferring, busy] = useState(false);
+    [transferring, busy] = useState(false),
+    [uploadPct, setUploadPct] = useState<number | null>(null);
+  const report = (text: string, fraction?: number) => {
+    say(text);
+    setUploadPct(fraction ?? null);
+  };
   type DialogRequest =
     | { kind: "prompt"; title: string; initial: string; confirmLabel: string; resolve: (value: string | null) => void }
     | { kind: "confirm"; message: string; confirmLabel: string; resolve: (ok: boolean) => void };
@@ -639,7 +627,7 @@ export default function Suite(props: Props) {
           say("");
           return;
         }
-        const item = await upload(f, folder, me.user.id, say);
+        const item = await upload(f, folder, me.user.id, report);
         replace(item);
         if (current) attach(item.id);
         await usage();
@@ -647,6 +635,7 @@ export default function Suite(props: Props) {
       say("");
     } finally {
       busy(false);
+      setUploadPct(null);
       await checkUploads();
     }
   }
@@ -698,7 +687,6 @@ export default function Suite(props: Props) {
           (i.source !== "drive" || usedIn(i).length > 0) &&
           (!source || i.source === source || usedIn(i).some((v) => v.app === source))
         );
-      if (app === "drive" && view === "My files" && !search && isFile(i) && i.source !== "drive") return false;
       if (view === "Starred") return d.star;
       return (
         app !== "drive" ||
@@ -804,13 +792,43 @@ export default function Suite(props: Props) {
         <span className="status" aria-live="polite">
           {status}
         </span>
-        {current && <button onClick={() => choose(true)}>＋ Attach</button>}
+        {current && (
+          <>
+            <button type="button" onClick={() => setSharing(current.id)} title="Share a read-only link">
+              Share
+            </button>
+            <button type="button" onClick={() => choose(true)} title="Attach a file from Drive">
+              ＋ <span>Attach</span>
+            </button>
+          </>
+        )}
         <ThemePicker />
-        <button onClick={() => account(() => setSettings(true))}>Settings</button>
+        <button
+          type="button"
+          className="settings-btn"
+          aria-label="Settings"
+          title="Settings"
+          onClick={() => account(() => setSettings(true))}
+        >
+          <Icon name="settings" />
+          <span className="max-sm:hidden">Settings</span>
+        </button>
         <button className="logout" onClick={() => account(onLogout)}>
           Sign out
         </button>
       </header>
+      {transferring && (
+        <div
+          className="upload-progress"
+          role="progressbar"
+          aria-label={status || "Uploading"}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={uploadPct == null ? undefined : Math.round(uploadPct * 100)}
+        >
+          <i style={uploadPct == null ? undefined : { width: Math.max(4, uploadPct * 100) + "%" }} />
+        </div>
+      )}
       {error && (
         <div role="alert">
           {error} <button onClick={() => (pending.current ? act(flush) : location.reload())}>Retry</button>
@@ -851,13 +869,14 @@ export default function Suite(props: Props) {
               act(async () => {
                 busy(true);
                 try {
-                  const i = await resume(k, say);
+                  const i = await resume(k, report);
                   replace(i);
                   if (current) attach(i.id);
                   say("");
                   await usage();
                 } finally {
                   busy(false);
+                  setUploadPct(null);
                   await checkUploads();
                 }
               })
@@ -945,6 +964,10 @@ export default function Suite(props: Props) {
         <div className="workspace">
           {menu && <button type="button" className="rail-scrim" aria-label="Close menu" onClick={() => toggle(false)} />}
           <aside className={"rail " + (menu ? "expanded" : "")}>
+            <button type="button" className="rail-close mobile" aria-label="Close menu" onClick={() => toggle(false)}>
+              <Icon name="x" />
+              <span>Close</span>
+            </button>
             <button className="solid" onClick={() => (app === "drive" ? trigger() : act(() => create(app)))}>
               {app === "drive" ? "↑  Upload files" : app === "docs" ? "＋  New document" : "＋  New spreadsheet"}
             </button>
@@ -1154,6 +1177,18 @@ export default function Suite(props: Props) {
               </>
             ) : (
               <>
+                {(isFile(file) || file.data.type === "docs" || file.data.type === "sheets") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = file.id;
+                      close();
+                      setSharing(id);
+                    }}
+                  >
+                    Share view-only link
+                  </button>
+                )}
                 {file.data.type === "folder" && (
                   <button type="button" onClick={() => act(() => exportFolder(items, file.id, say))}>
                     Export folder
@@ -1257,6 +1292,10 @@ export default function Suite(props: Props) {
       {dialog?.kind === "confirm" && (
         <ConfirmDialog message={dialog.message} confirmLabel={dialog.confirmLabel} onDone={finishDialog} />
       )}
+      {(() => {
+        const shared = items.find((i) => i.id === sharing);
+        return shared ? <ShareDialog item={shared} me={me} onClose={() => setSharing("")} /> : null;
+      })()}
     </main>
   );
 }
