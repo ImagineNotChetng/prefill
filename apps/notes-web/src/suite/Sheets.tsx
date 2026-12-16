@@ -5,6 +5,7 @@ import "@ironcalc/workbook/style.css";
 import { addView, encode, initialize, openWorkbook, sheetValues, type WorkbookData } from "./workbook";
 import { csv } from "./grid";
 import { download } from "./storage";
+import { burstOn } from "../celebrate";
 
 function palette() {
   const style = getComputedStyle(document.documentElement);
@@ -69,9 +70,18 @@ export default function Sheets({
   const [model, setModel] = useState<Model>();
   const [revision, refresh] = useState(0);
   const [error, fail] = useState("");
+  const [notice, setNotice] = useState("");
+  const noticeTimer = useRef(0);
   const initial = useRef(data);
   const save = useRef(change);
   save.current = change;
+  function flash(text: string, target?: Element | null) {
+    setNotice(text);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(""), 1800);
+    if (target) burstOn(target, { count: 16, distance: 44, size: 4 });
+  }
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
   useEffect(() => {
     let closed = false;
     let book: Model | undefined;
@@ -159,6 +169,7 @@ export default function Sheets({
               addView(model, action);
               refresh((n) => n + 1);
               fail("");
+              flash("Linked sheet created", e.currentTarget);
             } catch (err) {
               fail(err instanceof Error ? err.message : "Could not create the linked sheet.");
             }
@@ -173,17 +184,29 @@ export default function Sheets({
             <option value="matching">New sheet: filter by active cell</option>
           </optgroup>
         </select>
-        <button type="button" onClick={() => exportFile("xlsx")}>
+        <button
+          type="button"
+          onClick={(e) => {
+            exportFile("xlsx");
+            flash("XLSX downloaded", e.currentTarget);
+          }}
+        >
           Export XLSX
         </button>
         <button
           type="button"
           title="Active sheet only, values without formatting or formulas"
           aria-label="Export active sheet values only as CSV, without formatting or formulas"
-          onClick={() => exportFile("csv")}
+          onClick={(e) => {
+            exportFile("csv");
+            flash("CSV downloaded", e.currentTarget);
+          }}
         >
           Export values · CSV
         </button>
+        <span className="sheet-toast" role="status" aria-live="polite">
+          {notice}
+        </span>
       </div>
     </>
   );

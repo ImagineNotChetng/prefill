@@ -10,6 +10,7 @@ import { DrawingEmbed, DrawingsCtx, type DrawingsApi } from "./drawing";
 import { Backlinks } from "./Backlinks";
 import { DropFiles, FileEmbed, PageLink, PageLinkPicker } from "./embeds";
 import type { Entry, Page } from "../notes/types";
+import { burstOn } from "../celebrate";
 
 export type EditorDrawings = DrawingsApi & { create: () => string; createPage: (title: string) => string };
 
@@ -97,7 +98,15 @@ export function Editor({ page, onChange, drawings }: { page: Entry<Page>; onChan
   return (
     <DrawingsCtx.Provider value={drawings}>
     {editor && <Formatting editor={editor} id={page.id} drawings={drawings} tool={tool} setTool={setTool}/>}
-    <article className="enter-fade mx-auto max-w-[780px] px-6 pt-8 pb-16 sm:px-10 sm:pt-12">
+    <article
+      className="enter-fade mx-auto max-w-[780px] px-6 pt-8 pb-16 sm:px-10 sm:pt-12"
+      onClickCapture={(e) => {
+        const target = e.target;
+        if (target instanceof HTMLInputElement && target.type === "checkbox" && target.checked && target.closest('ul[data-type="taskList"]')) {
+          burstOn(target, { count: 22, distance: 48, size: 4 });
+        }
+      }}
+    >
       <input
         ref={title}
         aria-label="Page title"

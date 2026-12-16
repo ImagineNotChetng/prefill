@@ -28,6 +28,7 @@ import {
   type Item,
   type Data,
 } from "./storage";
+import { burstAt, burstOn } from "../celebrate";
 import { local } from "./local";
 import { Modal } from "./Modal";
 import { ShareDialog } from "./ShareDialog";
@@ -403,7 +404,8 @@ export default function Suite(props: Props) {
     setUploads((await local.keys(prefix(me.user.id))).map(String));
   }
   const input = useRef<HTMLInputElement>(null),
-    query = useRef<HTMLInputElement>(null);
+    query = useRef<HTMLInputElement>(null),
+    docsInsert = useRef<((id: string) => void) | null>(null);
   const pending = useRef<Item | null>(null),
     saving = useRef<Promise<void> | null>(null),
     timer = useRef(0);
@@ -611,7 +613,20 @@ export default function Suite(props: Props) {
   function attach(id: string) {
     const target = pending.current ?? latest.current;
     if (!target || target.id !== current?.id) return;
-    change(target, { ...target.data, links: [...new Set([...(target.data.links ?? []), id])] });
+    if (target.data.type === "docs" && docsInsert.current) {
+      // The Docs editor inserts an inline attachment node at the cursor; its onUpdate keeps
+      // the Drive link list in step with the document body.
+      docsInsert.current(id);
+      requestAnimationFrame(() => {
+        const node = document.querySelector(`.doc-attach-node[data-attachment-id="${id}"]`);
+        if (node) {
+          const r = node.getBoundingClientRect();
+          burstAt(r.left + 30, r.top + 30, { count: 24, distance: 64, size: 5 });
+        }
+      });
+    } else {
+      change(target, { ...target.data, links: [...new Set([...(target.data.links ?? []), id])] });
+    }
     choose(false);
   }
   async function receive(files: File[]) {
@@ -789,7 +804,7 @@ export default function Suite(props: Props) {
             onChange={(e) => find(e.target.value)}
           />
         )}
-        <span className="status" aria-live="polite">
+        <span className="status" aria-live="polite" key={status}>
           {status}
         </span>
         {current && (
@@ -918,7 +933,7 @@ export default function Suite(props: Props) {
       )}
       {current ? (
         <>
-          {!!current.data.links?.length && (
+          {current.data.type !== "docs" && !!current.data.links?.length && (
             <div className="attachments">
               {current.data.links.map((id) => {
                 const i = items.find((v) => v.id === id);
@@ -946,7 +961,14 @@ export default function Suite(props: Props) {
             </div>
           )}
           {current.data.type === "docs" ? (
-            <Docs data={current.data} change={(d) => change(current, d)} />
+            <Docs
+              key={current.id}
+              data={current.data}
+              change={(d) => change(current, d)}
+              items={items}
+              onOpenAttachment={(id) => pick(id)}
+              insertRef={docsInsert}
+            />
           ) : (
             <Suspense fallback={<p>Opening spreadsheet…</p>}>
               <Sheets
@@ -1087,7 +1109,10 @@ export default function Suite(props: Props) {
                     title={d.star ? "Unstar" : "Star"}
                     aria-label={d.star ? `Unstar ${d.name}` : `Star ${d.name}`}
                     aria-pressed={!!d.star}
-                    onClick={() => act(() => save({ ...i, data: { ...d, star: !d.star } }))}
+                    onClick={(e) => {
+                      if (!d.star) burstOn(e.currentTarget, { count: 18, distance: 44, size: 4 });
+                      act(() => save({ ...i, data: { ...d, star: !d.star } }));
+                    }}
                   >
                     {d.star ? "★" : "☆"}
                   </button>
@@ -1294,7 +1319,7 @@ export default function Suite(props: Props) {
       )}
       {(() => {
         const shared = items.find((i) => i.id === sharing);
-        return shared ? <ShareDialog item={shared} me={me} onClose={() => setSharing("")} /> : null;
+        return shared ? <ShareDialog item={shared} me={me} items={items} onClose={() => setSharing("")} /> : null;
       })()}
     </main>
   );

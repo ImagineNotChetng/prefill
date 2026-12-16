@@ -536,3 +536,15 @@ html {
     max-height: calc(100% - 220px);
   }
 }
+
+
+/* ── micro animations ─────────────────────────────────────────────── */
+.page-body ul[data-type="taskList"] > li > label input { transition: transform 100ms steps(2); }
+.page-body ul[data-type="taskList"] > li > label input:checked { animation: note-check-pop 300ms cubic-bezier(.2, 1.4, .4, 1) both; }
+.page-body li[data-checked="true"] > div { animation: note-checked 260ms steps(4) both; }
+@keyframes note-check-pop { 0% { transform: scale(.8); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes note-checked { from { opacity: .55; } to { opacity: 1; } }
+.action:active, .tool-dock button:active, [role="tab"]:active, aside button:active, button.action:active {
+  transform: translateY(1px);
+}
+.action, .tool-dock button { transition: background-color 120ms steps(2), color 120ms steps(2), transform 70ms steps(2); }

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, errorMessage, type Me, type OwnerShare } from "../api";
 import { BASE } from "../base";
 import { vault } from "../crypto/client";
+import { burstOn } from "../celebrate";
 import { Modal } from "./Modal";
 import { buildSharePayload, shareUrl } from "./share";
 import type { Item } from "./storage";
@@ -16,7 +17,7 @@ function message(e: unknown): string {
 type Mode = "onlyme" | "public" | "accounts";
 type ActiveMode = "public" | "accounts";
 
-export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose: () => void }) {
+export function ShareDialog({ item, me, items = [], onClose }: { item: Item; me: Me; items?: Item[]; onClose: () => void }) {
   const [loading, setLoading] = useState(true);
   const [share, setShare] = useState<OwnerShare | null>(null);
   const [key, setKey] = useState("");
@@ -62,7 +63,7 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
     setError("");
     setNotice("");
     try {
-      const payload = await buildSharePayload(item);
+      const payload = await buildSharePayload(item, items);
       const made = await vault.createShare(item.id, payload);
       const created = await api.createShare({
         token: made.token,
@@ -94,7 +95,7 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
       // Rotate the token whenever access changes, so links handed out under the old
       // access mode stop working and cannot come back to life if sharing is reopened.
       const token = await vault.newShareToken();
-      const payload = await buildSharePayload(item);
+      const payload = await buildSharePayload(item, items);
       const ciphertext = await vault.updateShare(item.id, share.owner_key, token, payload);
       const updated = await api.updateShare(share.id, { public: next === "public", token, ciphertext });
       setShare(updated);
@@ -185,7 +186,7 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
     setError("");
     setNotice("");
     try {
-      const payload = await buildSharePayload(item);
+      const payload = await buildSharePayload(item, items);
       const ciphertext = await vault.updateShare(item.id, share.owner_key, share.token, payload);
       const updated = await api.updateShare(share.id, { ciphertext });
       setShare(updated);
@@ -197,11 +198,12 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
     }
   }
 
-  async function copyLink() {
+  async function copyLink(target?: HTMLElement) {
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link);
       setNotice("Link copied.");
+      burstOn(target, { count: 18, distance: 42, size: 4 });
     } catch {
       setNotice("Select the link and copy it.");
     }
@@ -347,7 +349,7 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
                       value={link}
                       onFocus={(e) => e.currentTarget.select()}
                     />
-                    <button type="button" className="solid" onClick={() => void copyLink()}>
+                    <button type="button" className="solid" onClick={(e) => void copyLink(e.currentTarget)}>
                       Copy link
                     </button>
                   </div>
@@ -409,7 +411,7 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
                 </section>
               </>
             )}
-            <p className="share-notice" role="status" aria-live="polite">
+            <p className="share-notice" role="status" aria-live="polite" key={notice}>
               {notice}
             </p>
           </>
