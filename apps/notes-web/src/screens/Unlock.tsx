@@ -36,7 +36,7 @@ export function Unlock({ me, onDone, onLogout }: { me: Me; onDone: () => void; o
       title="Unlock your workspace"
       subtitle={
         <>
-          Signed in as <span className="font-medium text-ink">{me.user.email}</span>. Enter your password to decrypt in this browser.
+          Signed in as <span className="font-medium text-ink">{me.user.email}</span>. Enter your password to decrypt in this browser. Your keys stay only in this tab, so reloading asks again.
         </>
       }
       footer={
