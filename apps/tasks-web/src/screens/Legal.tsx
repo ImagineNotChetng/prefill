@@ -81,7 +81,7 @@ export function Terms() {
       </p>
       <p>
         If a paid plan ends, because you cancel or a payment can't be collected, the free limit applies. If you then store more than it holds, you have 60 days to read, download and delete. We email you when that starts, 30 days later
-        and at least a week before the end. After that we permanently delete the files you attached, in every prefill app, and they can't be recovered. The text of your notes, journal pages and tasks is kept. Paying again, or getting under the
+        and at least a week before the end. After that we permanently remove trash first, then the oldest files and attachments, then the oldest documents and records if necessary to fit 100 MB. Renewing or getting under the
         limit, stops this.
       </p>
       <h2>Paying</h2>

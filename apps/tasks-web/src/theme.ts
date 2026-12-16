@@ -12,14 +12,22 @@ export const THEMES = [
 
 export type ThemeId = (typeof THEMES)[number]["id"];
 
-const KEY = "prefill-tasks-theme";
+// All six apps share an origin. Resolve conflicting old preferences identically
+// regardless of which app opens first.
+const KEY = "prefill-theme";
+const legacyKeys = ["prefill-notes-theme", "prefill-journal-theme", "prefill-tasks-theme"];
+let sessionTheme: ThemeId | undefined;
 const dark = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
 const listeners = new Set<() => void>();
 
 export function getTheme(): ThemeId {
+  if (sessionTheme) return sessionTheme;
   try {
-    const saved = localStorage.getItem(KEY);
-    if (THEMES.some((t) => t.id === saved)) return saved as ThemeId;
+    for (const key of [KEY, ...legacyKeys]) {
+      const saved = localStorage.getItem(key);
+      const theme = THEMES.find((t) => t.id === saved);
+      if (theme) return theme.id;
+    }
   } catch {
     /* storage blocked: fall through to auto */
   }
@@ -33,7 +41,8 @@ function resolve(id: ThemeId): Exclude<ThemeId, "auto"> {
 
 export function applyTheme(id: ThemeId = getTheme()) {
   const root = document.documentElement;
-  root.dataset.theme = resolve(id);
+  const resolved = resolve(id);
+  if (root.dataset.theme !== resolved) root.dataset.theme = resolved;
   // the browser's own chrome (mobile address bar) follows along
   const paper = getComputedStyle(root).getPropertyValue("--color-paper").trim();
   if (paper) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
@@ -42,12 +51,27 @@ export function applyTheme(id: ThemeId = getTheme()) {
 export function setTheme(id: ThemeId) {
   try {
     localStorage.setItem(KEY, id);
+    sessionTheme = undefined;
   } catch {
-    /* not saved, but still applied for this visit */
+    sessionTheme = id;
   }
   applyTheme(id);
   listeners.forEach((l) => l());
 }
+
+function refreshTheme() {
+  applyTheme();
+  listeners.forEach((l) => l());
+}
+
+window.addEventListener("storage", (event) => {
+  if (event.key !== null && event.key !== KEY && !legacyKeys.includes(event.key)) return;
+  if (event.key === KEY || event.key === null) sessionTheme = undefined;
+  refreshTheme();
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) refreshTheme();
+});
 
 dark?.addEventListener("change", () => {
   if (getTheme() === "auto") applyTheme("auto");

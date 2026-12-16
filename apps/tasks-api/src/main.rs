@@ -97,7 +97,7 @@ fn router(state: AppState) -> Router {
         .route("/api/records", get(records::list))
         .route(
             "/api/records/{id}",
-            put(records::put)
+            put(records::put).get(records::one)
                 .delete(records::delete)
                 .layer(axum::extract::DefaultBodyLimit::max(records::MAX_RECORD_BYTES * 4 / 3 + 4096)),
         )
@@ -113,7 +113,8 @@ fn router(state: AppState) -> Router {
         .route("/api/blobs/{id}/commit", post(blobs::commit))
         // For the account service only. Never routed from the internet (see deploy/shared-caddy.Caddyfile).
         .route("/internal/purge", post(usage::internal_purge))
-        .route("/internal/purge-files", post(blobs::purge_files))
+        .route("/internal/cleanup-list", post(blobs::inventory))
+        .route("/internal/cleanup-item", post(blobs::evict))
         // One line per request: status and time, inside the request's own span (id, route).
         .layer(
             TraceLayer::new_for_http()

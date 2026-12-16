@@ -1,3 +1,6 @@
+import {DrivePicker,reference} from "../DrivePicker";
+import {api} from "../api";
+import {vault} from "../crypto/client";
 import { useEffect, useRef, useState } from "react";
 import { cleanTag } from "./quick";
 import { dueLabel, durationLabel, timeLabel } from "./dates";
@@ -7,7 +10,7 @@ import { PATTERNS, type Entry, type List, type Priority, type Subtask, type Task
 import { remindLabel, repeatLabel } from "./when";
 import type { PickerFocus } from "./DatePicker";
 import { errorMessage } from "../api";
-import { sizeLabel, viewable, type FileStore } from "./files";
+import { preserveAttachment,fileStore,sizeLabel, viewable, type FileStore } from "./files";
 import { placeLabel } from "./Extras";
 import type { Attachment } from "./types";
 
@@ -159,9 +162,11 @@ export function Detail({
       setFileError(`${a.name}: ${e instanceof Error ? e.message : errorMessage(e)}`);
     }
   };
-  const removeFile = (a: Attachment) => {
-    onEdit({ files: t.files.filter((x) => x.id !== a.id) });
-    void files?.remove(a.id).catch(() => setFileError(`${a.name} is off the task but couldn't be deleted from storage yet.`));
+  const removeFile = async (a: Attachment) => {
+    if(files===fileStore){
+      try{await preserveAttachment(a)}catch(e){setFileError(errorMessage(e));return}
+    }
+    onEdit({ files: filesNow.current.filter((x) => x.id !== a.id) });
   };
 
   useEffect(() => {
@@ -403,6 +408,7 @@ export function Detail({
                 <span className="min-w-0 flex-1 truncate underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink">{a.name}</span>
                 <span className="flex-none font-mono text-[12px] text-muted">{sizeLabel(a.size)}</span>
               </button>
+              <a href={`/drive/#${a.id}`} target="_blank" rel="noopener" className="text-xs underline">Manage in Drive</a>
               <button type="button" aria-label={`Remove ${a.name}`} onClick={() => removeFile(a)} disabled={!files} className="grid size-7 place-items-center text-muted hover:text-ink">
                 <Close size={8} />
               </button>
@@ -415,6 +421,18 @@ export function Detail({
             </li>
           ))}
         </ul>
+        {files&&<DrivePicker pick={async f=>{
+          const link=reference(f)!
+          if(filesNow.current.some(x=>x.id===link.id))return
+          try{
+            if(link.source!=="tasks"){
+              try{await api.putRecord(link.id,0,await vault.sealRecord(link.id,link.meta),"file")}
+              catch(e){if(!(e instanceof Error&&e.message==="version_conflict"))throw e}
+            }
+            const {name,mime,size}=link.meta
+            onEdit({files:[...filesNow.current,{id:link.id,name,mime,size,added:Date.now()}]})
+          }catch(e){setFileError(errorMessage(e))}
+        }}/>}
         {files ? (
           <button
             type="button"

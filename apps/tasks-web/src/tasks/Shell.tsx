@@ -24,7 +24,7 @@ import { Calendar } from "./Calendar";
 import { Heading } from "./ListScreens";
 import type { Priority, Task } from "./types";
 import { PlaceDialog } from "./Extras";
-import { sweepTrash, trashFiles, untrashFiles } from "./files";
+
 import { bySection, counts as countAll, inList, orderBetween, retag, logbook as logbookOf, sortLists, tagNames, today as todayOf, upcoming as upcomingOf, viewFromPath, viewPath, withTag, type View } from "./views";
 
 /** How long a completed task stays in place with Undo before it moves away. */
@@ -125,6 +125,12 @@ export function TasksApp({
   const c = useMemo(() => countAll(store.tasks, day), [store.tasks, day]);
   const tags = useMemo(() => tagNames(c), [c]);
 
+  useEffect(()=>{
+    if(store.status!=="ready")return
+    const linked=store.tasks.find(t=>t.id===location.hash.slice(1))
+    if(linked){setSelected(linked.id);setOpen(linked.id)}
+  },[store.status])
+
   // A list or tag that went away (deleted on another device) sends you back to Today.
   useEffect(() => {
     if (store.status !== "ready") return;
@@ -172,12 +178,6 @@ export function TasksApp({
       const t = store.tasks.find((x) => x.id === id);
       if (!t) return;
       void store.removeTask(id);
-      // Its files are deleted once Undo is gone; a closed tab finishes the job next time.
-      if (backend.files && t.data.files.length) {
-        trashFiles(t.data.files.map((f) => f.id), Date.now() + DELETE_UNDO_MS);
-        const files = backend.files;
-        setTimeout(() => void sweepTrash(files), DELETE_UNDO_MS + 500);
-      }
       setOpen((o) => (o === id ? null : o));
       setSelected((s) => (s === id ? null : s));
       setDeleted(t.data);
@@ -186,12 +186,8 @@ export function TasksApp({
     },
     [store, backend],
   );
-  useEffect(() => {
-    if (backend.files) void sweepTrash(backend.files);
-  }, [backend]);
   const restore = () => {
     if (!deleted) return;
-    untrashFiles(deleted.files.map((f) => f.id));
     const id = store.addTask(deleted);
     setDeleted(null);
     setSelected(id);

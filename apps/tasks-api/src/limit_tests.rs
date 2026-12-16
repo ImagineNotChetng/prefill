@@ -471,29 +471,32 @@ async fn snooze_brings_back_what_was_just_sent() {
 }
 
 #[tokio::test]
-async fn an_ended_plan_loses_its_files_and_keeps_its_records() {
+async fn cleanup_rejects_stale_items_and_removes_only_the_selected_record() {
     let Some(h) = Harness::new(10_000, 0).await else { return };
-    assert_eq!(h.put(Uuid::new_v4(), 0, 700).await.0, StatusCode::OK);
-    for (size, committed) in [(5000_i64, true), (200, false)] {
-        sqlx::query("INSERT INTO blobs (user_id, id, size, committed) VALUES ($1, $2, $3, $4)")
-            .bind(h.user).bind(Uuid::new_v4()).bind(size).bind(committed)
-            .execute(&h.state.db).await.unwrap();
+    let id = Uuid::new_v4();
+    assert_eq!(h.put(id, 0, 700).await.0, StatusCode::OK);
+    assert_eq!(h.put(Uuid::new_v4(), 0, 100).await.0, StatusCode::OK);
+    let inventory = format!("{}/internal/cleanup-list", h.api);
+    let evict = format!("{}/internal/cleanup-item", h.api);
+    let body = json!({"user_id":h.user});
+    assert_eq!(
+        h.http.post(&inventory).json(&body).send().await.unwrap().status(),
+        StatusCode::FORBIDDEN
+    );
+    for attempt in 0..2 {
+        let res = h.http.post(&inventory).bearer_auth(SECRET).json(&body).send().await.unwrap();
+        let items = res.json::<Vec<Value>>().await.unwrap();
+        let item = items.iter().find(|v| v["id"] == json!(id)).unwrap();
+        let req = json!({"user_id":h.user,"item":item});
+        assert_eq!(
+            h.http.post(&evict).json(&req).send().await.unwrap().status(),
+            StatusCode::FORBIDDEN
+        );
+        if attempt == 0 {
+            assert_eq!(h.put(id, 1, 750).await.0, StatusCode::OK);
+        }
+        let res = h.http.post(&evict).bearer_auth(SECRET).json(&req).send().await.unwrap();
+        assert_eq!(res.status(), if attempt == 0 { StatusCode::CONFLICT } else { StatusCode::OK });
     }
-    h.ledger.lock().unwrap().tasks = 5900;
-
-    let bucket = serve(Router::new().fallback(|| async { StatusCode::NO_CONTENT })).await;
-    let mut state = h.state.clone();
-    state.store = Some(Arc::new(crate::s3::ObjectStore::at(&format!("http://{bucket}"))));
-    let purge = format!("http://{}/internal/purge-files", serve(crate::router(state)).await);
-
-    let body = json!({ "user_id": h.user });
-    assert_eq!(h.http.post(&purge).json(&body).send().await.unwrap().status(), StatusCode::FORBIDDEN);
-    assert_eq!(h.stored().await, 5900);
-    let res = h.http.post(&purge).bearer_auth(SECRET).json(&body).send().await.unwrap();
-    assert_eq!(res.json::<Value>().await.unwrap(), json!({ "deleted": 2 }));
-    assert_eq!(h.stored().await, 700, "records stay");
-    assert_eq!(h.ledger.lock().unwrap().tasks, 700);
-    // Asking again is fine.
-    let res = h.http.post(&purge).bearer_auth(SECRET).json(&body).send().await.unwrap();
-    assert_eq!(res.json::<Value>().await.unwrap(), json!({ "deleted": 0 }));
+    assert_eq!(h.stored().await, 100);
 }

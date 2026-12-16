@@ -1,3 +1,4 @@
+import {driveBytes,driveRecord} from "../DrivePicker";
 import * as Comlink from "comlink";
 import { api, ApiError } from "../api";
 import { vault } from "../crypto/client";
@@ -31,6 +32,8 @@ const VIEWABLE = new Set(["application/pdf", "image/png", "image/jpeg", "image/w
 export const viewable = (mime: string) => VIEWABLE.has(mime.toLowerCase());
 
 async function decrypted(id: string): Promise<Uint8Array> {
+  const meta=await driveRecord("tasks",id).catch(e=>{if(e.message==="Missing record")return null;throw e})
+  if(meta?.fromDrive)return driveBytes(meta.fromDrive,id)
   const { url } = await api.blobUrl(id);
   const res = await fetch(url);
   if (!res.ok) {
@@ -66,6 +69,8 @@ function encryptedFiles(): FileStore {
       }
       if (!res.ok) throw new ApiError("upload_incomplete", res.status);
       await api.commitBlob(id);
+      const metadata = {type:"file",name:f.name,mime:f.type,size:f.size,created:Date.now(),ext:true,data:""};
+      await api.putRecord(id,0,await vault.sealRecord(id,metadata),"file");
     },
     bytes: decrypted,
     async url(id, mime) {
@@ -90,43 +95,15 @@ function encryptedFiles(): FileStore {
 
 export const fileStore = encryptedFiles();
 
-/**
- * Files of a deleted task wait here a few seconds, so Undo can bring them back, and are deleted
- * after. The list is kept in this browser, so a tab closed in between deletes them next time.
- */
-const TRASH = "prefill-tasks-file-trash";
-type Trashed = { id: string; at: number };
-const readTrash = (): Trashed[] => {
-  try {
-    const v = JSON.parse(localStorage.getItem(TRASH) ?? "[]");
-    return Array.isArray(v) ? v.filter((x) => typeof x?.id === "string" && typeof x?.at === "number") : [];
-  } catch {
-    return [];
-  }
-};
-const writeTrash = (t: Trashed[]) => {
-  try {
-    localStorage.setItem(TRASH, JSON.stringify(t));
-  } catch {
-    /* private mode: the files are deleted on the next sweep of this tab only */
-  }
-};
 
-export function trashFiles(ids: string[], at: number) {
-  if (ids.length) writeTrash([...readTrash().filter((x) => !ids.includes(x.id)), ...ids.map((id) => ({ id, at }))]);
-}
-export function untrashFiles(ids: string[]) {
-  if (ids.length) writeTrash(readTrash().filter((x) => !ids.includes(x.id)));
-}
-/** Delete the files whose wait is over. One that fails stays for the next sweep. */
-export async function sweepTrash(files: FileStore, now = Date.now()) {
-  for (const t of readTrash()) {
-    if (t.at > now) continue;
-    try {
-      await files.remove(t.id);
-      untrashFiles([t.id]);
-    } catch {
-      /* offline or the server is down: try again later */
-    }
-  }
+// Old task records held the only copy of each filename. Before unlinking,
+// preserve that encrypted metadata so the blob can still be found in Drive.
+export async function preserveAttachment(file:import("./types").Attachment) {
+ try {await driveRecord("tasks",file.id);return}
+ catch(e){if(!(e instanceof Error)||e.message!=="Missing record")return}
+ try {await api.blobUrl(file.id)}
+ catch(e){if(e instanceof ApiError&&e.status===404)return;throw e}
+ const meta={type:"file",name:file.name,mime:file.mime,size:file.size,created:file.added,data:"",ext:true}
+ try{await api.putRecord(file.id,0,await vault.sealRecord(file.id,meta),"file")}
+ catch(e){if(!(e instanceof ApiError&&e.code==="version_conflict"))throw e}
 }

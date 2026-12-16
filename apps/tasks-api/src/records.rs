@@ -30,6 +30,7 @@ const PAGE_MAX: i64 = 500;
 
 #[derive(Deserialize)]
 pub struct PutRequest {
+    category: Option<String>,
     /// The version this edit started from; 0 to create.
     base_version: i32,
     ciphertext: String,
@@ -66,7 +67,7 @@ struct RecordRow {
 }
 
 #[derive(Serialize)]
-struct RecordOut {
+pub struct RecordOut {
     id: Uuid,
     version: i32,
     seq: i64,
@@ -143,17 +144,18 @@ pub async fn put(
 
     let written = async {
         let seq: i64 = sqlx::query_scalar(
-            "INSERT INTO records (user_id, id, version, seq, ciphertext)
-             VALUES ($1, $2, $3, nextval('record_seq'), $4)
+            "INSERT INTO records (user_id, id, version, seq, ciphertext, storage_class)
+             VALUES ($1, $2, $3, nextval('record_seq'), $4, $5)
              ON CONFLICT (user_id, id) DO UPDATE
                  SET version = EXCLUDED.version, seq = EXCLUDED.seq,
-                     ciphertext = EXCLUDED.ciphertext, updated_at = now()
+                     storage_class = EXCLUDED.storage_class, ciphertext = EXCLUDED.ciphertext, updated_at = now()
              RETURNING seq",
         )
         .bind(user.id)
         .bind(id)
         .bind(next_version)
         .bind(&ciphertext)
+        .bind(match req.category.as_deref() { Some("trash") => 0i16, Some("file") => 1, _ => 2 })
         .fetch_one(&mut *tx)
         .await?;
         tx.commit().await?;
@@ -250,4 +252,29 @@ pub async fn list(
         })
         .collect();
     Ok(Json(ListResponse { records, next, more }))
+}
+
+/// Resolve an attachment reference using the same account boundary as list.
+pub async fn one(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<RecordOut>, ApiError> {
+    let user = accounts::session_user(&state, &headers).await?;
+    let r = sqlx::query_as::<_, RecordRow>(
+        "SELECT id, version, seq, deleted, ciphertext FROM records WHERE user_id=$1 AND id=$2 AND NOT deleted",
+    )
+    .bind(user.id)
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_error)?
+    .ok_or(ApiError(StatusCode::NOT_FOUND, "not_found"))?;
+    Ok(Json(RecordOut {
+        id,
+        version: r.version,
+        seq: r.seq,
+        deleted: false,
+        ciphertext: b64_encode(&r.ciphertext),
+    }))
 }

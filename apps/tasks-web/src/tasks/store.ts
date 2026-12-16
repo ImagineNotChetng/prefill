@@ -6,7 +6,7 @@ import { DEFAULT_PREFS, normalize, type Content, type Entry, type List, type Pre
 import { PATTERNS, newTask, type Repeat } from "./types";
 import { dayKey, parseDay } from "./dates";
 import { followingDue } from "./when";
-import { fileStore, type FileStore } from "./files";
+import { preserveAttachment,fileStore, type FileStore } from "./files";
 
 export type Status = "loading" | "ready" | "error";
 /** `offline` means a write is waiting to retry; `error` carries why the server refused it. */
@@ -84,7 +84,7 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
           continue;
         }
         // Left over from agent access, which was removed. Not something to warn about.
-        if ((r.data as { type?: unknown } | null)?.type === "agent") continue;
+        if (["agent","file"].includes(String((r.data as { type?: unknown } | null)?.type))) continue;
         const data = normalize(r.data);
         if (!data) {
           unreadable++;
@@ -205,6 +205,10 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
     clearTimeout(timers.current.get(id));
     await chains.current.get(id); // let a save in flight land first, so the version is right
     const entry = entries.current.get(id);
+    if(backend===encrypted&&entry?.data.type==="task"){
+      try{for(const f of entry.data.files)await preserveAttachment(f)}
+      catch(e){setState({save:{kind:"error",message:errorMessage(e)}});return}
+    }
     entries.current.delete(id);
     dirty.current.delete(id);
     touch();
