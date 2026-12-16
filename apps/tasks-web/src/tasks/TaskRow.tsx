@@ -2,6 +2,7 @@ import { memo } from "react";
 import { dueLabel, durationLabel, timeLabel } from "./dates";
 import { Clock, PriorityBars, Repeat, Tick } from "./pixels";
 import type { Entry, ShowDone, Task } from "./types";
+import { CompletionBurst } from "./Celebration";
 
 export type RowContext = {
   today: string;
@@ -25,16 +26,6 @@ export type RowContext = {
   hideTags?: boolean;
 };
 
-const BURST: [number, number, number][] = [
-  [8, 6, 3],
-  [40, 8, 3],
-  [4, 34, 3],
-  [42, 34, 3],
-  [24, 2, 2],
-  [46, 21, 2],
-  [0, 20, 2],
-];
-
 export const TaskRow = memo(function TaskRow({ task, ctx }: { task: Entry<Task>; ctx: RowContext }) {
   const t = task.data;
   const done = t.done !== null;
@@ -48,27 +39,24 @@ export const TaskRow = memo(function TaskRow({ task, ctx }: { task: Entry<Task>;
       data-selected={ctx.selected === task.id}
       data-done={done}
       data-task={task.id}
+      data-just-done={justDone || undefined}
       onPointerDown={() => ctx.onSelect(task.id)}
     >
-      <button
-        type="button"
-        className="cb"
-        aria-pressed={done}
-        aria-label={(done ? "Mark not done: " : "Complete: ") + (t.title || "Untitled")}
-        onClick={(e) => {
-          e.stopPropagation();
-          ctx.onToggle(task.id);
-        }}
-      >
-        {done && <Tick />}
-      </button>
-      {justDone && (
-        <span aria-hidden>
-          {BURST.map(([x, y, s], i) => (
-            <span key={i} className="burst" style={{ left: x, top: y, width: s, height: s }} />
-          ))}
-        </span>
-      )}
+      <span className="relative flex flex-none items-center justify-center">
+        <button
+          type="button"
+          className="cb"
+          aria-pressed={done}
+          aria-label={(done ? "Mark not done: " : "Complete: ") + (t.title || "Untitled")}
+          onClick={(e) => {
+            e.stopPropagation();
+            ctx.onToggle(task.id);
+          }}
+        >
+          {done && <Tick />}
+        </button>
+        {justDone && <CompletionBurst variant="row" />}
+      </span>
       <button
         type="button"
         className="min-w-0 flex-1 cursor-pointer bg-transparent py-2 text-left text-[14.5px] leading-[1.35] md:py-0 max-md:text-[15px]"

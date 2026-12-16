@@ -193,7 +193,7 @@ export function Settings({ store, lists, account, remote, section, onRetag, onCl
       ) : (
         <aside className="flex w-[264px] flex-none flex-col overflow-y-auto border-r border-hair bg-[color-mix(in_srgb,var(--color-ink)_3%,var(--color-paper))] px-2 pb-6">
           <div className="-mx-2 flex h-10 items-center gap-2 border-b border-hair pl-3.5 pr-3.5">
-            <button type="button" onClick={onClose} className="flex items-center gap-2 text-[13px]">
+            <button type="button" onClick={onClose} className="flex h-8 items-center gap-2 px-1 text-[13px]">
               <Back /> Back to tasks
             </button>
             <span className="kbd ml-auto">Esc</span>

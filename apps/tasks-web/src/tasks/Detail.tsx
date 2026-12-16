@@ -13,6 +13,7 @@ import { errorMessage } from "../api";
 import { preserveAttachment,fileStore,sizeLabel, viewable, type FileStore } from "./files";
 import { placeLabel } from "./Extras";
 import type { Attachment } from "./types";
+import { CompletionBurst } from "./Celebration";
 
 export type DetailFocus = "title" | "list" | "tag" | "estimate" | "file" | null;
 
@@ -102,6 +103,7 @@ export function Detail({
   const [newTag, setNewTag] = useState("");
   const [newSub, setNewSub] = useState("");
   const [menu, setMenu] = useState(false);
+  const [celebrate, setCelebrate] = useState(0);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLSelectElement>(null);
   const tagRef = useRef<HTMLInputElement>(null);
@@ -238,9 +240,21 @@ export function Detail({
       </div>
 
       <div className="flex items-start gap-2 px-4 pb-3 pt-4 max-md:pl-2">
-        <button type="button" className="cb mt-0.5" aria-pressed={done} aria-label={done ? "Mark not done" : "Complete this task"} onClick={onToggle}>
-          {done && <Tick />}
-        </button>
+        <span className="relative mt-0.5 flex flex-none items-center justify-center">
+          <button
+            type="button"
+            className="cb"
+            aria-pressed={done}
+            aria-label={done ? "Mark not done" : "Complete this task"}
+            onClick={() => {
+              if (!done) setCelebrate((n) => n + 1);
+              onToggle();
+            }}
+          >
+            {done && <Tick />}
+          </button>
+          {celebrate > 0 && <CompletionBurst key={celebrate} variant="detail" />}
+        </span>
         <Grow
           inputRef={titleRef}
           aria-label="Title"

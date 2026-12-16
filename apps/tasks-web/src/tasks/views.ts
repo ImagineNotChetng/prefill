@@ -77,7 +77,7 @@ export function today(tasks: Entry<Task>[], day: string, recent: ReadonlySet<str
       if (d.done !== null) finished++;
     }
     const place = inPlace(t, recent, day, show);
-    if (d.done === null && d.due !== null && d.due < day) overdue.push(t);
+    if (d.due !== null && d.due < day && (d.done === null || place)) overdue.push(t);
     else if (d.due === day && place) due.push(t);
     else if (doneToday && !place) doneEarlier.push(t);
   }

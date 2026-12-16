@@ -94,6 +94,20 @@ test("completed tasks stay visible in place for the chosen window", () => {
   assert.deepEqual(t.doneEarlier, []);
 });
 
+test("overdue tasks stay in place with the celebration while completing", () => {
+  const openLate = task({ due: "2026-12-09" });
+  const justDone = task({ due: "2026-12-09", done: at(DAY) });
+  const kept = today([openLate, justDone], DAY, new Set([justDone.id]), "day");
+  assert.deepEqual(kept.overdue.map((t) => t.id), [openLate.id, justDone.id]);
+  assert.equal(kept.doneEarlier.includes(justDone), false);
+  // Hidden completed tasks still keep the just-ticked row during the Undo window.
+  const undo = today([justDone], DAY, new Set([justDone.id]), "hidden");
+  assert.deepEqual(undo.overdue.map((t) => t.id), [justDone.id]);
+  const hidden = today([justDone], DAY, new Set(), "hidden");
+  assert.deepEqual(hidden.overdue, []);
+  assert.deepEqual(hidden.doneEarlier.map((t) => t.id), [justDone.id]);
+});
+
 test("old completed-task preference migrates to showCompleted", () => {
   const now = normalize({ type: "prefs", logbookAfter: "now" });
   assert.equal(now?.type === "prefs" && now.showCompleted, "hidden");

@@ -355,10 +355,42 @@ html {
 @keyframes strike { from { width: 0; } to { width: 100%; } }
 .struck { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--color-muted); }
 
-/* the burst of pixels around a box that was just ticked */
-.burst { position: absolute; width: 3px; height: 3px; background: var(--color-ink); animation: burst 420ms steps(3) both; pointer-events: none; }
-@keyframes burst { 0% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(.5); } }
-@media (prefers-reduced-motion: reduce) { .burst { display: none; } .strike::after { animation: none; } }
+/* the particle burst around a box that was just ticked */
+.task-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 4; }
+.burst-ring { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border: 2px solid var(--color-ink); animation: burst-ring 660ms steps(7) both; }
+@keyframes burst-ring { 0% { opacity: .9; transform: scale(.35) rotate(0deg); } 100% { opacity: 0; transform: scale(2.6) rotate(45deg); } }
+.burst-particle { position: absolute; left: 0; top: 0; display: block; pointer-events: none; animation: burst-particle var(--duration, 720ms) cubic-bezier(.16,.84,.32,1) var(--delay, 0ms) both; }
+.burst-particle--plus { background: transparent !important; }
+.burst-particle--plus::before, .burst-particle--plus::after { content: ""; position: absolute; background: var(--particle-color); }
+.burst-particle--plus::before { left: 50%; top: 0; width: 2px; height: 100%; margin-left: -1px; }
+.burst-particle--plus::after { top: 50%; left: 0; height: 2px; width: 100%; margin-top: -1px; }
+.burst-particle--bar { border-radius: 1px; }
+@keyframes burst-particle {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(0deg); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) rotate(0deg); }
+  55% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(.55) rotate(var(--rot, 0deg)); }
+}
+.cb[aria-pressed="true"] { animation: cb-pop 320ms cubic-bezier(.2, 1.4, .4, 1) both; }
+.cb[aria-pressed="true"] svg { animation: tick-pop 360ms cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes cb-pop { 0% { transform: scale(.8); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes tick-pop { 0% { opacity: 0; transform: scale(0) rotate(-18deg); } 65% { opacity: 1; transform: scale(1.35) rotate(4deg); } 100% { opacity: 1; transform: scale(1) rotate(0deg); } }
+.task-row[data-just-done] { animation: row-done 840ms ease-out both; }
+.task-row[data-just-done] .strike { color: var(--color-muted); }
+@keyframes row-done {
+  0% { background: color-mix(in srgb, var(--color-live) 18%, var(--color-card)); }
+  100% { background: var(--color-paper); }
+}
+.task-card [data-card][data-just-done] { animation: card-done 840ms ease-out both; }
+@keyframes card-done {
+  0% { background: color-mix(in srgb, var(--color-live) 16%, var(--color-card)); box-shadow: 0 0 0 2px var(--color-live); }
+  100% { background: var(--color-paper); box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-burst { display: none; }
+  .strike::after { animation: none; }
+  .cb[aria-pressed="true"], .cb[aria-pressed="true"] svg, .task-row[data-just-done], .task-card [data-card][data-just-done] { animation: none; }
+}
 
 /* the card that holds a group of rows */
 .task-card { border: 1px solid var(--color-ink); background: var(--color-card); box-shadow: 3px 3px 0 var(--color-ink); }

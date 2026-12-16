@@ -7,6 +7,7 @@ import { Plus, Tick, PriorityBars } from "./pixels";
 import type { RowContext } from "./TaskRow";
 import type { Entry, Section, Task } from "./types";
 import { bySection, minutesLeft } from "./views";
+import { CompletionBurst } from "./Celebration";
 
 type Drag = { id: string; x: number; y: number; dx: number; dy: number; w: number; over: { section: string | null; index: number } | null };
 
@@ -368,6 +369,7 @@ function DropHere() {
 function Card({ task, ctx, lifted, ...rest }: { task: Entry<Task>; ctx: RowContext; lifted?: boolean } & React.HTMLAttributes<HTMLDivElement>) {
   const t = task.data;
   const done = t.done !== null;
+  const justDone = done && ctx.recent.has(task.id);
   const late = !done && t.due !== null && t.due < ctx.today;
   const subDone = t.subtasks.filter((s) => s.done).length;
   const selected = ctx.selected === task.id;
@@ -375,6 +377,7 @@ function Card({ task, ctx, lifted, ...rest }: { task: Entry<Task>; ctx: RowConte
     <div
       data-card={task.id}
       data-done={done}
+      data-just-done={justDone || undefined}
       role="button"
       tabIndex={0}
       aria-label={t.title || "Untitled"}
@@ -387,17 +390,20 @@ function Card({ task, ctx, lifted, ...rest }: { task: Entry<Task>; ctx: RowConte
       {...rest}
     >
       <div className="flex items-start gap-2.5 pr-7">
-        <button
-          type="button"
-          data-nodrag
-          onKeyDown={(e) => e.stopPropagation()}
-          aria-label={`${done ? "Reopen" : "Complete"} ${t.title || "task"}`}
-          aria-pressed={done}
-          className="cb small mt-[2px]"
-          onClick={(e) => (e.stopPropagation(), ctx.onToggle(task.id))}
-        >
-          {done && <Tick />}
-        </button>
+        <span className="relative mt-[2px] flex flex-none items-center justify-center">
+          <button
+            type="button"
+            data-nodrag
+            onKeyDown={(e) => e.stopPropagation()}
+            aria-label={`${done ? "Reopen" : "Complete"} ${t.title || "task"}`}
+            aria-pressed={done}
+            className="cb small"
+            onClick={(e) => (e.stopPropagation(), ctx.onToggle(task.id))}
+          >
+            {done && <Tick />}
+          </button>
+          {justDone && <CompletionBurst variant="card" />}
+        </span>
         <span className={`min-w-0 flex-1 break-words text-[14px] leading-[1.35] ${done ? "struck" : ""}`}>{t.title || "Untitled"}</span>
       </div>
       {(t.priority || t.repeat || t.remind !== null || t.tags.length > 0 || t.due || t.subtasks.length > 0 || t.estimate) && (

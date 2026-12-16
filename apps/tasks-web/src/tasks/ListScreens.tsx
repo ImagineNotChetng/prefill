@@ -56,7 +56,7 @@ function DoneToggle({ tasks, ctx, label }: { tasks: Entry<Task>[]; ctx: RowConte
   if (!tasks.length) return null;
   return (
     <div className="max-md:px-4">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex items-center gap-2 font-mono text-[12px] text-muted hover:text-ink">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-7 items-center gap-2 font-mono text-[12px] text-muted hover:text-ink">
         {open ? <Down /> : <Chevron />}
         {label}
       </button>
@@ -110,7 +110,7 @@ export function TodayScreen({ v, ctx, day, onAdd, onMoveAll, onUpcoming }: { v: 
           title="Overdue"
           count={String(v.overdue.length)}
           action={
-            <button type="button" onClick={onMoveAll} className="font-mono text-[12px] font-normal text-ink underline underline-offset-4">
+            <button type="button" onClick={onMoveAll} className="-my-1 inline-flex h-7 items-center px-0.5 font-mono text-[12px] font-normal text-ink underline underline-offset-4">
               Move all to today
             </button>
           }
