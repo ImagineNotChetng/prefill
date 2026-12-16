@@ -152,7 +152,7 @@ export const api = {
       throw e;
     }
   },
-  updateShare: (id: string, body: { public?: boolean; ciphertext?: string }) =>
+  updateShare: (id: string, body: { public?: boolean; token?: string; ciphertext?: string }) =>
     call<OwnerShare>(`/api/shares/${id}`, body, "PUT"),
   deleteShare: (id: string) => call<{ ok: true }>(`/api/shares/${id}`, {}, "DELETE"),
   addShareGrant: (id: string, userId: string, email: string, wrappedKey: string) =>
@@ -189,6 +189,7 @@ const MESSAGES: Record<string, string> = {
   not_shared: "This item is only shared with specific accounts.",
   account_not_found: "No prefill account uses that email yet.",
   share_exists: "This item already has a share link.",
+  share_token_taken: "Couldn't create a new link. Try again.",
   invalid_share: "Couldn't update this share link.",
   invalid_grant: "Couldn't add that person.",
   sign_in_required: "Sign in to view this shared item.",

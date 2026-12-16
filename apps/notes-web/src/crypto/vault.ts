@@ -370,11 +370,17 @@ export class Vault {
   // A share gets its own random key so the account key never leaves the browser. The key is
   // either put in the link fragment (public view) or sealed to a recipient's public key.
 
+  /** A fresh share link identifier. Rotating it invalidates links shared earlier. */
+  async newShareToken(): Promise<string> {
+    await sodium.ready;
+    return enc(sodium.randombytes_buf(24));
+  }
+
   /** Make a fresh share link: a random token, share key and sealed initial snapshot. */
   async createShare(itemId: string, value: unknown): Promise<{ token: string; key: string; ownerKey: string; ciphertext: string }> {
     await sodium.ready;
     if (!this.#accountKey) throw new Error("locked");
-    const token = enc(sodium.randombytes_buf(24));
+    const token = await this.newShareToken();
     const key = sodium.randombytes_buf(32);
     const ciphertext = enc(seal(key, `share:${token}`, sodium.from_string(JSON.stringify(value))));
     const ownerKey = enc(seal(this.#accountKey, `share-owner:${itemId}`, key));

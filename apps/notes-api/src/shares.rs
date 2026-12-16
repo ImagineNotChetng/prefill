@@ -46,6 +46,7 @@ pub struct CreateRequest {
 pub struct UpdateRequest {
     public: Option<bool>,
     owner_key: Option<String>,
+    token: Option<String>,
     ciphertext: Option<String>,
 }
 
@@ -209,17 +210,26 @@ pub async fn update(
             return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_share"));
         }
     }
+    if let Some(token) = req.token.as_deref() {
+        if !valid_token(token) {
+            return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_share"));
+        }
+        // A new token changes the AEAD purpose, so the snapshot must be re-encrypted too.
+        if new_cipher.is_none() {
+            return Err(ApiError(StatusCode::BAD_REQUEST, "invalid_share"));
+        }
+    }
     let mut tx = state.db.begin().await.map_err(auth::db_error)?;
     crate::members::lock(&mut tx, me.id).await?;
-    let old: Option<(i64, String, bool)> = sqlx::query_as(
-        "SELECT octet_length(ciphertext)::BIGINT, owner_key, public FROM shares WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+    let old: Option<(i64, String, bool, String)> = sqlx::query_as(
+        "SELECT octet_length(ciphertext)::BIGINT, owner_key, public, token FROM shares WHERE id = $1 AND owner_id = $2 FOR UPDATE",
     )
     .bind(id)
     .bind(me.id)
     .fetch_optional(&mut *tx)
     .await
     .map_err(auth::db_error)?;
-    let Some((old_size, old_key, old_public)) = old else {
+    let Some((old_size, old_key, old_public, old_token)) = old else {
         return Err(ApiError(StatusCode::NOT_FOUND, "share_not_found"));
     };
     let next_size = new_cipher.as_ref().map_or(old_size, |c| c.len() as i64);
@@ -227,34 +237,23 @@ pub async fn update(
     let reserved = crate::members::reserve(&state, me.id, delta).await?;
     let next_public = req.public.unwrap_or(old_public);
     let next_key = req.owner_key.as_deref().unwrap_or(&old_key);
+    let next_token = req.token.as_deref().unwrap_or(&old_token);
     let updated = async {
-        let row: ShareRow = match new_cipher.as_ref() {
-            Some(c) => sqlx::query_as(
-                "UPDATE shares SET public = $3, owner_key = $4, ciphertext = $5, updated_at = now()
-                 WHERE id = $1 AND owner_id = $2
-                 RETURNING id, item_id, token, public, owner_key,
+        let row: ShareRow = sqlx::query_as(
+            "UPDATE shares SET public = $3, owner_key = $4, token = $5,
+                               ciphertext = COALESCE($6, ciphertext), updated_at = now()
+             WHERE id = $1 AND owner_id = $2
+             RETURNING id, item_id, token, public, owner_key,
                        (extract(epoch FROM updated_at) * 1000)::BIGINT AS updated_at",
-            )
-            .bind(id)
-            .bind(me.id)
-            .bind(next_public)
-            .bind(next_key)
-            .bind(c)
-            .fetch_one(&mut *tx)
-            .await?,
-            None => sqlx::query_as(
-                "UPDATE shares SET public = $3, owner_key = $4, updated_at = now()
-                 WHERE id = $1 AND owner_id = $2
-                 RETURNING id, item_id, token, public, owner_key,
-                       (extract(epoch FROM updated_at) * 1000)::BIGINT AS updated_at",
-            )
-            .bind(id)
-            .bind(me.id)
-            .bind(next_public)
-            .bind(next_key)
-            .fetch_one(&mut *tx)
-            .await?,
-        };
+        )
+        .bind(id)
+        .bind(me.id)
+        .bind(next_public)
+        .bind(next_key)
+        .bind(next_token)
+        .bind(new_cipher.as_deref())
+        .fetch_one(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok::<_, sqlx::Error>(row)
     }
@@ -264,6 +263,11 @@ pub async fn update(
         Err(e) => {
             if delta > 0 {
                 crate::members::give_back(&state, me.id, delta).await;
+            }
+            if let sqlx::Error::Database(db) = &e {
+                if db.is_unique_violation() {
+                    return Err(ApiError(StatusCode::CONFLICT, "share_token_taken"));
+                }
             }
             return Err(auth::db_error(e));
         }

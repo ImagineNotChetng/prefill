@@ -143,6 +143,9 @@ test("view-only share keys open for public links and granted accounts", async ()
   const payload = { kind: "docs", name: "Plan", body: "Hello" };
   const share = await owner.createShare("item-1", payload);
   assert.match(share.token, /^[A-Za-z0-9_-]{32}$/);
+  const freshToken = await owner.newShareToken();
+  assert.match(freshToken, /^[A-Za-z0-9_-]{32}$/);
+  assert.notEqual(freshToken, share.token);
 
   // Public link opens with the fragment key, but not with the wrong token or key.
   assert.deepEqual(await new Vault().openPublicShare(share.token, share.key, share.ciphertext), payload);

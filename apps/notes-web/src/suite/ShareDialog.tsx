@@ -13,18 +13,20 @@ function message(e: unknown): string {
   return "Something went wrong. Try again.";
 }
 
-type Mode = "public" | "accounts";
+type Mode = "onlyme" | "public" | "accounts";
+type ActiveMode = "public" | "accounts";
 
 export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose: () => void }) {
   const [loading, setLoading] = useState(true);
   const [share, setShare] = useState<OwnerShare | null>(null);
   const [key, setKey] = useState("");
-  const [mode, setMode] = useState<Mode>("public");
+  const [mode, setMode] = useState<Mode>("onlyme");
+  const [modeBeforeOff, setModeBeforeOff] = useState<ActiveMode>("public");
+  const [confirmOff, setConfirmOff] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [email, setEmail] = useState("");
-  const [confirmStop, setConfirmStop] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -38,6 +40,8 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
           setShare(existing);
           setKey(rawKey);
           setMode(existing.public ? "public" : "accounts");
+        } else {
+          setMode("onlyme");
         }
       } catch (e) {
         if (alive) setError(message(e));
@@ -50,10 +54,10 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
     };
   }, [item.id]);
 
-  const link = share ? shareUrl(BASE, share.token, mode === "public", key) : "";
+  const link = share && mode !== "onlyme" ? shareUrl(BASE, share.token, mode === "public", key) : "";
 
   async function create() {
-    if (busy) return;
+    if (busy || mode === "onlyme") return;
     setBusy("create");
     setError("");
     setNotice("");
@@ -77,21 +81,97 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
     }
   }
 
-  async function changeMode(next: Mode) {
-    if (busy || next === mode) return;
+  async function rotateMode(next: ActiveMode) {
     if (!share) {
       setMode(next);
-      setNotice("");
+      setConfirmOff(false);
       return;
     }
     setBusy("mode");
     setError("");
     setNotice("");
     try {
-      const updated = await api.updateShare(share.id, { public: next === "public" });
+      // Rotate the token whenever access changes, so links handed out under the old
+      // access mode stop working and cannot come back to life if sharing is reopened.
+      const token = await vault.newShareToken();
+      const payload = await buildSharePayload(item);
+      const ciphertext = await vault.updateShare(item.id, share.owner_key, token, payload);
+      const updated = await api.updateShare(share.id, { public: next === "public", token, ciphertext });
       setShare(updated);
       setMode(next);
-      setNotice(next === "public" ? "Anyone with the link can now view." : "Only people you add can now view.");
+      setConfirmOff(false);
+      setNotice(
+        next === "public"
+          ? "Anyone with the new link can view. Old links no longer work."
+          : "Only people you add can view the new link. Old links no longer work.",
+      );
+    } catch (e) {
+      setError(message(e));
+      if (mode === "onlyme") {
+        setMode(modeBeforeOff);
+        setConfirmOff(false);
+      }
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function chooseMode(next: Mode) {
+    if (busy || next === mode) return;
+    setError("");
+    setNotice("");
+    if (next === "onlyme") {
+      if (!share) {
+        setMode("onlyme");
+        setConfirmOff(false);
+        return;
+      }
+      if (mode === "public" || mode === "accounts") setModeBeforeOff(mode);
+      setMode("onlyme");
+      setConfirmOff(true);
+      return;
+    }
+    if (!share) {
+      setMode(next);
+      setConfirmOff(false);
+      return;
+    }
+    if (confirmOff) {
+      setConfirmOff(false);
+      if (modeBeforeOff === next) {
+        setMode(next);
+        return;
+      }
+      void rotateMode(next);
+      return;
+    }
+    if ((mode === "public" && next === "public") || (mode === "accounts" && next === "accounts")) return;
+    if (share.public === (next === "public")) {
+      setMode(next);
+      return;
+    }
+    void rotateMode(next);
+  }
+
+  function cancelOff() {
+    setMode(modeBeforeOff);
+    setConfirmOff(false);
+    setError("");
+    setNotice("");
+  }
+
+  async function stopSharing() {
+    if (!share || busy) return;
+    setBusy("stop");
+    setError("");
+    setNotice("");
+    try {
+      await api.deleteShare(share.id);
+      setShare(null);
+      setKey("");
+      setMode("onlyme");
+      setConfirmOff(false);
+      setNotice("Sharing turned off. Old links no longer work.");
     } catch (e) {
       setError(message(e));
     } finally {
@@ -168,29 +248,11 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
     }
   }
 
-  async function stopSharing() {
-    if (!share || busy) return;
-    setBusy("stop");
-    setError("");
-    setNotice("");
-    try {
-      await api.deleteShare(share.id);
-      setShare(null);
-      setKey("");
-      setConfirmStop(false);
-      setNotice("Sharing turned off. The link no longer works.");
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setBusy("");
-    }
-  }
-
   return (
     <Modal close={onClose} label="Share view-only link">
       <div className="share-dialog">
         <h2>Share “{item.data.name || "Untitled"}”</h2>
-        <p className="share-sub">View only. People with the link can read and download a copy, but can't edit it or see your other files.</p>
+        <p className="share-sub">View only. People you share with can read and download a copy, but can't edit it or see your other files.</p>
         {error && (
           <p className="share-error" role="alert">
             {error}
@@ -204,13 +266,24 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
               <button
                 type="button"
                 role="radio"
+                aria-checked={mode === "onlyme"}
+                data-on={mode === "onlyme"}
+                disabled={!!busy}
+                onClick={() => chooseMode("onlyme")}
+              >
+                <b>Only me</b>
+                <span>Sharing off. Any existing link stops working.</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
                 aria-checked={mode === "public"}
                 data-on={mode === "public"}
                 disabled={!!busy}
-                onClick={() => void changeMode("public")}
+                onClick={() => chooseMode("public")}
               >
                 <b>Anyone with the link</b>
-                <span>No account needed. The key stays in the link and never reaches the server.</span>
+                <span>No account needed. The key stays in the link.</span>
               </button>
               <button
                 type="button"
@@ -218,30 +291,62 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
                 aria-checked={mode === "accounts"}
                 data-on={mode === "accounts"}
                 disabled={!!busy}
-                onClick={() => void changeMode("accounts")}
+                onClick={() => chooseMode("accounts")}
               >
                 <b>Only people I add</b>
-                <span>They must sign in to their prefill account to view it.</span>
+                <span>They sign in with the email you add.</span>
               </button>
             </div>
 
-            {!share ? (
-              <div className="share-create">
-                <button type="button" className="solid" disabled={!!busy} onClick={() => void create()}>
-                  {busy === "create" ? "Preparing link…" : "Create view-only link"}
-                </button>
-                <p className="share-note">
-                  {mode === "public"
-                    ? "Anyone who gets the full link can view this snapshot."
-                    : "After creating the link, add the people who should be able to view it."}
+            {share && confirmOff && mode === "onlyme" ? (
+              <div className="share-confirm" role="alert">
+                <p>
+                  Turn off sharing? Anyone with the current link loses access. If you share this item again later, it
+                  will create a new link.
                 </p>
+                <div className="share-row-actions">
+                  <button
+                    type="button"
+                    className="danger solid"
+                    disabled={busy === "stop"}
+                    onClick={() => void stopSharing()}
+                  >
+                    {busy === "stop" ? "Turning off…" : "Turn off sharing"}
+                  </button>
+                  <button type="button" disabled={busy === "stop"} onClick={cancelOff}>
+                    Cancel
+                  </button>
+                </div>
               </div>
+            ) : !share ? (
+              mode === "onlyme" ? (
+                <p className="share-note share-onlyme">
+                  Only you can open this item. Choose Anyone with the link or Only people I add to create a share link.
+                </p>
+              ) : (
+                <div className="share-create">
+                  <button type="button" className="solid" disabled={!!busy} onClick={() => void create()}>
+                    {busy === "create" ? "Preparing link…" : "Create view-only link"}
+                  </button>
+                  <p className="share-note">
+                    {mode === "public"
+                      ? "Anyone who gets the full link can view this snapshot."
+                      : "After creating the link, add the people who should be able to view it."}
+                  </p>
+                </div>
+              )
             ) : (
               <>
                 <div className="share-link-block">
                   <label htmlFor="share-link">Share link</label>
                   <div className="share-link-row">
-                    <input id="share-link" aria-label="Share link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+                    <input
+                      id="share-link"
+                      aria-label="Share link"
+                      readOnly
+                      value={link}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
                     <button type="button" className="solid" onClick={() => void copyLink()}>
                       Copy link
                     </button>
@@ -265,25 +370,7 @@ export function ShareDialog({ item, me, onClose }: { item: Item; me: Me; onClose
                   >
                     {busy === "update" ? "Updating…" : "Update shared view"}
                   </button>
-                  {!confirmStop ? (
-                    <button type="button" className="danger" disabled={!!busy} onClick={() => setConfirmStop(true)}>
-                      Stop sharing
-                    </button>
-                  ) : null}
                 </div>
-                {confirmStop && (
-                  <div className="share-confirm" role="alert">
-                    <p>Stop sharing this link? Anyone who already saved a copy keeps it.</p>
-                    <div className="share-row-actions">
-                      <button type="button" className="danger solid" disabled={busy === "stop"} onClick={() => void stopSharing()}>
-                        {busy === "stop" ? "Stopping…" : "Yes, stop sharing"}
-                      </button>
-                      <button type="button" onClick={() => setConfirmStop(false)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
 
                 <section className="share-people" aria-labelledby="share-people-h">
                   <h3 id="share-people-h">People with access</h3>

@@ -19,12 +19,18 @@ let user: string | null = null;
 
 export const reportingOn = DSN !== "";
 
-/** `/api/records/3f2a…` → `/api/records/:id`; ids are not secret but they make every report unique. */
+/** `/api/records/3f2a…` → `/api/records/:id`; ids and share tokens are never sent to reports. */
 export const routeOf = (path: string) =>
   path
     .split("?")[0]
     .split("/")
-    .map((s) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s) ? ":id" : s))
+    .map((s) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)
+        ? ":id"
+        : /^[A-Za-z0-9_-]{24,}$/.test(s)
+          ? ":token"
+          : s,
+    )
     .join("/");
 
 /** The one place that decides what a report may contain. */
