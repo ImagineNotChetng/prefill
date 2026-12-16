@@ -21,7 +21,7 @@ export default defineConfig({
   base: "/notes/",
   // Share the XLSX-capable runtime with IronCalc's React editor.
   resolve: { alias: [{ find: /^@ironcalc\/wasm$/, replacement: "@ironcalc/wasm-xlsx" }] },
-  optimizeDeps: { exclude: ["@ironcalc/wasm-xlsx", "@ironcalc/workbook"] },
+  optimizeDeps: { exclude: ["@ironcalc/wasm-xlsx"], include: ["@ironcalc/workbook"] },
   plugins: [suite, react(), tailwindcss()],
   worker: { format: "es" },
   server: {
@@ -30,8 +30,8 @@ export default defineConfig({
       "^/(notes|docs|sheets|drive)/api/(auth|account|billing)": to(8090),
       "/notes/api": to(8080),
       "^/(drive|docs|sheets)/api/": to(8084),
-      "/journal/": "http://127.0.0.1:5182",
-      "/tasks/": "http://127.0.0.1:5183",
+      "/journal/": "http://localhost:5182",
+      "/tasks/": "http://localhost:5183",
     },
   },
 });

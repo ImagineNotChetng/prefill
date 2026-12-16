@@ -4,6 +4,7 @@
   --ink: var(--color-ink);
   --side: var(--color-side);
   --muted: var(--color-muted);
+  position: relative;
   height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -15,6 +16,13 @@
   a,
   select {
     cursor: pointer;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
   }
   button:not([class]),
   .tools button,
@@ -218,6 +226,9 @@
     font: 12px var(--font-mono);
     color: var(--muted);
   }
+  .listing > span.app {
+    text-transform: capitalize;
+  }
   .labels {
     min-height: 34px;
     text-transform: uppercase;
@@ -293,6 +304,25 @@
     padding: 8px;
     border-radius: 4px;
     flex: none;
+  }
+  .doc-tools button[aria-pressed="true"] {
+    background: var(--color-hair);
+    box-shadow: inset 0 0 0 1px var(--color-hair);
+  }
+  .doc-tools button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .prose-placeholder p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--muted);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+  .rail-scrim,
+  .rail-actions {
+    display: none;
   }
   .tools input {
     background: var(--paper);
@@ -376,10 +406,27 @@
     }
     .status {
       position: absolute;
-      bottom: 6px;
       right: 8px;
-      background: var(--paper);
+      bottom: calc(96px + env(safe-area-inset-bottom));
       z-index: 3;
+      padding: 3px 8px;
+      background: var(--paper);
+      border: var(--line);
+      box-shadow: 2px 2px 0 var(--color-hair);
+      color: var(--ink);
+    }
+    .status:empty {
+      display: none;
+    }
+    .rail-scrim {
+      display: block;
+      position: fixed;
+      inset: 54px 0 0;
+      z-index: 3;
+      padding: 0;
+      border: 0;
+      background: color-mix(in srgb, var(--ink) 35%, transparent);
+      cursor: default;
     }
     .rail.expanded {
       display: flex;
@@ -387,6 +434,19 @@
       top: 54px;
       bottom: 0;
       z-index: 4;
+      box-shadow: 4px 0 0 var(--color-hair);
+    }
+    .rail-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: var(--line);
+    }
+    .rail-actions button {
+      flex: 1;
+      min-height: 36px;
+      text-align: center;
     }
     .listing {
       grid-template-columns: minmax(0, 1fr) 36px 38px;
@@ -396,6 +456,7 @@
     }
     .mast button:not([class]) {
       padding: 5px;
+      min-height: 36px;
     }
     article {
       margin: 0;
@@ -446,4 +507,21 @@
   border-bottom: 0;
   background: var(--side);
   padding-block: 1px;
+}
+@media (max-width: 760px) {
+  .suite .sheet-actions {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding: 4px 8px;
+    gap: 4px 8px;
+  }
+  .suite .sheet-actions select {
+    max-width: 128px;
+    min-height: 34px;
+    padding-block: 4px;
+  }
+  .suite .sheet-actions button {
+    min-height: 34px;
+    padding-block: 4px;
+  }
 }

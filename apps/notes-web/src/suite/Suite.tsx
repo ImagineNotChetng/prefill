@@ -34,6 +34,7 @@ import "./suite.css";
 const Sheets = lazy(() => import("./Sheets"));
 const PdfPreview = lazy(() => import("../screens/PdfPreview"));
 const app = APP_ID === "notes" ? "drive" : APP_ID;
+const modKey = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘" : "Ctrl";
 type Props = {
   me: Me;
   onOpenSecurity: (section?: string) => void;
@@ -62,8 +63,14 @@ function Modal({ children, close }: { children: ReactNode; close: () => void }) 
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
-      <button className="close" onClick={close}>
+    <dialog
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <button type="button" className="close" onClick={close}>
         Close ×
       </button>
       {children}
@@ -117,8 +124,9 @@ function Media({ item }: { item: Item }) {
 }
 function glyph(item: Item) {
   const t = item.data.type;
-  if (t === "sheets" || t === "docs" || t === "folder") return <AppGlyph id={t === "folder" ? "drive" : t} />;
-  return <span className="fileicon">↳</span>;
+  if (t === "folder") return <AppGlyph id="drive" />;
+  if (t === "sheets" || t === "docs") return <AppGlyph id={t} />;
+  return <AppGlyph id={item.source} />;
 }
 export default function Suite(props: Props) {
   const { me, onUsage, onOpenSecurity, onLogout } = props;
@@ -477,7 +485,13 @@ export default function Suite(props: Props) {
       />
       <header className="mast">
         {!current && (
-          <button className="mobile" onClick={() => toggle(!menu)}>
+          <button
+            type="button"
+            className="mobile"
+            aria-label={menu ? "Close menu" : "Open menu"}
+            aria-expanded={menu}
+            onClick={() => toggle(!menu)}
+          >
             ☰
           </button>
         )}
@@ -510,7 +524,7 @@ export default function Suite(props: Props) {
           <input
             ref={query}
             className="search"
-            placeholder="Search files      ⌘ K"
+            placeholder={`Search files      ${modKey} K`}
             value={search}
             onChange={(e) => find(e.target.value)}
           />
@@ -655,6 +669,7 @@ export default function Suite(props: Props) {
         </>
       ) : (
         <div className="workspace">
+          {menu && <button type="button" className="rail-scrim" aria-label="Close menu" onClick={() => toggle(false)} />}
           <aside className={"rail " + (menu ? "expanded" : "")}>
             <button className="solid" onClick={() => (app === "drive" ? trigger() : act(() => create(app)))}>
               {app === "drive" ? "↑  Upload files" : app === "docs" ? "＋  New document" : "＋  New spreadsheet"}
@@ -699,6 +714,10 @@ export default function Suite(props: Props) {
               </div>
               {formatBytes(used)} of {formatBytes(limit)}
             </button>
+            <div className="rail-actions">
+              <button onClick={() => account(() => onOpenSecurity())}>Account</button>
+              <button onClick={() => account(onLogout)}>Sign out</button>
+            </div>
           </aside>
           <section className="library">
             <div className="crumb">
@@ -753,10 +772,16 @@ export default function Suite(props: Props) {
                   ) : (
                     <button onClick={() => (t === "folder" && !d.driveTrash ? home(i.id) : pick(i.id))}>{label}</button>
                   )}
-                  <span>{t === "docs" || t === "sheets" ? t : i.source}</span>
+                  <span className="app">{t === "docs" || t === "sheets" ? t : i.source}</span>
                   <span>{d.size ? formatBytes(d.size) : "—"}</span>
                   <span>{new Date(d.updated ?? d.created).toLocaleDateString()}</span>
-                  <button title="Star" onClick={() => act(() => save({ ...i, data: { ...d, star: !d.star } }))}>
+                  <button
+                    type="button"
+                    title={d.star ? "Unstar" : "Star"}
+                    aria-label={d.star ? `Unstar ${d.name}` : `Star ${d.name}`}
+                    aria-pressed={!!d.star}
+                    onClick={() => act(() => save({ ...i, data: { ...d, star: !d.star } }))}
+                  >
                     {d.star ? "★" : "☆"}
                   </button>
                   <button aria-label={"Manage " + d.name} onClick={() => pick(i.id)}>

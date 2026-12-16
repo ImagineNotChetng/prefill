@@ -1,0 +1,44 @@
+{
+  "name": "prefill Drive",
+  "short_name": "Drive",
+  "description": "Manage encrypted files, folders and attachments across Prefill.",
+  "id": "/drive/",
+  "start_url": "/drive/",
+  "scope": "/drive/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#f7f6f2",
+  "theme_color": "#f7f6f2",
+  "categories": [
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/drive/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/drive/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/drive/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/drive/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

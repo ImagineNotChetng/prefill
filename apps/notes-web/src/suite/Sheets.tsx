@@ -140,7 +140,10 @@ export default function Sheets({
     <>
       {error && (
         <div role="alert">
-          {error} <button onClick={() => fail("")}>Dismiss</button>
+          {error}{" "}
+          <button type="button" onClick={() => fail("")}>
+            Dismiss
+          </button>
         </div>
       )}
       <Canvas key={revision} model={model} />
@@ -170,8 +173,14 @@ export default function Sheets({
             <option value="matching">Filter by active cell value</option>
           </optgroup>
         </select>
-        <button onClick={() => exportFile("xlsx")}>Export XLSX</button>
-        <button title="Active sheet only, without formatting or formulas" onClick={() => exportFile("csv")}>
+        <button type="button" onClick={() => exportFile("xlsx")}>
+          Export XLSX
+        </button>
+        <button
+          type="button"
+          title="Active sheet only, without formatting or formulas"
+          onClick={() => exportFile("csv")}
+        >
           Export values · CSV
         </button>
       </div>
