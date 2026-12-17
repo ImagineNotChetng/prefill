@@ -82,7 +82,6 @@ export function Search({
     const quick: [string, string, () => void][] = [
       ["Notes", "Capture a note", () => void handOffTo("notes", "/notes/?new=page")],
       ["Tasks", "Add a task", () => void handOffTo("tasks", "/tasks/?new=1")],
-      ["Drive", "Open Prefill Home", () => void handOffTo("drive", "/drive/?home=1")],
       ["Drive", "Upload a file", () => void handOffTo("drive")],
     ];
     for (const [appName, label, run] of quick)

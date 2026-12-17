@@ -5,7 +5,6 @@ import type { Journals } from "../journal/store";
 import type { Entry, Journal, Page } from "../journal/types";
 import { IconBtn, Logo } from "../ui";
 import { modKey } from "../platform";
-import { handOffTo } from "../cross";
 import { moodOf, PhotoThumb, photoPrints } from "./MoodBits";
 
 /** A journal with more days than this lists the newest; the rest are a click away in the calendar. */
@@ -162,7 +161,6 @@ export function Sidebar({
         </span>
       </div>
       <nav aria-label="Journals" className="min-h-0 flex-1 overflow-y-auto px-1 py-1.5">
-        <Nav icon="grid" label="Home" active={false} onClick={() => void handOffTo("drive", "/drive/?home=1")} />
         <Nav icon="file" label="Today" hint="T" active={place === "today"} onClick={onToday} />
         <Nav icon="grid" label="Calendar" active={place === "calendar"} onClick={onCalendar} />
         <Nav icon="search" label="Search" hint={`${modKey} K`} onClick={() => onSearch()} />
