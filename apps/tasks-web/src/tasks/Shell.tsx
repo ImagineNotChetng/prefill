@@ -564,7 +564,6 @@ export function TasksApp({
       onAddList={(n) => go({ kind: "list", id: store.addList(n) })}
       onSettings={onSettings}
       onCollapse={() => setCollapsed(true)}
-      onHome={() => void handOffTo("drive", "/drive/?home=1")}
     />
   );
 
@@ -656,7 +655,6 @@ export function TasksApp({
     { id: "go-journal", label: "Write today's journal (Journal)", run: () => void handOffTo("journal") },
     { id: "go-notes", label: "Open Notes", run: () => void handOffTo("notes") },
     { id: "go-drive", label: "Open Drive", run: () => void handOffTo("drive") },
-    { id: "go-home", label: "Open Prefill Home", run: () => void handOffTo("drive", "/drive/?home=1") },
     { id: "settings", label: "Account & settings", keys: [modName, ","], run: onSettings },
     { id: "keys", label: "Keyboard shortcuts", keys: ["?"], run: () => setHelp(true) },
   ];
@@ -797,10 +795,6 @@ export function TasksApp({
               setMoreOpen(false);
               setPlanning(true);
             }}
-            onHome={() => {
-              setMoreOpen(false);
-              void handOffTo("drive", "/drive/?home=1");
-            }}
           />
         )}
         {columns.overlay}
@@ -905,7 +899,6 @@ function PhoneMore({
   onSettings,
   onWeekly,
   onPlan,
-  onHome,
 }: {
   counts: ReturnType<typeof countAll>;
   onClose: () => void;
@@ -913,7 +906,6 @@ function PhoneMore({
   onSettings: () => void;
   onWeekly: () => void;
   onPlan: () => void;
-  onHome: () => void;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -930,9 +922,6 @@ function PhoneMore({
             ×
           </button>
         </div>
-        <button type="button" className={row} onClick={onHome}>
-          Home <span className="ml-auto font-mono text-[10.5px] text-muted">prefill dashboard</span>
-        </button>
         <button type="button" className={row} onClick={() => onGo({ kind: "inbox" })}>
           Inbox <span className="ml-auto font-mono text-[12px] text-muted">{counts.inbox}</span>
         </button>

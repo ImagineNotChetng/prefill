@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { Collapse, Gear, HomeIcon, Mark, Plus, Swatch, ViewIcon } from "./pixels";
+import { Collapse, Gear, Mark, Plus, Swatch, ViewIcon } from "./pixels";
 import type { SaveState } from "./store";
 import { PATTERNS, type Entry, type List } from "./types";
 import { sameView, type Counts, type View } from "./views";
-
-const on = "bg-[color-mix(in_srgb,var(--color-hair)_60%,var(--color-side))] shadow-[inset_3px_0_0_var(--color-ink)] font-semibold";
 
 
 function Item({ active, onClick, children, count }: { active: boolean; onClick: () => void; children: React.ReactNode; count?: number | string }) {
@@ -13,7 +11,7 @@ function Item({ active, onClick, children, count }: { active: boolean; onClick: 
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex w-full items-center gap-2.5 px-2.5 py-[7px] text-left text-[14px] hover:bg-[color-mix(in_srgb,var(--color-hair)_40%,var(--color-side))] ${active ? on : ""}`}
+      className="flex w-full items-center gap-2.5 px-2.5 py-[7px] text-left text-[14px] hover:bg-[color-mix(in_srgb,var(--color-hair)_40%,var(--color-side))]"
     >
       {children}
       {count ? <span className="font-mono text-[11.5px] font-normal text-muted">{count}</span> : null}
@@ -31,7 +29,6 @@ export function Sidebar({
   onAddList,
   onSettings,
   onCollapse,
-  onHome,
 }: {
   view: View;
   go: (v: View) => void;
@@ -42,8 +39,6 @@ export function Sidebar({
   onAddList: (name: string) => void;
   onSettings: () => void;
   onCollapse?: () => void;
-  /** Open the prefill Home dashboard. */
-  onHome: () => void;
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
@@ -76,12 +71,7 @@ export function Sidebar({
           </button>
         )}
       </div>
-      <div className="flex flex-col gap-px px-2">
-        <Item active={false} onClick={onHome}>
-          <HomeIcon />
-          <span className="flex-1">Home</span>
-          <span className="font-mono text-[10px] text-muted">dashboard</span>
-        </Item>
+      <div className="flex flex-col gap-px px-2 pt-1">
         {views.map((v) => (
           <Item key={v.kind} active={sameView(view, { kind: v.kind })} onClick={() => go({ kind: v.kind })} count={"count" in v ? v.count : undefined}>
             <ViewIcon name={v.kind} />

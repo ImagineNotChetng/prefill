@@ -86,6 +86,3 @@ export const Flag = (p: P) => <Px view={12} d="M3 1h1v10H3zM4 1h6v1H4zM4 2h5v1H4
 export const Paperclip = (p: P) => <Px view={12} d="M4 1h4v1H4zM8 2h1v5H8zM3 2h1v7H3zM4 9h4v1H4zM9 7h1v2H9zM2 3h1v5H2zM5 3h2v3H5z" {...p} />;
 export const TagIcon = (p: P) => <Px view={12} d="M2 2h5l3 3-4 4-4-4zM3 3h2v2H3z" {...p} />;
 export const FolderSmall = (p: P) => <Px view={12} d="M1 3h4l1 1h5v6H1zM2 4v5h8V5H6L5 4z" {...p} />;
-
-/** The prefill Home dashboard: a little pixel house. */
-export const HomeIcon = (p: P) => <Px view={12} d="M5 1h2v1H5zM4 2h1v1H4zM7 2h1v1H7zM3 3h1v1H3zM8 3h1v1H8zM2 4h1v1H2zM9 4h1v1H9zM1 5h2v1H1zM9 5h2v1h-2zM2 6h8v5H2zM5 8h2v3H5z" {...p} />;
