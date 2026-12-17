@@ -1,6 +1,7 @@
 import { Actions, type Action } from "./Actions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Me } from "../api";
+import { AppRail } from "../AppRail";
 import { usePhone } from "../device";
 import { formatBytes } from "../format";
 import { Icon } from "../icons";
@@ -255,7 +256,15 @@ export function Desk({
     : null;
 
   return (
-    <div className="enter-fade flex h-dvh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+    <div className="app-rail-offset enter-fade flex h-dvh flex-col pr-[env(safe-area-inset-right)]">
+      <AppRail
+        current="journal"
+        onSearch={() => search("Recent")}
+        onSettings={() => show({ kind: "settings" })}
+        onAccount={() => onOpenSecurity()}
+        accountInitial={me.user.email[0]}
+        accountLabel={me.user.email}
+      />
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <div
           className={`sidebar-shell flex min-h-0 flex-col overflow-hidden max-md:flex-1 md:shrink-0 md:border-r md:border-hair ${sidebar ? "md:w-[260px]" : "md:w-0 md:border-r-0"} ${showList ? "" : "max-md:hidden"}`}

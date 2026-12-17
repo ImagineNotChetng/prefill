@@ -3,7 +3,6 @@ import { Icon, type IconName } from "../icons";
 import { dayToDate, firstLine, localDay, onThisDay } from "../journal/look";
 import type { Journals } from "../journal/store";
 import type { Entry, Journal, Page } from "../journal/types";
-import { AppMenu } from "../AppMenu";
 import { IconBtn, Logo } from "../ui";
 import { modKey } from "../platform";
 import { handOffTo } from "../cross";
@@ -154,8 +153,7 @@ export function Sidebar({
     <aside className="flex min-h-0 flex-1 flex-col bg-side">
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-hair pr-2 pl-4">
         <span className="flex min-w-0 items-center gap-2">
-          <Logo tagClass="hidden" />
-          <AppMenu current="journal" />
+          <Logo />
         </span>
         <span className="flex shrink-0">
           <span className="contents max-md:hidden">
