@@ -1,20 +1,36 @@
 import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
-import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type JSONContent, type ReactNodeViewProps } from "@tiptap/react";
-import { Node } from "@tiptap/core";
+import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type Editor, type JSONContent, type NodeViewProps, type Range, type ReactNodeViewProps } from "@tiptap/react";
+import { Extension, Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
+import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import { Icon, type IconName } from "../icons";
 import { AppGlyph } from "../AppMenu";
 import { formatBytes } from "../format";
 import { fileKind } from "../notes/files";
-import { base64ToBytes, attachmentIds, type SharedAttachment } from "./share";
+import { usePhone } from "../device";
+import { modKey } from "../platform";
+import { base64ToBytes, type SharedAttachment } from "./share";
 import { bytes, download, isFile, type Data, type Item } from "./storage";
 import { docxBlob } from "./docx";
+import { MiniSheet, useSheetPreview } from "./bits";
 
 type AttachmentRender = (id: string, opts: { editable: boolean; selected: boolean; deleteNode: () => void }) => ReactNode;
 const AttachmentContext = createContext<AttachmentRender | null>(null);
+const ItemsContext = createContext<Item[]>([]);
+
+/** Every attachment or live sheet id in a document, for Drive's "used in" links. */
+function embedIds(doc: JSONContent): string[] {
+  const out = new Set<string>();
+  const walk = (n: JSONContent) => {
+    if ((n.type === "attachment" || n.type === "sheetEmbed") && typeof n.attrs?.id === "string" && n.attrs.id) out.add(n.attrs.id);
+    n.content?.forEach(walk);
+  };
+  walk(doc);
+  return [...out];
+}
 
 function AttachmentView({ node, selected, deleteNode, editor }: ReactNodeViewProps) {
   const render = useContext(AttachmentContext);
@@ -60,44 +76,213 @@ export const AttachmentBlock = Node.create({
   renderMarkdown: (node: { attrs?: { id?: string } }) => `::attachment[${node.attrs?.id ?? ""}]\n`,
 });
 
-const extensions = [
-  StarterKit.configure({ link: { openOnClick: false } }),
-  TableKit,
-  Markdown,
-  AttachmentBlock,
-  Placeholder.configure({ placeholder: "Start writing…" }),
-];
+// ── a live spreadsheet table embedded in a document: ::sheet[id]
 
-export function markdown(data: Data) {
-  return data.document ? new MarkdownManager({ extensions }).serialize(data.document) : (data.body ?? "");
-}
-
-function Tool({
-  icon,
-  label,
-  onClick,
-  active,
-  disabled,
-}: {
-  icon: IconName;
-  label: string;
-  onClick: () => void;
-  active?: boolean;
-  disabled?: boolean;
-}) {
+function SheetEmbedView({ node, deleteNode }: NodeViewProps) {
+  const items = useContext(ItemsContext);
+  const id = String(node.attrs.id ?? "");
+  const item = items.find((i) => i.id === id);
+  const preview = useSheetPreview(item?.data, item?.version, 7, 7);
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      aria-pressed={active}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <Icon name={icon} />
-    </button>
+    <NodeViewWrapper className="doc-sheet-embed" data-sheet-embed={id}>
+      <figure contentEditable={false}>
+        <figcaption>
+          <AppGlyph id="sheets" size={14} />
+          <span className="min-w-0 flex-1 truncate font-medium">{item ? item.data.name : "Spreadsheet unavailable"}</span>
+          <span className="font-mono text-[10.5px] text-muted">Live table</span>
+          <button type="button" className="doc-embed-btn" onMouseDown={(e) => e.stopPropagation()} onClick={deleteNode} aria-label="Remove live table">
+            Remove
+          </button>
+        </figcaption>
+        {preview && item && !item.data.driveTrash ? (
+          <div className="doc-sheet-embed-body">
+            <MiniSheet rows={preview.rows} maxCols={6} maxRows={6} className="mini-sheet-lg" />
+            <p className="preview-note">
+              First {Math.min(preview.totalRows, 7)} of {preview.totalRows} rows · updates when the spreadsheet changes
+            </p>
+          </div>
+        ) : (
+          <p className="preview-note p-3">{item ? "Opening spreadsheet preview…" : "This spreadsheet was removed or isn't in this account."}</p>
+        )}
+      </figure>
+    </NodeViewWrapper>
   );
 }
+
+export const SheetEmbed = Node.create({
+  name: "sheetEmbed",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes: () => ({ id: { default: "" } }),
+  parseHTML: () => [{ tag: "div[data-sheet-embed]", getAttrs: (el) => ({ id: (el as HTMLElement).dataset.sheetEmbed ?? "" }) }],
+  renderHTML: ({ node }) => ["div", { "data-sheet-embed": node.attrs.id }],
+  addNodeView: () => ReactNodeViewRenderer(SheetEmbedView),
+  markdownTokenName: "sheetEmbed",
+  markdownTokenizer: {
+    name: "sheetEmbed",
+    level: "block",
+    start: (src: string) => src.indexOf("::sheet["),
+    tokenize: (src: string) => {
+      const m = /^::sheet\[([0-9a-fA-F-]{36})\][ \t]*(?:\n|$)/.exec(src);
+      return m ? ({ type: "sheetEmbed", raw: m[0], id: m[1] } as never) : undefined;
+    },
+  },
+  parseMarkdown: (token) => ({ type: "sheetEmbed", attrs: { id: String((token as { id?: string }).id ?? "") } }),
+  renderMarkdown: (node: { attrs?: { id?: string } }) => `::sheet[${node.attrs?.id ?? ""}]\n`,
+});
+
+// ── slash commands for Docs
+
+type DocCmd = { title: string; hint?: string; keywords: string; run: (e: Editor, r: Range) => void };
+
+function docCommands(sheets: { id: string; name: string }[]): DocCmd[] {
+  const line = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
+  return [
+    { title: "Text", hint: "plain", keywords: "paragraph normal", run: (e, r) => line(e, r).setParagraph().run() },
+    { title: "Heading 1", hint: "H1", keywords: "title large heading", run: (e, r) => line(e, r).setHeading({ level: 1 }).run() },
+    { title: "Heading 2", hint: "H2", keywords: "subtitle heading", run: (e, r) => line(e, r).setHeading({ level: 2 }).run() },
+    { title: "Heading 3", hint: "H3", keywords: "heading small", run: (e, r) => line(e, r).setHeading({ level: 3 }).run() },
+    { title: "Bulleted list", hint: "-", keywords: "unordered points ul", run: (e, r) => line(e, r).toggleBulletList().run() },
+    { title: "Numbered list", hint: "1.", keywords: "ordered ol steps", run: (e, r) => line(e, r).toggleOrderedList().run() },
+    { title: "Quote", hint: ">", keywords: "blockquote callout cite", run: (e, r) => line(e, r).toggleBlockquote().run() },
+    { title: "Code block", hint: "```", keywords: "code pre snippet", run: (e, r) => line(e, r).toggleCodeBlock().run() },
+    { title: "Divider", hint: "---", keywords: "rule hr line separator", run: (e, r) => line(e, r).setHorizontalRule().run() },
+    { title: "Table", hint: "3×3", keywords: "grid rows columns table", run: (e, r) => line(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    ...sheets.map(
+      (s): DocCmd => ({
+        title: `Live table: ${s.name}`,
+        hint: "Sheets",
+        keywords: "sheet spreadsheet embed budget linked",
+        run: (e, r) => line(e, r).insertContent([{ type: "sheetEmbed", attrs: { id: s.id } }, { type: "paragraph" }]).run(),
+      }),
+    ),
+  ];
+}
+
+function placePopup(el: HTMLElement, rect?: (() => DOMRect | null) | null) {
+  const r = rect?.();
+  if (!r) return;
+  el.style.position = "fixed";
+  el.style.zIndex = "60";
+  const h = el.offsetHeight;
+  const below = r.bottom + 6;
+  el.style.top = `${below + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : below}px`;
+  el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 276))}px`;
+}
+
+function docSlash(sheets: () => { id: string; name: string }[]) {
+  return Extension.create({
+    name: "docSlash",
+    addProseMirrorPlugins() {
+      const options = sheets;
+      return [
+        Suggestion<DocCmd, DocCmd>({
+          editor: this.editor,
+          char: "/",
+          allow: ({ state, range }) => !state.doc.resolve(range.from).parent.type.spec.code,
+          items: ({ query }) => {
+            const all = docCommands(options());
+            const q = query.trim().toLowerCase();
+            if (!q) return all.slice(0, 10);
+            return all.filter((c) => c.title.toLowerCase().includes(q) || c.keywords.includes(q)).slice(0, 9);
+          },
+          command: ({ editor, range, props }) => props.run(editor, range),
+          render: () => {
+            let el: HTMLDivElement | null = null;
+            let current: SuggestionProps<DocCmd, DocCmd> | null = null;
+            let at = 0;
+            const draw = () => {
+              if (!el || !current) return;
+              el.innerHTML = "";
+              current.items.forEach((c, i) => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.setAttribute("role", "option");
+                b.setAttribute("aria-selected", String(i === at));
+                b.className = i === at ? "on" : "";
+                const label = document.createElement("span");
+                label.textContent = c.title;
+                b.append(label);
+                if (c.hint) {
+                  const hint = document.createElement("kbd");
+                  hint.textContent = c.hint;
+                  b.append(hint);
+                }
+                b.addEventListener("mousedown", (e) => e.preventDefault());
+                b.addEventListener("click", () => current && current.command(c));
+                el!.append(b);
+              });
+            };
+            const close = () => {
+              el?.remove();
+              el = null;
+              current = null;
+            };
+            return {
+              onStart: (p) => {
+                current = p;
+                at = 0;
+                el = document.createElement("div");
+                el.className = "doc-slash";
+                el.setAttribute("role", "listbox");
+                el.setAttribute("aria-label", "Insert block");
+                document.body.append(el);
+                draw();
+                requestAnimationFrame(() => el && placePopup(el, p.clientRect));
+              },
+              onUpdate: (p) => {
+                current = p;
+                at = 0;
+                draw();
+                requestAnimationFrame(() => el && placePopup(el, p.clientRect));
+              },
+              onKeyDown: (p: SuggestionKeyDownProps) => {
+                if (!current || !el) return false;
+                const n = current.items.length;
+                if (!n) return p.event.key === "Escape" ? (close(), true) : false;
+                if (p.event.key === "ArrowDown") return (at = (at + 1) % n), draw(), true;
+                if (p.event.key === "ArrowUp") return (at = (at - 1 + n) % n), draw(), true;
+                if (p.event.key === "Enter" || p.event.key === "Tab") return current.command(current.items[at]), true;
+                if (p.event.key === "Escape") return close(), true;
+                return false;
+              },
+              onExit: close,
+            };
+          },
+        }),
+      ];
+    },
+  });
+}
+
+function makeExtensions(sheets: () => { id: string; name: string }[]) {
+  return [
+    StarterKit.configure({ link: { openOnClick: false } }),
+    TableKit,
+    Markdown,
+    AttachmentBlock,
+    SheetEmbed,
+    docSlash(sheets),
+    Placeholder.configure({ placeholder: "Start writing, or press / for blocks…" }),
+  ];
+}
+const baseExtensions = makeExtensions(() => []);
+
+export function markdown(data: Data) {
+  return data.document ? new MarkdownManager({ extensions: baseExtensions }).serialize(data.document) : (data.body ?? "");
+}
+
+/** Document styles: instantly change typography, heading hierarchy, spacing and page layout. */
+const DOC_STYLES: { id: string; label: string }[] = [
+  { id: "minimal", label: "Minimal" },
+  { id: "editorial", label: "Editorial" },
+  { id: "academic", label: "Academic" },
+  { id: "business", label: "Business" },
+  { id: "typewriter", label: "Typewriter" },
+  { id: "letter", label: "Personal letter" },
+];
 
 function EditorAttachment({
   id,
@@ -292,6 +477,14 @@ function SharedAttachmentView({ attachment, id }: { attachment?: SharedAttachmen
   );
 }
 
+function Tool({ icon, label, onClick, active, disabled }: { icon: IconName; label: string; onClick: () => void; active?: boolean; disabled?: boolean }) {
+  return (
+    <button type="button" title={label} aria-label={label} aria-pressed={active} disabled={disabled} onClick={onClick}>
+      <Icon name={icon} />
+    </button>
+  );
+}
+
 export function Docs({
   data,
   change,
@@ -305,23 +498,36 @@ export function Docs({
   onOpenAttachment?: (id: string) => void;
   insertRef?: MutableRefObject<((id: string) => void) | null>;
 }) {
-  const [outline, toggle] = useState(() => window.innerWidth > 760);
+  const phone = usePhone();
+  const [outline, toggleOutline] = useState(false);
+  const outlineTouched = useRef(false);
   const [link, setLink] = useState<string | null>(null);
   const linkSelection = useRef<{ from: number; to: number } | null>(null);
   const [, refresh] = useState(0);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [panel, setPanel] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [goalEdit, setGoalEdit] = useState<string | null>(null);
+  const [headingsCount, setHeadingsCount] = useState(0);
+  const [words, setWords] = useState(0);
   const latest = useRef(data);
   latest.current = data;
   const changeRef = useRef(change);
   changeRef.current = change;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const sheetsRef = useRef<{ id: string; name: string }[]>([]);
+  sheetsRef.current = items.filter((i) => i.data.type === "sheets" && !i.data.driveTrash).map((i) => ({ id: i.id, name: i.data.name }));
+  const extensions = useRef(makeExtensions(() => sheetsRef.current));
 
   const editor = useEditor({
-    extensions,
+    extensions: extensions.current,
     content: data.document ?? data.body ?? "",
     contentType: data.document ? "json" : "markdown",
     editorProps: { attributes: { class: "page-body prose-placeholder", "aria-label": "Document body" } },
     onUpdate: ({ editor }) => {
       const doc = editor.getJSON();
-      const ids = attachmentIds(doc);
+      const ids = embedIds(doc);
       changeRef.current({
         ...latest.current,
         body: undefined,
@@ -334,24 +540,71 @@ export function Docs({
   // Old docs kept attachments only in `links`. Move those into the document body once, in place.
   useEffect(() => {
     if (!editor) return;
-    const existing = new Set(attachmentIds(editor.getJSON()));
+    const existing = new Set(embedIds(editor.getJSON()));
     const missing = (latest.current.links ?? []).filter((id) => !existing.has(id));
     if (!missing.length) return;
-    const content = missing.flatMap((id) => [
-      { type: "attachment", attrs: { id } },
-      { type: "paragraph" },
-    ]);
+    const content = missing.flatMap((id) => [{ type: "attachment", attrs: { id } }, { type: "paragraph" }]);
     editor.chain().focus("end").insertContent(content).run();
   }, [editor]);
 
   useEffect(() => {
     if (!editor) return;
-    const update = () => refresh((n) => n + 1);
+    const update = () => {
+      refresh((n) => n + 1);
+      const text = editor.getText().trim();
+      setWords(text ? text.split(/\s+/).filter(Boolean).length : 0);
+      let n = 0;
+      editor.state.doc.descendants((node) => {
+        if (node.type.name === "heading" && node.attrs.level <= 3) n++;
+      });
+      setHeadingsCount(n);
+    };
+    update();
     editor.on("transaction", update);
     return () => {
       editor.off("transaction", update);
     };
   }, [editor]);
+
+  // Outline: only shown when the document has enough sections to justify it, and always closed on phones.
+  useEffect(() => {
+    if (outlineTouched.current) return;
+    if (phone) toggleOutline(false);
+    else toggleOutline(headingsCount >= 2);
+  }, [phone, headingsCount]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]") && !link && menu === null) {
+        e.preventDefault();
+        setFocus(false);
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [focus, link, menu]);
+
+  // Focus writing hides the site header until you leave it.
+  useEffect(() => {
+    document.body.classList.toggle("doc-focus", focus);
+    return () => document.body.classList.remove("doc-focus");
+  }, [focus]);
+
+  // Close any open toolbar menu on an outside click or Escape.
+  useEffect(() => {
+    if (!menu) return;
+    const off = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest(".doc-menu-wrap")) setMenu(null);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(null);
+    addEventListener("pointerdown", off, true);
+    addEventListener("keydown", esc);
+    return () => {
+      removeEventListener("pointerdown", off, true);
+      removeEventListener("keydown", esc);
+    };
+  }, [menu]);
 
   useEffect(() => {
     if (!editor || !insertRef) return;
@@ -378,6 +631,8 @@ export function Docs({
     bold: editor.isActive("bold"),
     italic: editor.isActive("italic"),
     underline: editor.isActive("underline"),
+    strike: editor.isActive("strike"),
+    code: editor.isActive("code"),
     bullets: editor.isActive("bulletList"),
     numbered: editor.isActive("orderedList"),
     quote: editor.isActive("blockquote"),
@@ -391,9 +646,18 @@ export function Docs({
     if (n.type.name === "heading") headings.push({ text: n.textContent, pos, level: n.attrs.level });
   });
   const chain = () => editor.chain().focus();
+  const styleName = active.h1 ? "Heading 1" : active.h2 ? "Heading 2" : active.h3 ? "Heading 3" : active.bullets ? "Bulleted list" : active.numbered ? "Numbered list" : active.quote ? "Quote" : "Paragraph";
+  const docStyle = data.docStyle ?? "minimal";
+  const goal = data.goal && data.goal > 0 ? data.goal : 0;
+  const readMin = Math.max(1, Math.round(words / 200));
+  const setStyle = (id: string) => {
+    changeRef.current({ ...latest.current, docStyle: id === "minimal" ? undefined : id });
+    setMenu(null);
+  };
   function openLink() {
-    linkSelection.current = { from: editor.state.selection.from, to: editor.state.selection.to };
-    setLink(editor.getAttributes("link").href ?? "https://");
+    linkSelection.current = { from: editor!.state.selection.from, to: editor!.state.selection.to };
+    setLink(editor!.getAttributes("link").href ?? "https://");
+    setMenu(null);
   }
   function applyLink(remove = false) {
     const range = linkSelection.current;
@@ -404,105 +668,364 @@ export function Docs({
     setLink(null);
     refresh((n) => n + 1);
   }
+  function insertLiveSheet(id: string) {
+    chain().insertContent([{ type: "sheetEmbed", attrs: { id } }, { type: "paragraph" }]).run();
+    setMenu(null);
+  }
+  const pickMenu = (id: string) => setMenu((m) => (m === id ? null : id));
+  const sheetItems = items.filter((i) => i.data.type === "sheets" && !i.data.driveTrash);
   const renderAttachment: AttachmentRender = (id, opts) => (
     <EditorAttachment id={id} editable={opts.editable} deleteNode={opts.deleteNode} items={items} onOpen={onOpenAttachment} />
   );
-  return (
-    <AttachmentContext.Provider value={renderAttachment}>
-      <div className="tools doc-tools" role="group" aria-label="Document tools" onMouseDown={(e) => e.preventDefault()}>
-        <Tool icon="sidebar" label="Outline" active={outline} onClick={() => toggle(!outline)} />
-        <Tool icon="undo" label="Undo" disabled={!canUndo} onClick={() => chain().undo().run()} />
-        <Tool icon="redo" label="Redo" disabled={!canRedo} onClick={() => chain().redo().run()} />
-        {([1, 2, 3] as const).map((level) => (
-          <Tool
-            key={level}
-            icon={`h${level}`}
-            label={`Heading ${level}`}
-            active={active[`h${level}`]}
-            onClick={() => chain().toggleHeading({ level }).run()}
-          />
+
+  const styleMenu = (
+    <div className="doc-menu" role="menu" aria-label="Text style">
+      {(
+        [
+          ["Paragraph", () => chain().setParagraph().run(), !active.h1 && !active.h2 && !active.h3],
+          ["Heading 1", () => chain().toggleHeading({ level: 1 }).run(), active.h1],
+          ["Heading 2", () => chain().toggleHeading({ level: 2 }).run(), active.h2],
+          ["Heading 3", () => chain().toggleHeading({ level: 3 }).run(), active.h3],
+          ["Bulleted list", () => chain().toggleBulletList().run(), active.bullets],
+          ["Numbered list", () => chain().toggleOrderedList().run(), active.numbered],
+          ["Quote", () => chain().toggleBlockquote().run(), active.quote],
+        ] as [string, () => void, boolean][]
+      ).map(([label, run, on]) => (
+        <button key={label} type="button" role="menuitemradio" aria-checked={on} onClick={() => (run(), setMenu(null))} className={on ? "on" : ""}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const formatMenu = (
+    <div className="doc-menu" role="menu" aria-label="Format">
+      {(
+        [
+          ["Bold", () => chain().toggleBold().run(), active.bold, `${modKey} B`],
+          ["Italic", () => chain().toggleItalic().run(), active.italic, `${modKey} I`],
+          ["Underline", () => chain().toggleUnderline().run(), active.underline, `${modKey} U`],
+          ["Strikethrough", () => chain().toggleStrike().run(), active.strike, ""],
+          ["Inline code", () => chain().toggleCode().run(), active.code, ""],
+          ["Clear formatting", () => chain().unsetAllMarks().clearNodes().run(), false, ""],
+        ] as [string, () => void, boolean, string][]
+      ).map(([label, run, on, hint]) => (
+        <button key={label} type="button" role="menuitem" onClick={() => (run(), setMenu(null))} className={on ? "on" : ""}>
+          <span>{label}</span>
+          {hint && <kbd>{hint}</kbd>}
+        </button>
+      ))}
+    </div>
+  );
+  const insertMenu = (
+    <div className="doc-menu" role="menu" aria-label="Insert">
+      <button type="button" role="menuitem" onClick={openLink}>
+        Link…
+      </button>
+      <button type="button" role="menuitem" onClick={() => (chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), setMenu(null))}>
+        Table (3×3)
+      </button>
+      <button type="button" role="menuitem" onClick={() => (chain().setHorizontalRule().run(), setMenu(null))}>
+        Divider
+      </button>
+      {active.table && (
+        <>
+          <div className="doc-menu-sep" />
+          <button type="button" role="menuitem" onClick={() => (chain().addRowAfter().run(), setMenu(null))}>
+            Add row below
+          </button>
+          <button type="button" role="menuitem" onClick={() => (chain().addColumnAfter().run(), setMenu(null))}>
+            Add column after
+          </button>
+          <button type="button" role="menuitem" onClick={() => (chain().deleteTable().run(), setMenu(null))}>
+            Remove table
+          </button>
+        </>
+      )}
+      <div className="doc-menu-sep" />
+      <div className="doc-menu-label">Live table from Sheets</div>
+      {sheetItems.length === 0 && <div className="doc-menu-empty">No spreadsheets yet</div>}
+      {sheetItems.map((s) => (
+        <button key={s.id} type="button" role="menuitem" onClick={() => insertLiveSheet(s.id)}>
+          {s.data.name}
+        </button>
+      ))}
+      <div className="doc-menu-sep" />
+      <div className="doc-menu-label">Document style</div>
+      <div className="doc-style-chips">
+        {DOC_STYLES.map((s) => (
+          <button key={s.id} type="button" aria-pressed={docStyle === s.id} onClick={() => setStyle(s.id)}>
+            {s.label}
+          </button>
         ))}
+      </div>
+    </div>
+  );
+  const exportMenu = (
+    <div className="doc-menu" role="menu" aria-label="Export">
+      <button type="button" role="menuitem" onClick={() => (download(data.name + ".docx", docxBlob(data.name, editor.getJSON())), setMenu(null))}>
+        Word document (.docx)
+      </button>
+      <button type="button" role="menuitem" onClick={() => (download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" })), setMenu(null))}>
+        Markdown (.md)
+      </button>
+      <button type="button" role="menuitem" onClick={() => (setMenu(null), window.print())}>
+        Print / PDF
+      </button>
+      <div className="doc-menu-sep" />
+      <button type="button" role="menuitem" onClick={() => (setFocus(true), setMenu(null))}>
+        Focus writing
+      </button>
+    </div>
+  );
+  const formatPanel = (
+    <div className="doc-panel" role="group" aria-label="Formatting panel">
+      <div className="doc-panel-row">
+        <span className="doc-panel-label">Style</span>
+        {(
+          [
+            ["Text", () => chain().setParagraph().run(), !active.h1 && !active.h2 && !active.h3],
+            ["H1", () => chain().toggleHeading({ level: 1 }).run(), active.h1],
+            ["H2", () => chain().toggleHeading({ level: 2 }).run(), active.h2],
+            ["H3", () => chain().toggleHeading({ level: 3 }).run(), active.h3],
+          ] as [string, () => void, boolean][]
+        ).map(([label, run, on]) => (
+          <button key={label} type="button" aria-pressed={on} onClick={run}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="doc-panel-row">
+        <span className="doc-panel-label">Format</span>
         <Tool icon="bold" label="Bold" active={active.bold} onClick={() => chain().toggleBold().run()} />
         <Tool icon="italic" label="Italic" active={active.italic} onClick={() => chain().toggleItalic().run()} />
         <Tool icon="underline" label="Underline" active={active.underline} onClick={() => chain().toggleUnderline().run()} />
+        <Tool icon="strike" label="Strikethrough" active={active.strike} onClick={() => chain().toggleStrike().run()} />
+        <Tool icon="link" label="Link" active={active.link} onClick={openLink} />
         <Tool icon="bullets" label="Bulleted list" active={active.bullets} onClick={() => chain().toggleBulletList().run()} />
         <Tool icon="numbered" label="Numbered list" active={active.numbered} onClick={() => chain().toggleOrderedList().run()} />
         <Tool icon="quote" label="Quote" active={active.quote} onClick={() => chain().toggleBlockquote().run()} />
-        <Tool icon="link" label="Link" active={active.link} onClick={openLink} />
-        <Tool icon="table" label="Insert table" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} />
-        <Tool icon="addRow" label="Add row below" disabled={!active.table} onClick={() => chain().addRowAfter().run()} />
-        <Tool icon="addColumn" label="Add column after" disabled={!active.table} onClick={() => chain().addColumnAfter().run()} />
-        <Tool icon="removeTable" label="Remove table" disabled={!active.table} onClick={() => chain().deleteTable().run()} />
-        <button
-          type="button"
-          title="Download Word document (.docx)"
-          onClick={() => download(data.name + ".docx", docxBlob(data.name, editor.getJSON()))}
-        >
-          DOCX ↓
-        </button>
-        <button type="button" onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}>
-          Markdown ↓
-        </button>
-        <button type="button" onClick={() => window.print()}>
-          Print / PDF
-        </button>
       </div>
-      {link !== null && (
-        <div className="doc-link-editor" role="dialog" aria-label="Link address">
-          <input
-            autoFocus
-            aria-label="Link address"
-            placeholder="https://…"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                applyLink();
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setLink(null);
-              }
-            }}
-          />
-          <button type="button" className="solid" onClick={() => applyLink()}>
-            Apply
-          </button>
-          <button type="button" onClick={() => applyLink(true)}>
-            Remove
-          </button>
-          <button type="button" onClick={() => setLink(null)}>
-            Cancel
-          </button>
+      <div className="doc-panel-row">
+        <span className="doc-panel-label">Style</span>
+        <div className="doc-style-chips">
+          {DOC_STYLES.map((s) => (
+            <button key={s.id} type="button" aria-pressed={docStyle === s.id} onClick={() => setStyle(s.id)}>
+              {s.label}
+            </button>
+          ))}
         </div>
-      )}
-      <section className="paperdesk">
-        {outline && (
-          <aside className="docoutline">
-            <small>OUTLINE</small>
-            {headings.length === 0 && <p className="m-0 text-[12px] text-muted">No headings yet</p>}
-            {headings.map((h) => (
-              <button
-                key={h.pos}
-                style={{ paddingLeft: h.level * 10 }}
-                onClick={() =>
-                  chain()
-                    .setTextSelection(h.pos + 1)
-                    .scrollIntoView()
-                    .run()
-                }
-              >
-                {h.text}
+      </div>
+      <button type="button" className="doc-panel-done" onClick={() => setPanel(false)}>
+        Done
+      </button>
+    </div>
+  );
+
+  return (
+    <AttachmentContext.Provider value={renderAttachment}>
+      <ItemsContext.Provider value={items}>
+        {!focus && !phone && (
+          <div className="tools doc-tools" role="toolbar" aria-label="Document tools" onMouseDown={(e) => e.preventDefault()}>
+            <Tool icon="sidebar" label="Outline" active={outline} onClick={() => ((outlineTouched.current = true), toggleOutline(!outline))} />
+            <span className="doc-sep" />
+            <Tool icon="undo" label="Undo" disabled={!canUndo} onClick={() => chain().undo().run()} />
+            <Tool icon="redo" label="Redo" disabled={!canRedo} onClick={() => chain().redo().run()} />
+            <span className="doc-sep" />
+            <div className="doc-menu-wrap">
+              <button type="button" className="doc-menu-btn" aria-haspopup="menu" aria-expanded={menu === "style"} onClick={() => pickMenu("style")} title={`Text style · ${styleName}`}>
+                Text style <span aria-hidden>▾</span>
               </button>
-            ))}
-            <small>{editor.getText().trim().split(/\s+/).filter(Boolean).length} words</small>
-          </aside>
+              {menu === "style" && styleMenu}
+            </div>
+            <div className="doc-menu-wrap">
+              <button type="button" className="doc-menu-btn" aria-haspopup="menu" aria-expanded={menu === "format"} onClick={() => pickMenu("format")}>
+                Format <span aria-hidden>▾</span>
+              </button>
+              {menu === "format" && formatMenu}
+            </div>
+            <span className="doc-quick" role="group" aria-label="Quick formatting">
+              <Tool icon="bold" label="Bold" active={active.bold} onClick={() => chain().toggleBold().run()} />
+              <Tool icon="italic" label="Italic" active={active.italic} onClick={() => chain().toggleItalic().run()} />
+              <Tool icon="underline" label="Underline" active={active.underline} onClick={() => chain().toggleUnderline().run()} />
+            </span>
+            <span className="doc-sep" />
+            <div className="doc-menu-wrap">
+              <button type="button" className="doc-menu-btn" aria-haspopup="menu" aria-expanded={menu === "insert"} onClick={() => pickMenu("insert")}>
+                Insert <span aria-hidden>▾</span>
+              </button>
+              {menu === "insert" && insertMenu}
+            </div>
+            <div className="doc-menu-wrap">
+              <button type="button" className="doc-menu-btn" aria-haspopup="menu" aria-expanded={menu === "export"} onClick={() => pickMenu("export")}>
+                Export <span aria-hidden>▾</span>
+              </button>
+              {menu === "export" && exportMenu}
+            </div>
+            <span className="ml-auto" />
+            <button type="button" className="doc-menu-btn" title="Hide everything but the page" onClick={() => setFocus(true)}>
+              Focus
+            </button>
+            <div className="doc-style-select">
+              <label>
+                <span className="sr-only">Document style</span>
+                <select aria-label="Document style" value={docStyle} onChange={(e) => setStyle(e.target.value)}>
+                  {DOC_STYLES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      Style: {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
         )}
-        <article>
-          <EditorContent editor={editor} />
-        </article>
-      </section>
+        {!focus && phone && (
+          <div className="tools doc-tools doc-tools-compact" role="toolbar" aria-label="Document tools" onMouseDown={(e) => e.preventDefault()}>
+            <Tool icon="sidebar" label="Outline" active={outline} onClick={() => ((outlineTouched.current = true), toggleOutline(!outline))} />
+            <Tool icon="undo" label="Undo" disabled={!canUndo} onClick={() => chain().undo().run()} />
+            <Tool icon="redo" label="Redo" disabled={!canRedo} onClick={() => chain().redo().run()} />
+            <button type="button" className={`doc-menu-btn ${panel ? "on" : ""}`} aria-expanded={panel} onClick={() => setPanel((p) => !p)}>
+              Aa Format
+            </button>
+            <div className="doc-menu-wrap">
+              <button type="button" className="doc-menu-btn" aria-haspopup="menu" aria-expanded={menu === "insert"} onClick={() => (setPanel(false), pickMenu("insert"))}>
+                Insert ▾
+              </button>
+              {menu === "insert" && insertMenu}
+            </div>
+            <div className="doc-menu-wrap">
+              <button type="button" className="doc-menu-btn" aria-haspopup="menu" aria-expanded={menu === "export"} onClick={() => (setPanel(false), pickMenu("export"))}>
+                Export ▾
+              </button>
+              {menu === "export" && exportMenu}
+            </div>
+          </div>
+        )}
+        {focus && (
+          <button type="button" className="doc-focus-exit action" onClick={() => setFocus(false)}>
+            Exit focus <span className="kbd">Esc</span>
+          </button>
+        )}
+        {link !== null && (
+          <div className="doc-link-editor" role="dialog" aria-label="Link address">
+            <input
+              autoFocus
+              aria-label="Link address"
+              placeholder="https://…"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyLink();
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setLink(null);
+                }
+              }}
+            />
+            <button type="button" className="solid" onClick={() => applyLink()}>
+              Apply
+            </button>
+            <button type="button" onClick={() => applyLink(true)}>
+              Remove
+            </button>
+            <button type="button" onClick={() => setLink(null)}>
+              Cancel
+            </button>
+          </div>
+        )}
+        <section className="paperdesk">
+          {outline && (
+            <aside className="docoutline" aria-label="Outline">
+              <small>OUTLINE</small>
+              {headings.length === 0 && <p className="m-0 text-[12px] text-muted">No headings yet. Add Heading 1 or 2 and an outline appears here.</p>}
+              {headings.map((h) => (
+                <button
+                  key={h.pos}
+                  style={{ paddingLeft: h.level * 10 }}
+                  onClick={() =>
+                    chain()
+                      .setTextSelection(h.pos + 1)
+                      .scrollIntoView()
+                      .run()
+                  }
+                >
+                  {h.text}
+                </button>
+              ))}
+              <small>{words} words</small>
+            </aside>
+          )}
+          <article className={`doc-style-${docStyle} ${focus ? "doc-focus-article" : ""}`}>
+            <EditorContent editor={editor} />
+            <footer className="doc-footer">
+              <span>
+                {words} {words === 1 ? "word" : "words"} · {readMin} min read
+              </span>
+              {goal > 0 ? (
+                <span className="doc-goal" title={`Writing goal: ${goal} words`}>
+                  <span className="doc-goal-bar" aria-hidden>
+                    {Array.from({ length: 12 }, (_, i) => (
+                      <i key={i} className={i < Math.round(Math.min(1, words / goal) * 12) ? "on" : ""} />
+                    ))}
+                  </span>
+                  {words}/{goal} words
+                  <button type="button" onClick={() => setGoalEdit(String(goal))}>
+                    Edit goal
+                  </button>
+                </span>
+              ) : (
+                <button type="button" className="doc-goal-btn" onClick={() => setGoalEdit("300")}>
+                  Set a writing goal
+                </button>
+              )}
+              {goalEdit !== null && (
+                <span className="doc-goal-edit">
+                  <input
+                    autoFocus
+                    type="number"
+                    min={10}
+                    max={100000}
+                    aria-label="Words goal"
+                    value={goalEdit}
+                    onChange={(e) => setGoalEdit(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setGoalEdit(null);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const n = Math.max(10, Math.round(Number(goalEdit) || 0));
+                      changeRef.current({ ...latest.current, goal: n });
+                      setGoalEdit(null);
+                    }}
+                  >
+                    Save
+                  </button>
+                  {goal > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        changeRef.current({ ...latest.current, goal: undefined });
+                        setGoalEdit(null);
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setGoalEdit(null)}>
+                    Cancel
+                  </button>
+                </span>
+              )}
+            </footer>
+          </article>
+        </section>
+        {!focus && phone && panel && formatPanel}
+      </ItemsContext.Provider>
     </AttachmentContext.Provider>
   );
 }
@@ -514,31 +1037,22 @@ export function DocsView({
   data: { name: string; document?: JSONContent; body?: string; attachments?: Record<string, SharedAttachment> };
 }) {
   const editor = useEditor({
-    extensions,
+    extensions: baseExtensions,
     editable: false,
     content: data.document ?? data.body ?? "",
     contentType: data.document ? "json" : "markdown",
     editorProps: { attributes: { class: "page-body", "aria-label": "Document body" } },
   });
   if (!editor) return null;
-  const renderAttachment: AttachmentRender = (id) => (
-    <SharedAttachmentView id={id} attachment={data.attachments?.[id]} />
-  );
+  const renderAttachment: AttachmentRender = (id) => <SharedAttachmentView id={id} attachment={data.attachments?.[id]} />;
   return (
     <AttachmentContext.Provider value={renderAttachment}>
       <div className="tools doc-tools doc-view-tools" role="group" aria-label="Read-only document actions">
         <span className="view-badge">Read only</span>
-        <button
-          type="button"
-          title="Download Word document (.docx)"
-          onClick={() => download(data.name + ".docx", docxBlob(data.name, editor.getJSON()))}
-        >
+        <button type="button" title="Download Word document (.docx)" onClick={() => download(data.name + ".docx", docxBlob(data.name, editor.getJSON()))}>
           Download DOCX
         </button>
-        <button
-          type="button"
-          onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}
-        >
+        <button type="button" onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}>
           Download Markdown
         </button>
         <button type="button" onClick={() => window.print()}>
