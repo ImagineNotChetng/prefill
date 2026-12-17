@@ -1,6 +1,7 @@
 import { Library, type LibraryView } from "./Library";
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Me } from "../api";
+import { AppRail } from "../AppRail";
 import { useContextMenu } from "../ContextMenu";
 import { Sash } from "../Sash";
 import { Icon, type IconName } from "../icons";
@@ -573,7 +574,17 @@ export function Shell({
   ];
 
   return (
-    <div className="enter-fade flex h-dvh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+    <div className={`${!(focus && page) ? "app-rail-offset" : ""} enter-fade flex h-dvh flex-col pr-[env(safe-area-inset-right)]`}>
+      {!(focus && page) && (
+        <AppRail
+          current="notes"
+          onSearch={() => setPalette(true)}
+          onSettings={openSettings}
+          onAccount={() => onOpenSecurity()}
+          accountInitial={me.user.email[0]}
+          accountLabel={me.user.email}
+        />
+      )}
       <div ref={body} style={{ "--sb": `${sidebar.width}px` } as CSSProperties} className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         {!(focus && page) && (
         <div

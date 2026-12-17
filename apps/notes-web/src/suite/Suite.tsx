@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppMenu, AppGlyph } from "../AppMenu";
+import { AppGlyph } from "../AppMenu";
+import { AppRail } from "../AppRail";
 import { Icon, type IconName } from "../icons";
 import { ACCENTS, setAccent, THEMES, setTheme, useAccent, useTheme, type AccentMode, type ThemeId } from "../theme";
 import { APP_ID } from "../base";
@@ -1166,7 +1167,7 @@ export default function Suite(props: Props) {
 
   return (
     <main
-      className="suite"
+      className="suite suite--rail"
       data-product={view === "Home" && !current ? "home" : app}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -1174,6 +1175,15 @@ export default function Suite(props: Props) {
         if (e.dataTransfer.files.length) act(() => receive(Array.from(e.dataTransfer.files)));
       }}
     >
+      <AppRail
+        current={view === "Home" && !current ? "home" : app}
+        beforeSwitch={flush}
+        onSearch={() => setPalette(true)}
+        onSettings={() => account(() => setSettings(true))}
+        onAccount={() => account(() => onOpenSecurity())}
+        accountInitial={me.user.email[0]}
+        accountLabel={me.user.email}
+      />
       <input
         hidden
         type="file"
@@ -1208,17 +1218,11 @@ export default function Suite(props: Props) {
             ← <span className="max-sm:hidden">Back</span>
           </button>
         )}
-        {!current && view === "Home" ? (
-          <span className="prefill-brand">
-            <PrefillMark />
-            <span>prefill</span>
-          </span>
-        ) : (
-          <AppMenu beforeSwitch={flush} current={app}>
-            <AppGlyph id={app} />
-            <span className="max-sm:hidden">prefill</span>
-          </AppMenu>
-        )}
+        <span className="prefill-brand">
+          <PrefillMark />
+          <span>prefill</span>
+          <span className="prefill-brand-app">{view === "Home" && !current ? "Home" : app === "drive" ? "Drive" : app === "docs" ? "Docs" : "Sheets"}</span>
+        </span>
         {view === "Home" && !current ? homeSearch : titleEl}
         <span className="status" aria-live="polite" key={status}>
           {status}

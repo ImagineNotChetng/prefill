@@ -7,7 +7,6 @@ import type { useNotes } from "../notes/store";
 import { isCanvas } from "../notes/page";
 import { canMoveFolder, childFolders, childPages, pathOf, subtree, type Folder } from "../notes/tree";
 import type { Entry, Page } from "../notes/types";
-import { AppMenu } from "../AppMenu";
 import { BASE } from "../base";
 import { handOffTo } from "../cross";
 import { Logo } from "../ui";
@@ -520,8 +519,7 @@ export function Sidebar({
     <aside className="flex min-h-0 flex-1 flex-col bg-side">
       <div className="@container flex h-10 shrink-0 items-center justify-between gap-2 border-b border-hair pr-2 pl-4">
         <span className="flex min-w-0 items-center gap-2">
-          <Logo tagClass="hidden" />
-          <AppMenu current="notes" />
+          <Logo />
         </span>
         <span className="flex shrink-0">
           <span className="contents max-md:hidden"><IconBtn icon="sidebar" label="Hide the sidebar (Alt B)" onClick={onCollapse} /></span>
