@@ -133,8 +133,12 @@ export function TodayScreen({
   dayHours?: number;
 }) {
   const [doneOpen, setDoneOpen] = useState(false);
+  // Rows kept in place by the "Show completed" setting (or the Undo window) stay in these lists,
+  // so the tick animation plays and the completed task does not vanish under the pointer.
   const openOverdue = v.overdue.filter((t) => t.data.done === null);
   const openDue = v.due.filter((t) => t.data.done === null);
+  const doneOverdue = v.overdue.length - openOverdue.length;
+  const doneDue = v.due.length - openDue.length;
   const seen = new Set<string>();
   const completed = [...v.due, ...v.overdue]
     .filter((t) => t.data.done !== null)
@@ -143,7 +147,8 @@ export function TodayScreen({
     .sort((a, b) => (b.data.done ?? 0) - (a.data.done ?? 0));
   const open = openDue.length;
   const fresh = v.total === 0 && v.overdue.length === 0;
-  const allDone = v.total > 0 && v.overdue.length === 0 && openDue.length === 0 && openOverdue.length === 0;
+  // Only show the empty "All done" screen when no completed rows are kept in place.
+  const allDone = v.total > 0 && v.overdue.length === 0 && v.due.length === 0 && openDue.length === 0 && openOverdue.length === 0;
   const planned = [...openOverdue, ...openDue].reduce((n, t) => n + (t.data.estimate ?? 0), 0);
   const over = planned > dayHours * 60;
   const reviewDone = () => {
@@ -176,17 +181,19 @@ export function TodayScreen({
           {over ? `⚠ About ${durationLabel(planned)} of estimates planned — more than your ${dayHours}h day.` : `About ${durationLabel(planned)} of estimates planned.`}
         </p>
       )}
-      {openOverdue.length > 0 && (
+      {v.overdue.length > 0 && (
         <Group
           title="Overdue"
-          count={String(openOverdue.length)}
+          count={`${openOverdue.length}${doneOverdue ? ` +${doneOverdue} done` : ""}`}
           action={
-            <button type="button" onClick={onMoveAll} className="-my-1 inline-flex h-7 items-center px-0.5 font-mono text-[12px] font-normal text-ink underline underline-offset-4">
-              Move all to today
-            </button>
+            openOverdue.length > 0 ? (
+              <button type="button" onClick={onMoveAll} className="-my-1 inline-flex h-7 items-center px-0.5 font-mono text-[12px] font-normal text-ink underline underline-offset-4">
+                Move all to today
+              </button>
+            ) : undefined
           }
         >
-          {openOverdue.map((t) => (
+          {v.overdue.map((t) => (
             <TaskRow key={t.id} task={t} ctx={ctx} />
           ))}
         </Group>
@@ -219,13 +226,23 @@ export function TodayScreen({
           }
         />
       ) : (
-        <Group title="Due today" count={`${open} open${openOverdue.length ? ` · ${openOverdue.length} overdue` : ""}`}>
-          {openDue.map((t) => (
-            <TaskRow key={t.id} task={t} ctx={{ ...ctx, hideDue: true }} />
-          ))}
-          <AddRow label="Add a task for today" onClick={onAdd} />
-          {openDue.length === 0 && <p className="px-4 py-3 text-[14px] text-muted md:hidden">Nothing due today.</p>}
-        </Group>
+        <>
+          <Group title="Due today" count={`${open} open${doneDue ? ` · ${doneDue} done` : ""}${openOverdue.length ? ` · ${openOverdue.length} overdue` : ""}`}>
+            {v.due.map((t) => (
+              <TaskRow key={t.id} task={t} ctx={{ ...ctx, hideDue: true }} />
+            ))}
+            <AddRow label="Add a task for today" onClick={onAdd} />
+            {openDue.length === 0 && v.due.length === 0 && <p className="px-4 py-3 text-[14px] text-muted md:hidden">Nothing due today.</p>}
+          </Group>
+          {openDue.length === 0 && openOverdue.length === 0 && (v.due.length > 0 || v.overdue.length > 0) && (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 font-mono text-[12px] text-muted max-md:-mx-0">
+              All done for today. Nice work.
+              <button type="button" onClick={onUpcoming} className="text-ink underline underline-offset-4">
+                See Upcoming
+              </button>
+            </p>
+          )}
+        </>
       )}
       {completed.length > 0 && (
         <section id="today-completed" aria-label="Completed today">
