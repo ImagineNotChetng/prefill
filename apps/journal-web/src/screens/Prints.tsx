@@ -109,37 +109,56 @@ export function PrintLayer({
   const scale = Math.min(1, Math.max(0.58, width / 520));
   const change = (file: string, patch: Partial<Print>) => store.setPrints(journal, day, (ps) => ps.map((p) => (p.file === file ? { ...p, ...patch } : p)));
   const current = prints.find((p) => p.file === picked);
+  // Prints sit in the page's text flow by default (so they never cover writing); "free" lets one be dragged anywhere.
+  const inFlow = prints.filter((p) => (p.place ?? "flow") === "flow");
+  const free = prints.filter((p) => p.place === "free");
+
+  const one = (p: Print, flow: boolean) => (
+    <OnePrint
+      print={p}
+      entry={store.files.get(p.file)}
+      developing={store.developing.get(p.file)}
+      day={day}
+      width={width}
+      scale={scale * (p.scale ?? 1)}
+      colour={colour}
+      editable={editable}
+      flow={flow}
+      picked={picked === p.file}
+      captioning={captioning === p.file}
+      onPick={() => setPicked((x) => (x === p.file ? null : p.file))}
+      onCaption={() => (setPicked(p.file), setCaptioning(p.file))}
+      onCaptionDone={(caption) => {
+        setCaptioning(null);
+        change(p.file, { caption: caption.trim() || undefined });
+      }}
+      onChange={(patch) => change(p.file, patch)}
+      onRemove={() => remove(p.file)}
+    />
+  );
 
   return (
+    <>
+      {inFlow.length > 0 && (
+        <ul aria-label="Prints on this page" className="print-flow" data-print-flow>
+          {inFlow.map((p) => (
+            <li key={p.file} className="print-flow-item">{one(p, true)}</li>
+          ))}
+        </ul>
+      )}
+      {free.length > 0 && (
     <div ref={layer} className="pointer-events-none absolute inset-x-12 top-0 bottom-0 max-sm:inset-x-[22px]">
-      <ul aria-label={prints.length ? "Prints on this page" : undefined} className="contents">
-        {prints.map((p) => (
+      <ul aria-label={free.length ? "Prints on this page" : undefined} className="contents">
+        {free.map((p) => (
           <li key={p.file} className="contents">
-            <OnePrint
-              print={p}
-              entry={store.files.get(p.file)}
-              developing={store.developing.get(p.file)}
-              day={day}
-              width={width}
-              scale={scale*(p.scale??1)}
-              colour={colour}
-              editable={editable}
-              picked={picked === p.file}
-              captioning={captioning === p.file}
-              onPick={() => setPicked((x) => (x === p.file ? null : p.file))}
-              onCaption={() => (setPicked(p.file), setCaptioning(p.file))}
-              onCaptionDone={(caption) => {
-                setCaptioning(null);
-                change(p.file, { caption: caption.trim() || undefined });
-              }}
-              onChange={(patch) => change(p.file, patch)}
-              onRemove={() => remove(p.file)}
-            />
+            {one(p, false)}
           </li>
         ))}
       </ul>
       {last && page?.data.removed?.some(p=>p.file===last) && <div role="status" className="pointer-events-auto fixed bottom-16 left-1/2 z-40 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 bg-ink px-4 py-3 text-sm text-paper">Attachment removed <button className="underline" onClick={()=>{store.restorePrint(page.id,last);setLast("")}}>Undo</button></div>}
       {error&&<button className="pointer-events-auto fixed bottom-14 z-40 bg-paper p-2" onClick={()=>setError("")}>{error}</button>}
+    </div>
+      )}
       {editable && current && !captioning && (
         <PrintBar
           print={current} onDownload={()=>void download(current.file)}
@@ -155,7 +174,7 @@ export function PrintLayer({
           onDone={() => (setPicked(null), setCaptioning(null))}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -168,6 +187,7 @@ function OnePrint({
   scale,
   colour,
   editable,
+  flow,
   picked,
   captioning,
   onPick,
@@ -184,6 +204,8 @@ function OnePrint({
   scale: number;
   colour: boolean;
   editable: boolean;
+  /** Sits in the page's text flow (no free dragging) rather than floating on a fixed spot. */
+  flow?: boolean;
   picked: boolean;
   captioning: boolean;
   onPick: () => void;
@@ -264,26 +286,37 @@ function OnePrint({
 
   const status = developing === undefined ? "" : ["Encrypting", "Uploading", "Almost there"][developing];
   const pictureOpacity = developing === undefined ? 1 : [0, 0.25, 0.6][developing];
-  const frame: CSSProperties = {
-    left: `${x * 100}%`,
-    top: pos.y,
-    transform: `rotate(${pos.tilt}deg) scale(${scale})`,
-    transformOrigin: "top left",
-  };
-
-  return (
+  const frame: CSSProperties = flow
+    ? { width: size.w, transform: `rotate(${pos.tilt}deg) scale(${scale})`, transformOrigin: "top left" }
+    : {
+        left: `${x * 100}%`,
+        top: pos.y,
+        transform: `rotate(${pos.tilt}deg) scale(${scale})`,
+        transformOrigin: "top left",
+      };
+  const print = (
     <div
       ref={el}
       data-print={p.file}
+      data-print-place={flow ? "flow" : "free"}
       role="group"
       aria-label={label}
       tabIndex={editable ? 0 : -1}
-      className={`print print-${style} pointer-events-auto absolute select-none ${editable ? "cursor-grab touch-none active:cursor-grabbing" : ""} ${picked ? "print-picked" : ""}`}
+      className={`print print-${style} pointer-events-auto select-none ${flow ? "relative" : "absolute"} ${editable ? (flow ? "cursor-pointer" : "cursor-grab touch-none active:cursor-grabbing") : ""} ${picked ? "print-picked" : ""}`}
       style={frame}
-      onPointerDown={start("move")}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={() => ((drag.current = null), setLive(null))}
+      onPointerDown={
+        flow
+          ? (e) => {
+              if (!editable || e.button !== 0) return;
+              if ((e.target as Element).closest("button:not([data-print-body]), a, input, audio, video[controls]")) return;
+              e.stopPropagation();
+              onPick();
+            }
+          : start("move")
+      }
+      onPointerMove={flow ? undefined : move}
+      onPointerUp={flow ? undefined : end}
+      onPointerCancel={flow ? undefined : () => ((drag.current = null), setLive(null))}
       onDoubleClick={() => editable && onCaption()}
       onKeyDown={onKey}
     >
@@ -301,7 +334,7 @@ function OnePrint({
           {status}
         </span>
       )}
-      {editable && picked && (
+      {editable && picked && !flow && (
         <span
           aria-hidden
           title="Drag to tilt"
@@ -311,6 +344,13 @@ function OnePrint({
           onPointerUp={end}
         />
       )}
+    </div>
+  );
+  if (!flow) return print;
+  // In flow, reserve the scaled footprint so the next print wraps cleanly.
+  return (
+    <div className="relative" style={{ width: Math.round(size.w * scale), height: Math.round(size.h * scale) }}>
+      {print}
     </div>
   );
 }
@@ -568,6 +608,15 @@ function PrintBar({
   const chip = (on: boolean) => `h-8 border border-ink px-2.5 text-[13px] font-medium ${on ? "bg-ink text-paper" : "bg-paper text-ink"}`;
   const groups = (
     <>
+      <fieldset className="flex flex-wrap items-center gap-1.5">
+        <legend className={phone ? "mb-1.5 font-mono text-[12px] text-muted" : "sr-only"}>Placement</legend>
+        <button type="button" aria-pressed={(print.place ?? "flow") === "flow"} className={chip((print.place ?? "flow") === "flow")} onClick={() => onChange({ place: "flow" })}>
+          In text flow
+        </button>
+        <button type="button" aria-pressed={print.place === "free"} className={chip(print.place === "free")} onClick={() => onChange({ place: "free" })}>
+          Free on page
+        </button>
+      </fieldset>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <label>
           Size{" "}

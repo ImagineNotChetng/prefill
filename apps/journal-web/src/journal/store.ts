@@ -295,7 +295,7 @@ export function useJournals() {
   }
 
   /** Write a day's page: the first change makes the page, later ones edit it. */
-  function writePage(journal: string, day: string, patch: { body?: string; pen?: Pen; prints?: Print[]; doodle?: Stroke[] }): string {
+  function writePage(journal: string, day: string, patch: { body?: string; pen?: Pen; prints?: Print[]; doodle?: Stroke[]; mood?: string; starred?: boolean }): string {
     const have = pageFor(journal, day);
     if (have) {
       edit<Page>(have.id, (p) => ({ ...p, ...patch, updated: Date.now() }));
@@ -537,6 +537,8 @@ export function useJournals() {
     editJournal,
     openForToday,
     writePage,
+    /** A separate page copy for a day (for drafts handed over from Tasks), leaving the day's own page alone. */
+    addDraftPage: (journal: string, day: string, body: string) => create({ type: "page", journal, day, body, created: Date.now(), updated: Date.now() }),
     setPrints,
     addFiles,
     removePrint,

@@ -12,6 +12,7 @@ import { Dither, FormError, IconBtn, Loading, ToolButton } from "../ui";
 import { Calendar } from "./Calendar";
 import { Editor, ribbonDay } from "./Editor";
 import { JournalForm, type JournalPick } from "./JournalForm";
+import { Memories } from "./Memories";
 import { Search } from "./Search";
 import { Settings } from "./Settings";
 import { Sidebar, type Place } from "./Sidebar";
@@ -20,6 +21,7 @@ type View =
   | { kind: "home" }
   | { kind: "page"; id: string; day?: string }
   | { kind: "calendar"; focus?: string; journal?: string }
+  | { kind: "memories" }
   | { kind: "new"; name: string }
   | { kind: "edit"; id: string }
   | { kind: "settings" };
@@ -84,6 +86,23 @@ export function Desk({
   // Today's journal is the one written in most recently, or the first one.
   const latest = [...store.pages].sort((a, b) => b.data.updated - a.data.updated).find((p) => onDesk.some((j) => j.id === p.data.journal));
   const daily = onDesk.find((j) => j.id === latest?.data.journal) ?? onDesk[0];
+
+  // A weekly reflection draft handed over from Tasks lands in today's page when it is still empty.
+  useEffect(() => {
+    if (store.status !== "ready" || !daily) return;
+    try {
+      const raw = localStorage.getItem("prefill-journal-draft");
+      if (!raw) return;
+      const draft = JSON.parse(raw) as { day?: string; body?: string };
+      if (!draft.body || draft.day !== localDay(today)) return;
+      localStorage.removeItem("prefill-journal-draft");
+      const page = store.pages.find((p) => p.data.journal === daily.id && p.data.day === draft.day);
+      if (!page || !page.data.body.trim()) store.writePage(daily.id, draft.day!, { body: draft.body });
+      else store.addDraftPage(daily.id, draft.day!, draft.body);
+    } catch {
+      /* ignore a malformed draft */
+    }
+  }, [store.status, daily?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const show = (next: View) => {
     setSearching(false);
@@ -198,6 +217,8 @@ export function Desk({
     main = (
       <Calendar key={(view.focus ?? "now") + view.journal} initialJournal={view.journal} store={store} today={today} focus={view.focus} onOpen={openDay} />
     );
+  } else if (view.kind === "memories") {
+    main = <Memories store={store} today={today} onOpen={openDay} />;
   } else if (opened) {
     main = (
       <Editor
@@ -285,6 +306,15 @@ export function Desk({
         onRecovery={() => onOpenSecurity("recovery")}
         onLogout={onLogout}
       />
+      {phone && view.kind !== "settings" && view.kind !== "new" && !editing && (showList || view.kind !== "page") && (
+        <JournalTabs
+          active={showList ? "" : view.kind === "memories" ? "memories" : view.kind === "calendar" ? "calendar" : place === "today" ? "today" : ""}
+          onToday={goToday}
+          onCalendar={() => show({ kind: "calendar" })}
+          onMemories={() => show({ kind: "memories" })}
+          onSearch={() => search("Recent")}
+        />
+      )}
 
       {action && (
         <Actions
@@ -509,4 +539,37 @@ function useSettingsEffects(store: ReturnType<typeof useJournals>, onLock: () =>
       for (const e of events) removeEventListener(e, seen);
     };
   }, [lockAfter]);
+}
+
+
+/** The phone's bottom navigation outside the editor: Today, Calendar, Memories and Search. */
+function JournalTabs({
+  active,
+  onToday,
+  onCalendar,
+  onMemories,
+  onSearch,
+}: {
+  active: string;
+  onToday: () => void;
+  onCalendar: () => void;
+  onMemories: () => void;
+  onSearch: () => void;
+}) {
+  const tabs = [
+    { id: "today", label: "Today", icon: "file", run: onToday },
+    { id: "calendar", label: "Calendar", icon: "grid", run: onCalendar },
+    { id: "memories", label: "Memories", icon: "pin", run: onMemories },
+    { id: "search", label: "Search", icon: "search", run: onSearch },
+  ] as const;
+  return (
+    <nav aria-label="Journal sections" className="journal-bottom-nav">
+      {tabs.map((t) => (
+        <button key={t.id} type="button" aria-current={active === t.id ? "page" : undefined} onClick={t.run}>
+          <Icon name={t.icon} />
+          {t.label}
+        </button>
+      ))}
+    </nav>
+  );
 }

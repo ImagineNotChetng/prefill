@@ -741,7 +741,7 @@ html[data-motion="off"] :is(.enter, .enter-fade) { animation: none !important; }
   }
 }
 @media (max-width: 450px) {
-  .tool-dock select[aria-label="Writing pen"] {
+  .tool-dock select[aria-label="Handwriting"], .tool-dock select[aria-label="Pen width"], .tool-dock select[aria-label="Ink colour"] {
     width: auto;
     padding-inline: 2px;
     font-size: 12px;
@@ -763,3 +763,55 @@ html[data-motion="off"] :is(.enter, .enter-fade) { animation: none !important; }
 @keyframes save-icon-pop { 0% { transform: scale(.7); opacity: .5; } 55% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 html[data-motion="off"] :is(.sheet, .print, .save-icon-pop) { animation: none !important; }
 html[data-motion="off"] :is(.action, .tool-dock button, .tool-dock select, header button, aside button, .print button) { transform: none !important; }
+
+/* ── product accent colour ───────────────────────────────────────── */
+:root { --brand: #E89570; --brand-ink: #0b0b0b; }
+html[data-accent="mono"] { --brand: var(--color-ink) !important; }
+aside nav button[aria-current="page"],
+aside nav button[aria-current="page"]:hover { box-shadow: inset 3px 0 0 var(--brand); }
+.tool-dock button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--brand); }
+.cal-written { background: color-mix(in srgb, var(--brand) 55%, var(--color-paper)) !important; }
+.print-flow {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 20px; margin: 18px 0 6px; padding: 4px 2px 10px;
+  position: relative; z-index: 2;
+}
+.print-flow-item { position: relative; flex: none; }
+.print-flow-item .print { position: relative !important; left: auto !important; top: auto !important; animation: journal-print-in 360ms steps(5) both; }
+.print-flow-empty { font-size: 13px; color: var(--color-muted); }
+.print::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+html[data-motion="off"] .print-flow-item .print { animation: none !important; }
+.mood-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid var(--color-hair); background: var(--color-paper); font: 11px var(--font-mono); color: var(--color-muted); }
+.mood-chip[aria-pressed="true"] { border-color: var(--color-ink); color: var(--color-ink); background: color-mix(in srgb, var(--mood, var(--brand)) 45%, var(--color-paper)); }
+.cal-mood-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
+.cal-thumb { width: 22px; height: 22px; object-fit: cover; border: 1px solid var(--color-ink); display: block; }
+.cal-thumbs { display: flex; gap: 3px; align-items: center; }
+.cal-type-dot { width: 6px; height: 6px; display: inline-block; border: 1px solid var(--color-ink); background: var(--color-paper); }
+.cal-type-dot[data-type="photo"] { background: var(--brand); }
+.cal-type-dot[data-type="doodle"] { background: var(--color-ink); }
+.reflection { border: 1px solid var(--color-ink); background: var(--color-paper); box-shadow: 3px 3px 0 var(--color-ink); }
+.reflection-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--color-hair); border: 1px solid var(--color-hair); }
+.reflection-grid > div { background: var(--color-paper); padding: 10px 12px; }
+.reflection-activity { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; max-width: 250px; }
+.reflection-activity i { aspect-ratio: 1; border: 1px solid var(--color-hair); background: var(--color-paper); }
+.reflection-activity i[data-lv="1"] { background: color-mix(in srgb, var(--brand) 30%, var(--color-paper)); border-color: var(--color-ink); }
+.reflection-activity i[data-lv="2"] { background: color-mix(in srgb, var(--brand) 60%, var(--color-paper)); border-color: var(--color-ink); }
+.reflection-activity i[data-lv="3"] { background: color-mix(in srgb, var(--brand) 85%, var(--color-paper)); border-color: var(--color-ink); }
+.reflection-activity i[data-lv="4"] { background: var(--brand); border-color: var(--color-ink); }
+html[data-accent="mono"] .reflection-activity i[data-lv="1"] { background: color-mix(in srgb, var(--color-ink) 22%, var(--color-paper)); }
+html[data-accent="mono"] .reflection-activity i[data-lv="2"] { background: color-mix(in srgb, var(--color-ink) 45%, var(--color-paper)); }
+html[data-accent="mono"] .reflection-activity i[data-lv="3"] { background: color-mix(in srgb, var(--color-ink) 70%, var(--color-paper)); }
+html[data-accent="mono"] .reflection-activity i[data-lv="4"] { background: var(--color-ink); }
+.side-month { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 36px; font: 10.5px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--color-muted); }
+.side-month::after { content: ""; flex: 1; height: 1px; background: var(--color-hair); }
+.side-mood-dot { width: 7px; height: 7px; flex: none; border: 1px solid var(--color-ink); }
+.journal-bottom-nav { display: none; }
+@media (max-width: 767px) {
+  .journal-bottom-nav { display: flex; flex: none; border-top: 1px solid var(--color-hair); background: var(--color-side); padding-bottom: env(safe-area-inset-bottom); position: relative; z-index: 25; }
+  .journal-bottom-nav button { flex: 1; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 10.5px var(--font-mono); color: var(--color-muted); }
+  .journal-bottom-nav button[aria-current="page"] { color: var(--color-ink); font-weight: 600; box-shadow: inset 0 3px 0 var(--brand); }
+}
+.memories-card { border: 1px solid var(--color-ink); background: var(--color-paper); }
+.memory-row { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-bottom: 1px solid var(--color-hair); text-align: left; width: 100%; }
+.memory-row:hover { background: var(--color-side); }
+.print-capsule { border: 1px dashed var(--color-ink); padding: 10px 12px; font: 12px var(--font-mono); color: var(--color-muted); }
+html[data-theme] body, html[data-theme] .bg-paper, html[data-theme] .bg-side, html[data-theme] aside, html[data-theme] footer { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease; }

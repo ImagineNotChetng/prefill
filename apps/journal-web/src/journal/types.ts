@@ -53,6 +53,8 @@ export type Page = {
   prints?: Print[];
   /** Pencil drawing on the page. */
   doodle?: Stroke[];
+  /** Optional one-tap mood for the day. */
+  mood?: string;
   created: number;
   updated: number;
 };
@@ -72,7 +74,29 @@ export const MAX_PRINTS = 4;
  * of the page's width (0 to 1); `y` is the top in pixels from the top of the page; `tilt` is degrees.
  * The caption doubles as the picture's alt text.
  */
-export type Print = { scale?: number; file: string; style: PrintStyle; stick: Stick; x: number; y: number; tilt: number; caption?: string };
+export type Print = {
+  scale?: number;
+  file: string;
+  style: PrintStyle;
+  stick: Stick;
+  x: number;
+  y: number;
+  tilt: number;
+  caption?: string;
+  /** "flow" (the default): the print sits in the page's text flow and wraps below the writing. "free": it can be dragged anywhere on the page. */
+  place?: "flow" | "free";
+};
+
+/** Optional moods for the day. Colours are used on the calendar, sidebar and reflection. */
+export const MOODS = [
+  { id: "bright", label: "Bright", color: "#E9C868" },
+  { id: "calm", label: "Calm", color: "#8FB8D8" },
+  { id: "grateful", label: "Grateful", color: "#E89570" },
+  { id: "focused", label: "Focused", color: "#69BE89" },
+  { id: "tired", label: "Tired", color: "#A48BEA" },
+  { id: "low", label: "Low", color: "#9aa3ad" },
+] as const;
+export type CustomMood = { id: string; label: string; color: string };
 
 /**
  * A pencil line drawn on a page: points as [x, y] pairs flattened, x as a share of the page's
@@ -108,6 +132,8 @@ export type Settings = {
   lockAfter: (typeof LOCK_MINUTES)[number];
   /** Blur the open page when the window loses focus. */
   hideOnBlur: boolean;
+  /** Moods the person added themselves, shown beside the built-in ones. */
+  customMoods?: CustomMood[];
   updated: number;
 };
 
@@ -159,7 +185,8 @@ export function isContent(value: unknown): value is Content {
       typeof v.body === "string" &&
       (v.pen === undefined || (PENS as readonly string[]).includes(v.pen)) &&
       (v.prints === undefined || (Array.isArray(v.prints) && v.prints.every(isPrint))) &&
-      (v.doodle === undefined || (Array.isArray(v.doodle) && v.doodle.every(isStroke)))
+      (v.doodle === undefined || (Array.isArray(v.doodle) && v.doodle.every(isStroke))) &&
+      (v.mood === undefined || typeof v.mood === "string")
     );
   // Unknown or missing settings fall back to the defaults when read, so any object will do.
   if (v.type === "settings") return typeof v.updated === "number";
@@ -179,7 +206,8 @@ function isPrint(p: Print): boolean {
     num(p.x) &&
     num(p.y) &&
     num(p.tilt) &&
-    (p.caption === undefined || typeof p.caption === "string")
+    (p.caption === undefined || typeof p.caption === "string") &&
+    (p.place === undefined || p.place === "flow" || p.place === "free")
   );
 }
 

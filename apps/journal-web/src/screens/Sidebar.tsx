@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "../icons";
 import { dayToDate, firstLine, localDay, onThisDay } from "../journal/look";
 import type { Journals } from "../journal/store";
 import type { Entry, Journal, Page } from "../journal/types";
 import { AppMenu } from "../AppMenu";
 import { IconBtn, Logo } from "../ui";
+import { modKey } from "../platform";
+import { moodOf, PhotoThumb, photoPrints } from "./MoodBits";
 
 /** A journal with more days than this lists the newest; the rest are a click away in the calendar. */
 const RECENT = 30;
@@ -72,6 +74,37 @@ export function Sidebar({
     for (const p of store.pages) if (p.data.journal === j.id && !byDay.has(p.data.day)) byDay.set(p.data.day, p);
     const days = [...byDay.keys()].sort().reverse();
     const name = journalTitle(j.data);
+    const custom = store.settings.customMoods ?? [];
+    // Group the written days under their month so a long list of dates reads like a contents page.
+    const months: { key: string; label: string; days: string[] }[] = [];
+    for (const day of days.slice(0, RECENT)) {
+      const key = day.slice(0, 7);
+      const last = months[months.length - 1];
+      if (last?.key === key) last.days.push(day);
+      else months.push({ key, label: dayToDate(day).toLocaleDateString("en-GB", { month: "long", year: "numeric" }), days: [day] });
+    }
+    const rowDay = (day: string) => {
+      const p = byDay.get(day)!;
+      const mood = moodOf(p.data.mood, custom);
+      const photos = photoPrints(p.data.prints, store.files);
+      return (
+        <Row
+          key={day}
+          active={place === "page" && j.id === activeJournal && day === activeDay}
+          onClick={() => onOpenDay(j.id, day)}
+          lead={
+            photos[0] ? (
+              <PhotoThumb id={photos[0].file} rec={store.files.get(photos[0].file)?.data} size={16} />
+            ) : mood ? (
+              <span aria-hidden className="side-mood-dot" title={`Mood: ${mood.label}`} style={{ background: mood.color }} />
+            ) : undefined
+          }
+        >
+          <span className="shrink-0">{day === localDay(today) ? "Today" : shortDay(day, today)}</span>
+          <span className="truncate opacity-60">{firstLine(p.data.body, 60)}</span>
+        </Row>
+      );
+    };
     return (
       <li key={j.id}>
         <div className="group flex h-8 items-center pr-1 hover:bg-hair/50 pointer-coarse:h-10">
@@ -98,11 +131,11 @@ export function Sidebar({
         </div>
         {open && (
           <ul className="enter [--enter-y:-4px]">
-            {days.slice(0, RECENT).map((day) => (
-              <Row key={day} active={place === "page" && j.id === activeJournal && day === activeDay} onClick={() => onOpenDay(j.id, day)}>
-                <span className="shrink-0">{day === localDay(today) ? "Today" : shortDay(day, today)}</span>
-                <span className="truncate opacity-60">{firstLine(byDay.get(day)!.data.body, 60)}</span>
-              </Row>
+            {months.map((m) => (
+              <Fragment key={m.key}>
+                <li className="side-month" aria-hidden="true">{m.label}</li>
+                {m.days.map((day) => rowDay(day))}
+              </Fragment>
             ))}
             {days.length === 0 && <li className="flex h-8 items-center pl-9 text-[13px] text-muted">No pages yet</li>}
             {days.length > RECENT && (
@@ -132,7 +165,7 @@ export function Sidebar({
       <nav aria-label="Journals" className="min-h-0 flex-1 overflow-y-auto px-1 py-1.5">
         <Nav icon="file" label="Today" hint="T" active={place === "today"} onClick={onToday} />
         <Nav icon="grid" label="Calendar" active={place === "calendar"} onClick={onCalendar} />
-        <Nav icon="search" label="Search" hint="Ctrl K" onClick={() => onSearch()} />
+        <Nav icon="search" label="Search" hint={`${modKey} K`} onClick={() => onSearch()} />
 
         <div className="mt-2 grid grid-cols-2 gap-x-1 px-1 text-[13px]">
           {([
@@ -220,7 +253,7 @@ function Nav({ icon, label, hint, active = false, onClick }: { icon: IconName; l
   );
 }
 
-function Row({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+function Row({ active, onClick, children, lead }: { active: boolean; onClick: () => void; children: ReactNode; lead?: ReactNode }) {
   return (
     <li>
       <button
@@ -229,6 +262,7 @@ function Row({ active, onClick, children }: { active: boolean; onClick: () => vo
         onClick={onClick}
         className={`flex h-8 w-full items-center gap-2 pr-2 pl-9 text-left text-[13px] whitespace-nowrap pointer-coarse:h-10 pointer-coarse:text-[15px] ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
       >
+        {lead}
         {children}
       </button>
     </li>

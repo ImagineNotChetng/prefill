@@ -8,7 +8,7 @@ import { caretAfter, createHistory, type Change } from "../journal/history";
 import type { AddProblem } from "../journal/store";
 import { clock, dayToDate, localDay, pageDate, pageDays, PEN_LABEL, promptFor } from "../journal/look";
 import type { Journals } from "../journal/store";
-import { MAX_PRINTS, PENS, type Entry, type Page, type Pen, type Stroke } from "../journal/types";
+import { MAX_PRINTS, MOODS, PENS, type CustomMood, type Entry, type Page, type Pen, type Stroke } from "../journal/types";
 import { IconBtn } from "../ui";
 
 import { DoodleLayer, type DrawTool } from "./Doodle";
@@ -89,7 +89,7 @@ export function Editor({
     days.push(day);
     days.sort();
   }
-  const [panel, setPanel] = useState<"Insert" | "Go to date" | "Removed attachments" | null>(null);
+  const [panel, setPanel] = useState<"Insert" | "Go to date" | "Removed attachments" | "Voice" | null>(null);
   const [jump, setJump] = useState(today);
   const [promptOffset, setPromptOffset] = useState(0);
   const [size, setSize] = useState(2);
@@ -268,7 +268,7 @@ export function Editor({
   const page = rightPages[0]?.data;
   // A page grows to hold whatever is stuck or drawn low down on it.
   const low = page
-    ? Math.max(0, ...(page.prints ?? []).map((p) => p.y + 360), ...(page.doodle ?? []).flatMap((s) => s.pts.filter((_, i) => i % 2).map((y) => y + 80)))
+    ? Math.max(0, ...(page.prints ?? []).filter((p) => p.place === "free").map((p) => p.y + 360), ...(page.doodle ?? []).flatMap((s) => s.pts.filter((_, i) => i % 2).map((y) => y + 80)))
     : 0;
   const jumpError = mine.some((p) => p.data.day === jump) ? "" : destinationError(entry, jump, today, store.pages);
   const heading = right ? dayToDate(right).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "";
@@ -371,7 +371,8 @@ export function Editor({
             {!draw && (
               <>
                 <i />
-                <select aria-label="Writing pen" value={pen} onChange={(e) => setPen(e.target.value as Pen)}>
+                <span className="hidden font-mono text-[11px] text-muted sm:inline">Handwriting</span>
+                <select aria-label="Handwriting" title="Handwriting style" value={pen} onChange={(e) => setPen(e.target.value as Pen)}>
                   {PENS.map((p) => (
                     <option key={p} value={p}>
                       {PEN_LABEL[p]}
@@ -380,34 +381,56 @@ export function Editor({
                 </select>
               </>
             )}
-          </div>
-          {draw === "doodle" && (
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
-              <label>
-                Width{" "}
-                <select className="h-9 border border-hair bg-paper px-1" value={size} onChange={(e) => setSize(Number(e.target.value))}>
-                  {[1, 2, 4, 6].map((w) => (
-                    <option key={w} value={w}>
-                      {w} px
-                    </option>
+            {draw === "doodle" && (
+              <>
+                <i />
+                <label className="flex items-center gap-1 font-mono text-[11px] text-muted">
+                  Pen
+                  <select aria-label="Pen width" className="h-8 border border-hair bg-paper px-1 text-[12px]" value={size} onChange={(e) => setSize(Number(e.target.value))}>
+                    {[1, 2, 4, 6].map((w) => (
+                      <option key={w} value={w}>
+                        {w} px
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-1 font-mono text-[11px] text-muted">
+                  Ink
+                  <select
+                    aria-label="Ink colour"
+                    className="h-8 border border-hair bg-paper px-1 text-[12px]"
+                    value={ink ?? ""}
+                    onChange={(e) => setInk((e.target.value || undefined) as Stroke["ink"])}
+                  >
+                    <option value="">Default</option>
+                    <option value="blue">Blue</option>
+                    <option value="red">Red</option>
+                    <option value="green">Green</option>
+                  </select>
+                </label>
+              </>
+            )}
+            {!draw && (
+              <>
+                <i />
+                <div className="hidden items-center gap-1 sm:flex" role="group" aria-label="Text size">
+                  {(["small", "medium", "large"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-label={`${t[0].toUpperCase() + t.slice(1)} text`}
+                      title={`${t[0].toUpperCase() + t.slice(1)} text`}
+                      aria-pressed={store.settings.textSize === t}
+                      onClick={() => store.saveSettings({ textSize: t })}
+                      className={`!min-w-7 !px-1.5 font-mono !text-[11px] ${t === "small" ? "!text-[10px]" : t === "large" ? "!text-[13px]" : ""}`}
+                    >
+                      A
+                    </button>
                   ))}
-                </select>
-              </label>
-              <label>
-                Ink{" "}
-                <select
-                  className="h-9 border border-hair bg-paper px-1"
-                  value={ink ?? ""}
-                  onChange={(e) => setInk((e.target.value || undefined) as Stroke["ink"])}
-                >
-                  <option value="">Default</option>
-                  <option value="blue">Blue</option>
-                  <option value="red">Red</option>
-                  <option value="green">Green</option>
-                </select>
-              </label>
-            </div>
-          )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
       {panel === "Go to date" && (
@@ -457,6 +480,13 @@ export function Editor({
             </button>
           ))}
           <button
+            className="choice"
+            disabled={prints.length >= MAX_PRINTS}
+            onClick={() => setPanel("Voice")}
+          >
+            Voice note · record
+          </button>
+          <button
             className="choice border-t border-hair"
             onClick={() => {
               if (j.prompts) setPromptOffset((x) => x + 1);
@@ -473,8 +503,19 @@ export function Editor({
             </button>
           )}
           <p className="p-4 text-xs text-muted">
-            {prints.length} of {MAX_PRINTS} attachments used. Drag a print to move it. Select it to resize, tilt or add a caption.
+            {prints.length} of {MAX_PRINTS} attachments used. Prints sit in the page's text flow by default; pick one and choose Free on page to drag it anywhere.
           </p>
+        </Dialog>
+      )}
+      {panel === "Voice" && (
+        <Dialog title="Record a voice note" close={() => setPanel(null)}>
+          <VoiceRecorder
+            onDone={(file) => {
+              setPanel(null);
+              setDraw(null);
+              void add([file]);
+            }}
+          />
         </Dialog>
       )}
       {panel === "Removed attachments" && (
@@ -532,6 +573,14 @@ export function Editor({
           {right ? (
             <>
               <h1 className="flex h-12 items-baseline text-[26px] font-semibold tracking-[-0.02em]">{heading}</h1>
+              <MoodRow
+                mood={page?.mood}
+                custom={store.settings.customMoods ?? []}
+                editable={canWrite}
+                onPick={(mood) => right && store.writePage(id, right, { mood })}
+                onAddCustom={(m) => store.saveSettings({ customMoods: [...(store.settings.customMoods ?? []), m] })}
+                onRemoveCustom={(m) => store.saveSettings({ customMoods: (store.settings.customMoods ?? []).filter((x) => x.id !== m) })}
+              />
               {j.prompts && canWrite && (
                 <p className="group text-[13.5px] leading-8 text-muted">
                   {promptFor(right, promptOffset)}{" "}
@@ -605,6 +654,202 @@ export function Editor({
             <p className="text-[13.5px] leading-[1.5] text-muted">This journal has no pages yet.</p>
           )}
         </article>
+      </div>
+    </div>
+  );
+}
+
+/** One-tap mood for the day, with optional custom moods kept in settings. */
+function MoodRow({
+  mood,
+  custom,
+  editable,
+  onPick,
+  onAddCustom,
+  onRemoveCustom,
+}: {
+  mood?: string;
+  custom: CustomMood[];
+  editable: boolean;
+  onPick: (mood?: string) => void;
+  onAddCustom: (m: CustomMood) => void;
+  onRemoveCustom: (id: string) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [label, setLabel] = useState("");
+  const [color, setColor] = useState<string>(MOODS[0].color);
+  const all = [...MOODS, ...custom];
+  const current = all.find((m) => m.id === mood);
+  if (!editable) {
+    return current ? (
+      <p className="mb-1 flex items-center gap-2 text-[12.5px] text-muted">
+        <span className="inline-block size-2.5 border border-ink" style={{ background: current.color }} />
+        Felt {current.label.toLowerCase()}
+      </p>
+    ) : null;
+  }
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Mood for this day">
+      <span className="mr-1 font-mono text-[11px] text-muted">Mood</span>
+      {all.map((m) => {
+        const on = mood === m.id;
+        return (
+          <span key={m.id} className="inline-flex">
+            <button
+              type="button"
+              className="mood-chip"
+              aria-pressed={on}
+              style={{ ["--mood" as string]: m.color }}
+              title={`${m.label}${on ? " · tap to clear" : ""}`}
+              onClick={() => onPick(on ? undefined : m.id)}
+            >
+              <span aria-hidden className="inline-block size-2 border border-ink" style={{ background: m.color }} />
+              {m.label}
+            </button>
+            {on && !MOODS.some((x) => x.id === m.id) && (
+              <button type="button" aria-label={`Remove custom mood ${m.label}`} title="Remove this custom mood" className="mood-chip !px-1.5" onClick={() => { onRemoveCustom(m.id); onPick(undefined); }}>
+                ×
+              </button>
+            )}
+          </span>
+        );
+      })}
+      {adding ? (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <input
+            autoFocus
+            aria-label="Custom mood name"
+            placeholder="Name…"
+            maxLength={18}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            className="h-7 w-24 border border-ink bg-paper px-1.5 text-[12px] outline-none"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setAdding(false);
+              if (e.key === "Enter" && label.trim()) {
+                const m = { id: "m-" + crypto.randomUUID().slice(0, 8), label: label.trim(), color };
+                onAddCustom(m);
+                onPick(m.id);
+                setLabel("");
+                setAdding(false);
+              }
+            }}
+          />
+          {MOODS.map((m) => (
+            <button
+              key={m.color}
+              type="button"
+              aria-label={`Colour ${m.color}`}
+              onClick={() => setColor(m.color)}
+              className={`size-6 border ${color === m.color ? "border-ink outline-2 -outline-offset-4 outline-ink" : "border-ink/40"}`}
+              style={{ background: m.color }}
+            />
+          ))}
+          <button
+            type="button"
+            className="h-7 border border-ink px-2 text-[12px]"
+            disabled={!label.trim()}
+            onClick={() => {
+              const m = { id: "m-" + crypto.randomUUID().slice(0, 8), label: label.trim(), color };
+              onAddCustom(m);
+              onPick(m.id);
+              setLabel("");
+              setAdding(false);
+            }}
+          >
+            Add
+          </button>
+        </span>
+      ) : (
+        <button type="button" className="mood-chip border-dashed" title="Add your own mood" onClick={() => setAdding(true)}>
+          + Custom
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Record a private audio entry; the clip becomes an encrypted attachment on the page. */
+function VoiceRecorder({ onDone }: { onDone: (file: File) => void }) {
+  const [recording, setRecording] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState("");
+  const recorder = useRef<MediaRecorder | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const stop = () => stream.current?.getTracks().forEach((t) => t.stop());
+
+  useEffect(() => () => {
+    try {
+      recorder.current?.state !== "inactive" && recorder.current?.stop();
+    } catch {
+      /* already stopped */
+    }
+    stop();
+  }, []);
+
+  useEffect(() => {
+    if (!recording) return;
+    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [recording]);
+
+  async function begin() {
+    setError("");
+    setSeconds(0);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("This browser can't record audio. You can still add an audio file with Insert → Audio.");
+      return;
+    }
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.current = s;
+      const mr = new MediaRecorder(s);
+      recorder.current = mr;
+      chunks.current = [];
+      mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
+      mr.onstop = () => {
+        stop();
+        const type = mr.mimeType || "audio/webm";
+        const blob = new Blob(chunks.current, { type });
+        if (!blob.size) return setError("Nothing was recorded. Try again.");
+        const stamp = new Date();
+        const name = `Voice note ${stamp.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${stamp.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.${type.includes("mp4") ? "m4a" : "webm"}`;
+        onDone(new File([blob], name, { type }));
+      };
+      mr.start();
+      setRecording(true);
+    } catch {
+      setError("Microphone access was blocked. Allow it in your browser, or add an audio file instead.");
+    }
+  }
+  function finish() {
+    try {
+      recorder.current?.stop();
+    } catch {
+      /* nothing to stop */
+    }
+    setRecording(false);
+  }
+  const mmss = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return (
+    <div className="space-y-4 p-4">
+      <p className="text-[13.5px] leading-[1.55] text-muted">
+        Recorded here in your browser and encrypted like every other attachment. Nothing is uploaded before it is locked.
+      </p>
+      {error && <p role="alert" className="border-l-2 border-ink pl-2 text-[13px]">{error}</p>}
+      <div className="flex items-center gap-3">
+        <span className={`inline-block size-3 border border-ink ${recording ? "bg-[var(--brand)]" : ""}`} aria-hidden />
+        <span className="font-mono text-[18px]">{mmss}</span>
+        {recording ? (
+          <button type="button" className="action primary ml-auto h-10 px-4" onClick={finish}>
+            Stop &amp; attach
+          </button>
+        ) : (
+          <button type="button" className="action primary ml-auto h-10 px-4" onClick={() => void begin()}>
+            ● Record
+          </button>
+        )}
       </div>
     </div>
   );

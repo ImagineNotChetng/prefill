@@ -6,7 +6,7 @@ import type { Journals } from "../journal/store";
 import { dayFromName, doodleSvg, importBody, pageMarkdown, printFileName, safeName } from "../journal/transfer";
 import { saveAll, savedNote, type Item } from "../download";
 import { LOCK_MINUTES, PAGE_COUNTS, PENS, TEXT_SIZES, type Entry, type FileRec, type Page, type Settings as Prefs } from "../journal/types";
-import { setTheme, THEMES, useTheme } from "../theme";
+import { ACCENTS, setAccent, setTheme, THEMES, useAccent, useTheme, type AccentMode } from "../theme";
 import { Icon } from "../icons";
 import { ToolButton } from "../ui";
 
@@ -24,6 +24,7 @@ export function Settings({ me, store, onBack, onAccount }: { me: Me; store: Jour
   const s = store.settings;
   const set = (patch: Partial<Prefs>) => store.saveSettings(patch);
   const theme = useTheme();
+  const accent = useAccent();
   const [active, setActive] = useState("journals");
 
   useEffect(() => {
@@ -146,6 +147,9 @@ export function Settings({ me, store, onBack, onAccount }: { me: Me; store: Jour
               </Row>
               <Row label="Theme" hint="On this device only.">
                 <Pick value={theme} options={THEMES.map((t) => [t.id, t.label] as const)} onPick={setTheme} />
+              </Row>
+              <Row label="Accent colour" hint="A restrained colour for active states, selections and progress. Monochrome keeps plain ink everywhere.">
+                <Pick value={accent} options={ACCENTS.map((a) => [a.id, a.label] as const)} onPick={(a) => setAccent(a as AccentMode)} />
               </Row>
             </Section>
           )}
