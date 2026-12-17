@@ -64,6 +64,31 @@ export async function importWorkbook(file?: File) {
   }
 }
 
+/** The first rows and columns of the active sheet formatted as text, plus its rough extent. */
+export async function workbookPreview(data: WorkbookData, maxRows = 7, maxCols = 8) {
+  await initialize();
+  const model = openWorkbook(data);
+  try {
+    const sheet = model.getSelectedSheet();
+    const rows: string[][] = [];
+    let cols = 1;
+    let lastRow = 1;
+    for (let r = 1; r <= 60; r++) {
+      const withData = Array.from(model.getColumnsWithData(sheet, r));
+      if (withData.length) lastRow = r;
+      if (r <= maxRows) {
+        cols = Math.max(cols, ...withData);
+        const row: string[] = [];
+        for (let c = 1; c <= maxCols; c++) row.push(model.getFormattedCellValue(sheet, r, c));
+        rows.push(row);
+      }
+    }
+    return { rows, totalRows: lastRow, totalCols: cols, sheets: model.getWorksheetsProperties().map((s) => s.name) };
+  } finally {
+    model.free();
+  }
+}
+
 // Iterate sparse rows so a far-right cell cannot force allocation of a dense workbook.
 export function sheetValues(model: Model, sheet: number) {
   const values: Cells = {};

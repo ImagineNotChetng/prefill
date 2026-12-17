@@ -17,6 +17,8 @@ import type { Entry, Page } from "../notes/types";
 import { activePage, leaves, focusedLeaf, initialWorkspace, parseWorkspace, reduce } from "../notes/workspace";
 import { THEMES, setTheme } from "../theme";
 import { formatBytes } from "../format";
+import { modKey } from "../platform";
+import { handOffTo } from "../cross";
 import { Dither, Loading } from "../ui";
 import { usePhone } from "../device";
 import { Palette, type Command } from "./Palette";
@@ -134,6 +136,9 @@ export function Shell({
   const [palette, setPalette] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteNew, setPaletteNew] = useState(0);
+  const [focus, setFocus] = useState(false);
+  const [capture, setCapture] = useState(false);
+  const [captureText, setCaptureText] = useState("");
   const importInput = useRef<HTMLInputElement>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -306,6 +311,22 @@ export function Shell({
       (t ?? document.querySelector<HTMLElement>("aside button"))?.focus();
     }, 0);
   };
+  /** Quick capture: a thought saved as a page from anywhere in Notes (Alt Shift C). */
+  const openCapture = () => {
+    setCaptureText("");
+    setCapture(true);
+  };
+  function saveCapture() {
+    const text = captureText.trim();
+    if (!text) return;
+    const [first, ...rest] = text.split("\n");
+    const title = first.replace(/^#+\s*/, "").slice(0, 90);
+    const body = rest.join("\n").trim() ? text : text;
+    const id = notes.createPage("", title, body);
+    setCapture(false);
+    setCaptureText("");
+    open(id);
+  }
   const focusEditor = () => {
     const g = document.querySelector<HTMLElement>(`section[aria-label^="Editor group"] [data-tab][aria-selected="true"]`);
     const body = g?.closest("section")?.querySelector<HTMLElement>('[role="textbox"], [tabindex="0"]:not([role="tab"])');
@@ -319,9 +340,24 @@ export function Shell({
       if (e.code === "KeyK" && e.target instanceof HTMLElement && e.target.isContentEditable) return;
       const g = focusedLeaf(ws);
       const mod = e.ctrlKey || e.metaKey;
+      if (e.key === "Escape" && focus && !document.querySelector("dialog[open]") && !capture) {
+        e.preventDefault();
+        setFocus(false);
+        return;
+      }
       if (mod && !e.altKey && (e.code === "KeyK" || (e.shiftKey && e.code === "KeyP"))) {
         e.preventDefault();
         setPalette((p) => !p);
+        return;
+      }
+      if (e.altKey && e.shiftKey && e.code === "KeyC" && !mod) {
+        e.preventDefault();
+        openCapture();
+        return;
+      }
+      if (e.altKey && e.shiftKey && e.code === "KeyF" && !mod && g.active) {
+        e.preventDefault();
+        setFocus((f) => !f);
         return;
       }
       if (e.key === "F6") {
@@ -371,6 +407,12 @@ export function Shell({
   const openSettings = () => setSettingsOpen(true);
 
   const commands: Command[] = [
+    { id: "capture", label: "Quick capture", icon: "edit" as IconName, hint: "Alt Shift C", run: openCapture },
+    { id: "go-tasks", label: "Add a task in Tasks", icon: "check" as IconName, run: () => void handOffTo("tasks") },
+    { id: "go-journal", label: "Write today's journal", icon: "edit", run: () => void handOffTo("journal") },
+    { id: "go-drive", label: "Open Drive", icon: "folder", run: () => void handOffTo("drive") },
+    { id: "go-home", label: "Open Prefill Home", icon: "grid", run: () => void handOffTo("drive", "/drive/?home=1") },
+    ...(page ? [{ id: "focus", label: focus ? "Exit focus mode" : "Focus mode (distraction-free)", icon: "sidebar" as IconName, hint: "Alt Shift F", run: () => setFocus((f) => !f) }] : []),
     { id: "new-page", label: "New page", icon: "file-plus", hint: "Alt N", run: newPage },
     { id: "new-drawing", label: "New drawing", icon: "canvas", hint: "Alt D", run: newCanvas },
     {
@@ -405,14 +447,14 @@ export function Shell({
             id: "split-r",
             label: "Split right",
             icon: "split-right" as IconName,
-            hint: "Ctrl \\",
+            hint: `${modKey} \\`,
             run: () => dispatch({ type: "split", group: g0.id, edge: "right", id: crypto.randomUUID() }),
           },
           {
             id: "split-d",
             label: "Split down",
             icon: "split-down" as IconName,
-            hint: "Ctrl Shift \\",
+            hint: `${modKey} ⇧ \\`,
             run: () => dispatch({ type: "split", group: g0.id, edge: "bottom", id: crypto.randomUUID() }),
           },
         ]
@@ -533,6 +575,7 @@ export function Shell({
   return (
     <div className="enter-fade flex h-dvh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <div ref={body} style={{ "--sb": `${sidebar.width}px` } as CSSProperties} className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        {!(focus && page) && (
         <div
           className={`sidebar-shell relative flex min-h-0 flex-col max-md:flex-1 md:shrink-0 ${sidebar.open ? "md:w-[var(--sb)]" : "md:w-0"} ${phoneView === "page" ? "max-md:hidden" : ""}`}
         >
@@ -570,7 +613,8 @@ export function Shell({
             />
           </div>
         </div>
-        <main className={`flex min-h-0 min-w-0 flex-1 flex-col ${phoneView === "list" ? "max-md:hidden" : ""}`}>
+        )}
+        <main className={`flex min-h-0 min-w-0 flex-1 flex-col ${phoneView === "list" ? "max-md:hidden" : ""} ${focus && page ? "focus-mode" : ""}`}>
           <Workspace
             ctx={{
               library: setLibrary,
@@ -596,6 +640,8 @@ export function Shell({
               onToggleSidebar: toggleSidebar,
               phone,
               onBack: showList,
+              focusMode: focus,
+              onToggleFocus: () => setFocus((f) => !f),
             }}
           />
         </main>
@@ -653,7 +699,54 @@ export function Shell({
         </div>
       )}
       {palette && <Palette pages={notes.pages} folders={notes.notebooks} commands={commands} onOpen={open} onClose={() => setPalette(false)} />}
+      {capture && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick capture"
+          className="fixed inset-0 z-[75] flex items-start justify-center bg-ink/25 px-3 pt-[12dvh]"
+          onPointerDown={(e) => e.target === e.currentTarget && setCapture(false)}
+        >
+          <div className="notch w-full max-w-[520px] border border-ink bg-paper shadow-[4px_4px_0_var(--color-ink)]">
+            <div className="flex items-center gap-2 border-b border-hair px-3.5 py-2.5">
+              <span aria-hidden className="inline-block size-2.5 border border-ink bg-[var(--brand)]" />
+              <strong className="text-[13.5px]">Quick capture</strong>
+              <span className="ml-auto font-mono text-[10.5px] text-muted">saved as a new note</span>
+            </div>
+            <textarea
+              autoFocus
+              aria-label="Capture a thought"
+              value={captureText}
+              onChange={(e) => setCaptureText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setCapture(false);
+                } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  saveCapture();
+                }
+              }}
+              rows={5}
+              placeholder="What's on your mind? The first line becomes the title."
+              className="block w-full resize-none bg-transparent px-3.5 py-3 text-[16px] leading-[1.5] outline-none placeholder:text-muted"
+            />
+            <div className="flex flex-wrap items-center gap-2 border-t border-hair px-3.5 py-2.5">
+              <span className="font-mono text-[10.5px] text-muted">
+                <span className="kbd">{modKey}</span> <span className="kbd">Enter</span> save · <span className="kbd">Esc</span> cancel
+              </span>
+              <button type="button" className="action ml-auto" onClick={() => setCapture(false)}>
+                Cancel
+              </button>
+              <button type="button" className="action primary" disabled={!captureText.trim()} onClick={saveCapture}>
+                Save note
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
+      {!(focus && page) && (
       <footer className="flex h-[calc(2rem+env(safe-area-inset-bottom))] max-sm:h-[calc(2.75rem+env(safe-area-inset-bottom))] shrink-0 pb-[env(safe-area-inset-bottom)] items-stretch overflow-hidden border-t border-hair bg-side font-mono text-[12px] whitespace-nowrap [&>*]:shrink-0 [&>.crumb]:shrink">
         <span role="status" aria-live="polite" title={saveText} className="flex w-10 items-center justify-center bg-ink text-paper">
           {saving ? <Dither className="size-4 [--px:2px]" /> : <Icon name={notes.save.kind === "saved" ? "check" : "alert"} />}
@@ -734,6 +827,7 @@ export function Shell({
           <Cell icon="settings" label="Settings" onClick={openSettings} />
         </span>
       </footer>
+      )}
       {fileSave && (
         <div
           role="status"

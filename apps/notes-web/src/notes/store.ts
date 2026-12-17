@@ -222,7 +222,8 @@ export function useNotes(onUsage: (bytes: number) => void) {
   };
 
   const renameNotebook = (id: string, name: string) => edit<Notebook>(id, (n) => ({ ...n, name }));
-  const editPage = (id: string, patch: Partial<Pick<Page, "title" | "body" | "notebook">>) =>
+  const colorNotebook = (id: string, color?: string) => edit<Notebook>(id, (n) => ({ ...n, color }));
+  const editPage = (id: string, patch: Partial<Pick<Page, "title" | "body" | "notebook" | "starred" | "icon" | "paper" | "font">>) =>
     edit<Page>(id, (p) => ({ ...p, ...patch, updated: Date.now() }));
 
   /** Delete records (a page, or a notebook and its pages). Never-saved ones just disappear. */
@@ -423,6 +424,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
     createPage,
     createCanvas,
     renameNotebook,
+    colorNotebook,
     moveNotebook,
     duplicatePage,
     editPage,

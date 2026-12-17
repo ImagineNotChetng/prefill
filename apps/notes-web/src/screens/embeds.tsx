@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { Icon } from "../icons";
 import { fileKind, fileUrl } from "../notes/files";
 import { DrawingsCtx } from "./drawing";
+import { PixelIcon, PIXEL_ICONS } from "./PageBits";
 import { canEmbed, FileChip, FileView } from "./FileView";
 import { renderList, type Cmd } from "./slash";
 import type { Entry, Page } from "../notes/types";
@@ -220,6 +221,43 @@ export const PageLinkPicker = Extension.create<{ pages: () => Entry<Page>[]; sel
       }),
     ];
   },
+});
+
+// ── a pixel-art sticker: ::sticker[star]
+
+function StickerView({ node }: NodeViewProps) {
+  const name = String(node.attrs.name ?? "star");
+  return (
+    <NodeViewWrapper as="span" className="inline">
+      <span contentEditable={false} data-sticker={name} className="note-sticker" title={`Sticker: ${name}`}>
+        <PixelIcon name={name} size={20} />
+      </span>
+    </NodeViewWrapper>
+  );
+}
+
+export const Sticker = Node.create({
+  name: "sticker",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ name: { default: "star" } }),
+  parseHTML: () => [{ tag: "span[data-sticker]", getAttrs: (el) => ({ name: (el as HTMLElement).dataset.sticker ?? "star" }) }],
+  renderHTML: ({ node }) => ["span", { "data-sticker": node.attrs.name, class: "note-sticker" }, `:${node.attrs.name}:`],
+  addNodeView: () => ReactNodeViewRenderer(StickerView),
+  markdownTokenName: "sticker",
+  markdownTokenizer: {
+    name: "sticker",
+    level: "inline",
+    start: (src: string) => src.indexOf("::sticker["),
+    tokenize: (src: string) => {
+      const m = /^::sticker\[([a-z-]+)\]/.exec(src);
+      return m && PIXEL_ICONS[m[1]] ? ({ type: "sticker", raw: m[0], name: m[1] } as never) : undefined;
+    },
+  },
+  parseMarkdown: (token) => ({ type: "sticker", attrs: { name: String((token as { name?: string }).name ?? "star") } }),
+  renderMarkdown: (node: { attrs?: { name?: string } }) => `::sticker[${node.attrs?.name ?? "star"}]`,
 });
 
 export { fileKind };

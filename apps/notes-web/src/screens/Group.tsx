@@ -6,12 +6,14 @@ import { TYPE_PAGE, TYPE_TAB, dragHas, dragging } from "../notes/dnd";
 import { pathOf, type Folder } from "../notes/tree";
 import type { Entry, FileRec, Page, Picture } from "../notes/types";
 import { MAX_GROUPS, leafCount, type Action, type Edge, type Leaf, type Workspace } from "../notes/workspace";
+import { modKey } from "../platform";
 import { Editor } from "./Editor";
 import { Canvas } from "./Canvas";
 const PdfReader = lazy(() => import("./PdfReader").then((m) => ({ default: m.PdfReader })));
 import { isCanvas, isPdfPage } from "../notes/page";
 import { backlinks } from "../notes/links";
 import { NotesArt } from "./EmptyArt";
+import { DrawingThumb, PageGlyph, excerptOf, whenLabel } from "./PageBits";
 
 export type GroupCtx = {
   library: (view: LibraryView) => void;
@@ -20,7 +22,7 @@ export type GroupCtx = {
   dispatch: (a: Action) => void;
   pages: Map<string, Entry<Page>>;
   folders: Folder[];
-  onEdit: (id: string, patch: Partial<Pick<Page, "title" | "body" | "notebook">>) => void;
+  onEdit: (id: string, patch: Partial<Pick<Page, "title" | "body" | "notebook" | "icon" | "paper" | "font" | "starred">>) => void;
   onNewPage: () => void;
   onNewCanvas: () => void;
   /** A drawing made from inside a text page: created, not opened. */
@@ -41,6 +43,9 @@ export type GroupCtx = {
   /** Phone layout: one pane, a back button instead of tabs. */
   phone?: boolean;
   onBack?: () => void;
+  /** Distraction-free writing: sidebar, tabs and status bar step aside. */
+  focusMode?: boolean;
+  onToggleFocus?: () => void;
 };
 
 type Zone = Edge | "center";
@@ -177,8 +182,8 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
       { label: "Close all tabs", disabled: loose.length === 0, onSelect: () => dispatch({ type: "closeAll", group: leaf.id }) },
       { label: "Reopen closed tab", icon: "undo", hint: "Alt ⇧ T", disabled: !others, onSelect: () => dispatch({ type: "reopen" }) },
       "sep",
-      { label: "Split right", icon: "split-right", hint: "Ctrl \\", disabled: !canSplit, onSelect: () => split("right", id) },
-      { label: "Split down", icon: "split-down", hint: "Ctrl ⇧ \\", disabled: !canSplit, onSelect: () => split("bottom", id) },
+      { label: "Split right", icon: "split-right", hint: `${modKey} \\`, disabled: !canSplit, onSelect: () => split("right", id) },
+      { label: "Split down", icon: "split-down", hint: `${modKey} ⇧ \\`, disabled: !canSplit, onSelect: () => split("bottom", id) },
       ...(next
         ? [{ label: "Move to the other group", icon: "split-right" as IconName, onSelect: () => moveToOther(id) }]
         : []),
@@ -211,8 +216,8 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
           ]
         : []),
       { label: "Single editor", icon: "file", disabled: count < 2, onSelect: () => dispatch({ type: "single" }) },
-      { label: "Split right", icon: "split-right", hint: "Ctrl \\", disabled: !leaf.active || !canSplit, onSelect: () => split("right") },
-      { label: "Split down", icon: "split-down", hint: "Ctrl ⇧ \\", disabled: !leaf.active || !canSplit, onSelect: () => split("bottom") },
+      { label: "Split right", icon: "split-right", hint: `${modKey} \\`, disabled: !leaf.active || !canSplit, onSelect: () => split("right") },
+      { label: "Split down", icon: "split-down", hint: `${modKey} ⇧ \\`, disabled: !leaf.active || !canSplit, onSelect: () => split("bottom") },
       "sep",
       {
         label: "Reopen closed tab",
@@ -253,20 +258,27 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
     }
   }
 
+  const compact = ctx.focusMode && !ctx.phone;
   return (
     <section
       aria-label={`Editor group ${index + 1}`}
       onPointerDownCapture={() => dispatch({ type: "focus", group: leaf.id })}
       className="@container flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      {ctx.phone ? (
+      {compact ? (
+        <div className="flex h-10 shrink-0 items-center justify-end border-b border-hair bg-side px-3 pointer-coarse:h-12">
+          <button type="button" className="action h-8" onClick={ctx.onToggleFocus}>
+            Exit focus mode <span className="kbd">Esc</span>
+          </button>
+        </div>
+      ) : ctx.phone ? (
         <div className="flex h-12 shrink-0 items-center gap-1 border-b border-hair bg-side px-1.5">
           <button type="button" onClick={() => ctx.onBack?.()} className="flex h-10 shrink-0 items-center gap-1 px-1.5 text-[14px]">
             <Icon name="chevron-left" />
             <span>All pages</span>
           </button>
           <span className="flex min-w-0 flex-1 items-center gap-2 px-1 text-[15px] font-medium">
-            {active && <Icon name={isCanvas(active.data) ? "canvas" : "file"} className="shrink-0 text-muted" />}
+            {active && <PageGlyph page={active.data} />}
             <span className="truncate">{active ? active.data.title || "Untitled" : ""}</span>
           </span>
           <BarButton icon="search" label="Search notes" onClick={ctx.search} />
@@ -376,7 +388,7 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
                       on ? (focused ? "bg-ink text-paper" : "bg-muted text-paper") : "text-muted group-hover:bg-hair/70 group-hover:text-ink"
                     }`}
                   >
-                    <Icon name={pinned ? "pin" : isCanvas(p.data) ? "canvas" : "file"} />
+                    <PageGlyph page={p.data} className={pinned ? "" : "shrink-0"} />
                     {!pinned && (
                       <>
                         <span className="min-w-0 flex-1 truncate group-focus-visible:underline">{name}</span>
@@ -413,8 +425,8 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
             />
             {/* the split buttons give way to the More menu in narrow panes */}
             <span className="hidden gap-1 @md:flex">
-              <BarButton icon="split-right" label={"Split right (Ctrl \\)"} disabled={!leaf.active || !canSplit} onClick={() => split("right")} />
-              <BarButton icon="split-down" label={"Split down (Ctrl Shift \\)"} disabled={!leaf.active || !canSplit} onClick={() => split("bottom")} />
+              <BarButton icon="split-right" label={`Split right (${modKey} \\)`} disabled={!leaf.active || !canSplit} onClick={() => split("right")} />
+              <BarButton icon="split-down" label={`Split down (${modKey} Shift \\)`} disabled={!leaf.active || !canSplit} onClick={() => split("bottom")} />
             </span>
             <BarButton icon="more" label="Layout and page options" onClick={moreMenu} />
           </div>
@@ -469,42 +481,12 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
                   createPage: ctx.createPage,
                 }}
                 onChange={(patch) => ctx.onEdit(active.id, patch)}
+                focusMode={ctx.focusMode}
+                onToggleFocus={ctx.onToggleFocus}
               />
             )
           ) : (
-            <div className="relative flex h-full min-h-[520px] items-center justify-center overflow-hidden px-6 py-12 text-muted">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-80 [background-image:radial-gradient(var(--color-hair)_1px,transparent_1.2px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_74%)]"
-              />
-              <div className="relative flex w-full max-w-[540px] flex-col items-center text-center">
-                <NotesArt className="mb-6 h-auto w-[232px] max-w-full text-ink drop-shadow-[5px_5px_0_var(--color-hair)]" />
-                <p className="mb-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Notes · a fresh page</p>
-                <h2 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] text-ink max-md:text-[24px]">What would you like to create?</h2>
-                <p className="mt-3 max-w-[400px] text-[14.5px] leading-[1.65] text-muted">
-                  Start with a blank note, sketch it out on a drawing, or bring in a PDF. Everything stays encrypted in this browser.
-                </p>
-                <div className="mt-6 flex flex-wrap justify-center gap-2.5 text-ink">
-                  <button className="action primary min-h-9 px-4" onClick={ctx.onNewPage}>
-                    Blank note
-                  </button>
-                  <button className="action min-h-9 px-4" onClick={ctx.onNewCanvas}>
-                    New drawing
-                  </button>
-                  <button className="action min-h-9 px-4" onClick={() => ctx.library("New")}>
-                    Templates &amp; import
-                  </button>
-                </div>
-                {ctx.pages.size > 0 && (
-                  <button
-                    className="mt-5 text-[13px] text-muted underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink"
-                    onClick={() => ctx.library("Recently opened")}
-                  >
-                    Recently opened
-                  </button>
-                )}
-              </div>
-            </div>
+            <HomeStart ctx={ctx} />
           )}
         </div>
         {zone && <div aria-hidden className={`enter-fade pointer-events-none absolute z-30 border-2 border-dashed border-ink bg-ink/10 ${ZONE_BOX[zone]}`} />}
@@ -512,6 +494,96 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
       {cm.menu}
     </section>
   );
+}
+
+/** The page you land on with no tab open: recent pages to pick up, or the first-page welcome. */
+function HomeStart({ ctx }: { ctx: GroupCtx }) {
+  const recent = [...ctx.pages.values()].sort((a, b) => b.data.updated - a.data.updated).slice(0, 3);
+  const newRow = (
+    <div className="flex flex-wrap justify-center gap-2 text-ink">
+      <button className="action primary min-h-9 px-4" onClick={ctx.onNewPage}>
+        Blank note
+      </button>
+      <button className="action min-h-9 px-4" onClick={ctx.onNewCanvas}>
+        New drawing
+      </button>
+      <button className="action min-h-9 px-4" onClick={() => ctx.library("New")}>
+        Templates &amp; import
+      </button>
+    </div>
+  );
+  if (!recent.length) {
+    return (
+      <div className="relative flex h-full min-h-[520px] items-center justify-center overflow-hidden px-6 py-12 text-muted">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-80 [background-image:radial-gradient(var(--color-hair)_1px,transparent_1.2px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_74%)]"
+        />
+        <div className="relative flex w-full max-w-[540px] flex-col items-center text-center">
+          <NotesArt className="mb-6 h-auto w-[232px] max-w-full text-ink drop-shadow-[5px_5px_0_var(--color-hair)]" />
+          <p className="mb-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Notes · a fresh page</p>
+          <h2 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] text-ink max-md:text-[24px]">What would you like to create?</h2>
+          <p className="mt-3 max-w-[400px] text-[14.5px] leading-[1.65] text-muted">
+            Start with a blank note, sketch it out on a drawing, or bring in a PDF. Everything stays encrypted in this browser.
+          </p>
+          <div className="mt-6">{newRow}</div>
+        </div>
+      </div>
+    );
+  }
+  const folderName = (id: string) => ctx.folders.find((f) => f.id === id)?.data.name;
+  return (
+    <div className="relative flex min-h-full items-start justify-center overflow-hidden px-5 py-10 text-muted sm:px-8 sm:py-14">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-70 [background-image:radial-gradient(var(--color-hair)_1px,transparent_1.2px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]"
+      />
+      <div className="relative flex w-full max-w-[860px] flex-col text-ink">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Notes · your desk</p>
+            <h2 className="text-[26px] font-semibold leading-[1.1] tracking-[-0.03em] max-md:text-[22px]">Continue where you left off</h2>
+          </div>
+          <button className="text-[13px] text-muted underline decoration-hair decoration-2 underline-offset-4 hover:text-ink hover:decoration-ink" onClick={() => ctx.library("Recently opened")}>
+            All pages
+          </button>
+        </div>
+        <div className="continue-grid">
+          {recent.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="continue-card"
+              data-kind={isCanvas(p.data) ? "canvas" : "text"}
+              onClick={() => dispatchOpen(ctx, p.id)}
+              title={p.data.title || "Untitled"}
+            >
+              <span className="flex items-center gap-2">
+                <PageGlyph page={p.data} size={16} />
+                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{p.data.title || "Untitled"}</span>
+                {p.data.starred && <span aria-hidden className="text-[12px]">★</span>}
+              </span>
+              <span className="cc-preview">
+                {isCanvas(p.data) ? <DrawingThumb page={p.data} images={ctx.images} /> : excerptOf(p.data, 140) || "Empty page"}
+              </span>
+              <span className="flex items-center gap-2 font-mono text-[10.5px] text-muted">
+                <span className="truncate">{folderName(p.data.notebook) ?? "Top level"}</span>
+                <span className="ml-auto shrink-0">{whenLabel(p.data.updated)}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-7 flex flex-col items-center gap-2 border-t border-hair pt-6 text-center">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">Start something new</p>
+          {newRow}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function dispatchOpen(ctx: GroupCtx, id: string) {
+  ctx.dispatch({ type: "open", page: id });
 }
 
 function flat(w: Workspace): string[] {

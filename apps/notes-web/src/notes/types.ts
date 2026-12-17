@@ -9,6 +9,8 @@ export type Notebook = {
   created: number;
   /** The folder this one sits in; absent or null means top level. */
   parent?: string | null;
+  /** Optional folder colour, or a pixel-art icon/emoji name. */
+  color?: string;
 };
 
 export type Page = {
@@ -23,6 +25,11 @@ export type Page = {
   kind?: "canvas" | "pdf";
   created: number;
   updated: number;
+  /** A pixel-art page icon from the built-in set. */
+  icon?: string;
+  /** Personal stationery: paper pattern and typeface for a text page. */
+  paper?: "plain" | "dotted" | "ruled" | "grid";
+  font?: "sans" | "serif" | "mono" | "hand";
 };
 
 /** The pixels of an image on a drawing: its own record so a drawing itself stays small. */

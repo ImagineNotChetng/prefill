@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Me } from "../api";
 import { formatBytes } from "../format";
 import { Icon } from "../icons";
-import { setTheme, THEMES, useTheme, type ThemeId } from "../theme";
+import { ACCENTS, setAccent, setTheme, THEMES, useAccent, useTheme, type AccentMode, type ThemeId } from "../theme";
 
 type SectionId = "account" | "appearance" | "data";
 
@@ -34,6 +34,7 @@ export function Settings({
   const [downloading, setDownloading] = useState(false);
   const [note, setNote] = useState("");
   const theme = useTheme();
+  const accent = useAccent();
   const { plan } = me;
   const show = (id: SectionId) => active === id;
 
@@ -186,6 +187,26 @@ export function Settings({
                       className={`h-9 border border-ink px-3 font-mono text-[12px] ${theme === t.id ? "bg-ink text-paper" : "bg-card hover:bg-paper"}`}
                     >
                       {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className={row}>
+                <div>
+                  <b className="block text-[14px] font-medium">Accent colour</b>
+                  <span className={hint}>A restrained colour for active states, selections and progress. Monochrome keeps plain ink everywhere.</span>
+                </div>
+                <div role="group" aria-label="Accent colour" className="flex flex-wrap gap-1.5">
+                  {ACCENTS.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      aria-pressed={accent === a.id}
+                      onClick={() => setAccent(a.id as AccentMode)}
+                      className={`flex h-9 items-center gap-2 border border-ink px-3 font-mono text-[12px] ${accent === a.id ? "bg-ink text-paper" : "bg-card hover:bg-paper"}`}
+                    >
+                      {a.id === "product" && <span aria-hidden className="inline-block size-3 border border-current" style={{ background: "var(--brand)" }} />}
+                      {a.label}
                     </button>
                   ))}
                 </div>

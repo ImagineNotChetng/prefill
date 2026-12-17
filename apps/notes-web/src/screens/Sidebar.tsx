@@ -10,6 +10,9 @@ import type { Entry, Page } from "../notes/types";
 import { AppMenu } from "../AppMenu";
 import { BASE } from "../base";
 import { Logo } from "../ui";
+import { usePhone } from "../device";
+import { modKey } from "../platform";
+import { ColorPicker, DrawingThumb, IconPicker, PageGlyph, excerptOf, whenLabel } from "./PageBits";
 
 type Notes = ReturnType<typeof useNotes>;
 type Creating = { parent: string | null; kind: "page" | "canvas" | "folder" };
@@ -105,11 +108,29 @@ export function Sidebar({
 }) {
   const folders = notes.notebooks;
   const pages = notes.pages;
+  const phone = usePhone();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState<Creating | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [iconFor, setIconFor] = useState<Entry<Page> | null>(null);
+  const [colorFor, setColorFor] = useState<Folder | null>(null);
+  const [previews, setPreviewsState] = useState(() => {
+    try {
+      return localStorage.getItem("prefill-notes-sidebar-previews") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const setPreviews = (on: boolean) => {
+    setPreviewsState(on);
+    try {
+      localStorage.setItem("prefill-notes-sidebar-previews", on ? "1" : "0");
+    } catch {
+      /* private mode */
+    }
+  };
   const cm = useContextMenu();
   const menuAt = useRef({ x: 0, y: 0 });
   const showMenu = (e: React.MouseEvent, items: MenuItem[]) => {
@@ -252,6 +273,7 @@ export function Sidebar({
   const pageMenu = (p: Entry<Page>): MenuItem[] => [
     { label: "Open", icon: "file", onSelect: () => onOpen(p.id) },
     { label: p.data.starred ? "Remove from starred" : "Star page", onSelect: () => notes.star(p.id) },
+    { label: "Change icon…", icon: "palette", onSelect: () => setIconFor(p) },
     { label: "Copy page link", icon: "copy", onSelect: () => void navigator.clipboard.writeText(location.origin + BASE + "#" + p.id) },
     { label: "Open to the side", icon: "split-right", hint: "Ctrl \\", onSelect: () => onOpenSide(p.id) },
     "sep",
@@ -276,6 +298,7 @@ export function Sidebar({
     { label: "New folder", icon: "folder-plus", onSelect: () => startCreate(f.id, "folder") },
     "sep",
     { label: "Rename", icon: "edit", hint: "F2", onSelect: () => setRenaming(f.id) },
+    { label: "Folder colour…", icon: "palette", onSelect: () => setColorFor(f) },
     { label: "Move to…", icon: "folder", onSelect: () => moveMenu({ kind: "folder", f }) },
     "sep",
     { label: "Move to trash", icon: "trash", hint: "Del", onSelect: () => void removeFolder(f) },
@@ -339,8 +362,46 @@ export function Sidebar({
       );
     }
     const active = p.id === activeId;
+    const title = p.data.title || <span className={active ? "opacity-60" : "text-muted"}>Untitled</span>;
+    if (phone) {
+      // Phones get a card view: room for a preview, a drawing thumbnail and the last-edited date.
+      const excerpt = excerptOf(p.data, 120);
+      return (
+        <li key={p.id} className="relative px-2 py-1">
+          <button
+            data-tree-row
+            data-page-id={p.id}
+            aria-current={active ? "page" : undefined}
+            onClick={() => onOpen(p.id)}
+            onContextMenu={(e) => showMenu(e, pageMenu(p))}
+            className={`mobile-page-card w-full !pr-12 text-left ${active ? "border-ink shadow-[3px_3px_0_var(--brand)]" : ""}`}
+          >
+            <span className="mpc-top">
+              <PageGlyph page={p.data} size={16} />
+              <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium">{title}</span>
+              <span className="shrink-0 font-mono text-[10.5px] text-muted">{whenLabel(p.data.updated)}</span>
+            </span>
+            {isCanvas(p.data) ? (
+              <span className="mpc-thumb">
+                <DrawingThumb page={p.data} images={notes.images} />
+              </span>
+            ) : (
+              excerpt && <span className="mpc-excerpt">{excerpt}</span>
+            )}
+          </button>
+          <button
+            className="absolute right-2 top-2 grid size-9 place-items-center text-xs text-muted"
+            aria-label={"Options for " + (p.data.title || "Untitled")}
+            onClick={(e) => showMenu(e, pageMenu(p))}
+          >
+            •••
+          </button>
+        </li>
+      );
+    }
+    const excerpt = previews ? excerptOf(p.data, 64) : "";
     return (
-      <li key={p.id}  className={active ? "flex bg-ink text-paper" : "flex"}>
+      <li key={p.id} className={active ? "flex bg-ink text-paper" : "flex"}>
         <button
           data-tree-row
           data-page-id={p.id}
@@ -358,10 +419,13 @@ export function Sidebar({
             (x, y) => ((menuAt.current = { x, y }), cm.at(x, y, pageMenu(p))),
           )}
           style={pad(depth)}
-          className={`flex h-8 pointer-coarse:h-10 pointer-coarse:text-[15px] min-w-0 flex-1 cursor-grab items-center gap-2 pr-2 text-left text-[13.5px] active:cursor-grabbing ${drag?.id === p.id ? "opacity-40" : ""} ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
+          className={`flex min-h-8 pointer-coarse:min-h-10 pointer-coarse:text-[15px] min-w-0 flex-1 cursor-grab items-center gap-2 py-1 pr-2 text-left text-[13.5px] active:cursor-grabbing ${drag?.id === p.id ? "opacity-40" : ""} ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
         >
-          <Icon name={isCanvas(p.data) ? "canvas" : "file"} />
-          <span className="truncate">{p.data.title || <span className={active ? "opacity-60" : "text-muted"}>Untitled</span>}</span>
+          <PageGlyph page={p.data} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate">{title}</span>
+            {excerpt && <span className="sidebar-preview">{excerpt}</span>}
+          </span>
         </button>
         <button
           className="flex w-8 shrink-0 items-center justify-center text-xs pointer-coarse:w-11"
@@ -412,7 +476,10 @@ export function Sidebar({
             className="flex h-8 pointer-coarse:h-10 min-w-0 flex-1 cursor-grab items-center gap-1.5 pr-1 text-left text-[13.5px] pointer-coarse:text-[15px] active:cursor-grabbing"
           >
             <Icon name={isOpen ? "chevron-down" : "chevron-right"} className="text-muted" />
-            <Icon name="folder" />
+            <span style={f.data.color ? { color: f.data.color } : undefined} className="flex">
+              <Icon name="folder" />
+            </span>
+            {f.data.color && <span aria-hidden className="folder-dot" style={{ background: f.data.color }} />}
             <span className="truncate font-medium">{f.data.name}</span>
           </button>
           <span className="hidden opacity-0 transition-opacity duration-100 group-focus-within:opacity-100 group-hover:opacity-100 md:flex">
@@ -473,7 +540,7 @@ export function Sidebar({
                   <Icon name="search" />
                   Search notes
                 </span>
-                <span className="font-mono text-[10.5px] text-muted max-sm:hidden">Ctrl K</span>
+                <span className="font-mono text-[10.5px] text-muted max-sm:hidden">{modKey} K</span>
               </button>
               <button className="action primary" onClick={() => library("New")}>
                 + New
@@ -489,7 +556,19 @@ export function Sidebar({
               </button>
             ))}
           </div>
-          <h2 className="mb-1 mt-4 px-2 text-xs text-muted">Pages and folders</h2>
+          <div className="mb-1 mt-4 flex items-center justify-between gap-2 px-2">
+            <h2 className="text-xs text-muted">Pages and folders</h2>
+            <button
+              type="button"
+              aria-pressed={previews}
+              title="Show a first-line preview under each page"
+              onClick={() => setPreviews(!previews)}
+              className={`hidden h-6 items-center gap-1 px-1.5 font-mono text-[10.5px] md:inline-flex ${previews ? "text-ink" : "text-muted hover:text-ink"}`}
+            >
+              <span aria-hidden className={`inline-block size-2 border border-ink ${previews ? "bg-[var(--brand)]" : ""}`} />
+              Previews
+            </button>
+          </div>
           <ul aria-label="Pages and folders">
             {renderChildren(null, 0)}
           </ul>
@@ -514,6 +593,26 @@ export function Sidebar({
           <Icon name="settings" />
           Settings
         </button>
+      )}
+      {iconFor && (
+        <IconPicker
+          current={iconFor.data.icon}
+          onClose={() => setIconFor(null)}
+          onPick={(icon) => {
+            notes.editPage(iconFor.id, { icon });
+            setIconFor(null);
+          }}
+        />
+      )}
+      {colorFor && (
+        <ColorPicker
+          current={colorFor.data.color}
+          onClose={() => setColorFor(null)}
+          onPick={(color) => {
+            notes.colorNotebook(colorFor.id, color);
+            setColorFor(null);
+          }}
+        />
       )}
       {cm.menu}
     </aside>
