@@ -412,7 +412,6 @@ export function Shell({
     { id: "go-tasks", label: "Add a task in Tasks", icon: "check" as IconName, run: () => void handOffTo("tasks") },
     { id: "go-journal", label: "Write today's journal", icon: "edit", run: () => void handOffTo("journal") },
     { id: "go-drive", label: "Open Drive", icon: "folder", run: () => void handOffTo("drive") },
-    { id: "go-home", label: "Open Prefill Home", icon: "grid", run: () => void handOffTo("drive", "/drive/?home=1") },
     ...(page ? [{ id: "focus", label: focus ? "Exit focus mode" : "Focus mode (distraction-free)", icon: "sidebar" as IconName, hint: "Alt Shift F", run: () => setFocus((f) => !f) }] : []),
     { id: "new-page", label: "New page", icon: "file-plus", hint: "Alt N", run: newPage },
     { id: "new-drawing", label: "New drawing", icon: "canvas", hint: "Alt D", run: newCanvas },

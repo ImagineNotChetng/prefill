@@ -8,7 +8,6 @@ import { isCanvas } from "../notes/page";
 import { canMoveFolder, childFolders, childPages, pathOf, subtree, type Folder } from "../notes/tree";
 import type { Entry, Page } from "../notes/types";
 import { BASE } from "../base";
-import { handOffTo } from "../cross";
 import { Logo } from "../ui";
 import { usePhone } from "../device";
 import { modKey } from "../platform";
@@ -401,7 +400,7 @@ export function Sidebar({
     }
     const excerpt = previews ? excerptOf(p.data, 64) : "";
     return (
-      <li key={p.id} className={active ? "flex bg-ink text-paper" : "flex"}>
+      <li key={p.id} className={active ? "side-page side-page--on flex" : "side-page flex"}>
         <button
           data-tree-row
           data-page-id={p.id}
@@ -419,7 +418,7 @@ export function Sidebar({
             (x, y) => ((menuAt.current = { x, y }), cm.at(x, y, pageMenu(p))),
           )}
           style={pad(depth)}
-          className={`flex min-h-8 pointer-coarse:min-h-10 pointer-coarse:text-[15px] min-w-0 flex-1 cursor-grab items-center gap-2 py-1 pr-2 text-left text-[13.5px] active:cursor-grabbing ${drag?.id === p.id ? "opacity-40" : ""} ${active ? "bg-ink text-paper" : "hover:bg-hair/50"}`}
+          className={`flex min-h-8 pointer-coarse:min-h-10 pointer-coarse:text-[15px] min-w-0 flex-1 cursor-grab items-center gap-2 py-1 pr-2 text-left text-[13.5px] active:cursor-grabbing ${drag?.id === p.id ? "opacity-40" : ""} ${active ? "" : "hover:bg-hair/50"}`}
         >
           <PageGlyph page={p.data} />
           <span className="flex min-w-0 flex-1 flex-col">
@@ -545,17 +544,6 @@ export function Sidebar({
                 + New
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void handOffTo("drive", "/drive/?home=1")}
-              className="flex min-h-8 w-full items-center gap-2 px-2 text-left hover:bg-hair/60 pointer-coarse:min-h-10"
-            >
-              <span aria-hidden className="flex w-4 justify-center">
-                <Icon name="grid" />
-              </span>
-              Home
-              <span className="ml-auto font-mono text-[10px] text-muted">dashboard</span>
-            </button>
             {(["Starred", "Recently opened", "Trash"] as const).map((name) => (
               <button key={name} onClick={() => library(name)} className="flex min-h-8 w-full items-center gap-2 px-2 text-left hover:bg-hair/60 pointer-coarse:min-h-10">
                 <span aria-hidden className="flex w-4 justify-center">

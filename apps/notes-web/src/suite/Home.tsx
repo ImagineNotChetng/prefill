@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AppGlyph } from "../AppMenu";
+import { RailGlyph } from "../AppRail";
 import { handOffTo } from "../cross";
+import { modKey } from "../platform";
 import type { Me } from "../api";
 import { docText, excerpt, fmtWhen, kindOf, SheetThumb, ImageThumb, FileGlyph } from "./bits";
 import { loadPrivacy, savePrivacy, type HomePrivacy } from "./privacy";
 import { readAll, write, isFile, type Item } from "./storage";
 
+type AppId = "notes" | "journal" | "tasks" | "drive" | "docs" | "sheets";
 type NoteRec = { id: string; version: number; data: { title?: string; body?: string; updated?: number; created?: number; icon?: string; starred?: boolean } };
 type JournalRec = { id: string; version: number; data: { day?: string; body?: string; updated?: number; journal?: string; starred?: boolean } };
 type TaskRec = {
@@ -36,15 +38,14 @@ const loadWidgets = (): Widgets => {
   }
 };
 
-const APPS: { id: "notes" | "journal" | "tasks" | "drive" | "docs" | "sheets"; name: string; accent: string; blurb: string }[] = [
-  { id: "notes", name: "Notes", accent: "#E6BE58", blurb: "Pages and drawings" },
-  { id: "journal", name: "Journal", accent: "#E89570", blurb: "Daily pages" },
-  { id: "tasks", name: "Tasks", accent: "#69BE89", blurb: "Lists and focus" },
-  { id: "drive", name: "Drive", accent: "#72A8E8", blurb: "Files and folders" },
-  { id: "docs", name: "Docs", accent: "#A48BEA", blurb: "Documents" },
-  { id: "sheets", name: "Sheets", accent: "#4DC5B1", blurb: "Spreadsheets" },
-];
-const ACCENT = Object.fromEntries(APPS.map((a) => [a.id, a.accent])) as Record<string, string>;
+const ACCENT: Record<AppId, string> = {
+  notes: "#E6BE58",
+  journal: "#E89570",
+  tasks: "#69BE89",
+  drive: "#72A8E8",
+  docs: "#A48BEA",
+  sheets: "#4DC5B1",
+};
 
 /** Notes store drawings and embeds as JSON in the body; previews only show real writing. */
 function noteText(body?: string): string {
@@ -158,7 +159,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
   type Card = {
     key: string;
     kind: string;
-    appId: "notes" | "journal" | "tasks" | "drive" | "docs" | "sheets";
+    appId: AppId;
     app: string;
     title: string;
     preview: ReactNode;
@@ -176,7 +177,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
       appId: "notes",
       app: "Notes",
       title: recentNotes[0].data.title || "Untitled",
-      preview: privateMode ? <Concealed>Hidden in Private mode</Concealed> : excerpt(noteText(recentNotes[0].data.body), 120) || "Empty page",
+      preview: privateMode ? <Concealed>Hidden in Private mode</Concealed> : excerpt(noteText(recentNotes[0].data.body), 140) || "Empty page",
       when: recentNotes[0].data.updated ?? recentNotes[0].data.created ?? 0,
       open: () => void handOffTo("notes", `/notes/#${recentNotes[0].id}`),
       concealed: privateMode,
@@ -200,7 +201,13 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
       appId: "sheets",
       app: "Sheets",
       title: sheets[0].data.name,
-      preview: privateMode ? <Concealed>Hidden in Private mode</Concealed> : <SheetThumb data={sheets[0].data} version={sheets[0].version} />,
+      preview: privateMode ? (
+        <Concealed>Hidden in Private mode</Concealed>
+      ) : (
+        <span className="home-sheet-preview">
+          <SheetThumb data={sheets[0].data} version={sheets[0].version} />
+        </span>
+      ),
       when: sheets[0].data.updated ?? sheets[0].data.created,
       open: () => onOpenItem(sheets[0]),
       concealed: privateMode,
@@ -217,7 +224,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
       preview: privateMode ? (
         <Concealed>Hidden in Private mode</Concealed>
       ) : visible ? (
-        excerpt(j.data.body ?? "", 120) || "A page with pictures"
+        excerpt(j.data.body ?? "", 140) || "A page with pictures"
       ) : (
         <Concealed>Hidden for privacy</Concealed>
       ),
@@ -254,7 +261,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
   const top = cards.sort((a, b) => b.when - a.when).slice(0, 4);
 
   // Favorites: starred notes, journal entries, documents, spreadsheets and files.
-  type Fav = { key: string; appId: Card["appId"]; app: string; title: string; open: () => void; concealed?: boolean };
+  type Fav = { key: string; appId: AppId; app: string; title: string; open: () => void; concealed?: boolean };
   const favorites: Fav[] = [
     ...notes.filter((n) => n.data.starred).map((n) => ({ key: "n:" + n.id, appId: "notes" as const, app: "Notes", title: n.data.title || "Untitled", open: () => void handOffTo("notes", `/notes/#${n.id}`), concealed: privateMode })),
     ...journals.filter((j) => j.data.starred).map((j) => ({ key: "j:" + j.id, appId: "journal" as const, app: "Journal", title: dayTitle(j.data.day ?? ""), open: () => void handOffTo("journal", `/journal/#${j.id}`), concealed: true })),
@@ -283,7 +290,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
   const query = search.trim().toLowerCase();
   const hits = useMemo(() => {
     if (!query) return [];
-    type Hit = { key: string; appId: Card["appId"]; app: string; title: string; sub: string; open: () => void };
+    type Hit = { key: string; appId: AppId; app: string; title: string; sub: string; open: () => void };
     const out: Hit[] = [];
     const has = (...parts: (string | undefined)[]) => parts.some((p) => (p ?? "").toLowerCase().includes(query));
     for (const n of notes) if (has(n.data.title, privateMode ? "" : noteText(n.data.body))) out.push({ key: "sn:" + n.id, appId: "notes", app: "Notes", title: n.data.title || "Untitled", sub: privateMode ? "Note" : excerpt(noteText(n.data.body), 90) || "Empty page", open: () => void handOffTo("notes", `/notes/#${n.id}`) });
@@ -362,50 +369,69 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
   }
 
   const todayPanel = widgets.tasks ? (
-    <section key="today" aria-labelledby="home-today" className="home-panel" data-widget="today">
+    <section key="today" aria-labelledby="home-today" className="home-panel home-panel--today" data-widget="today">
       <div className="home-panel-head">
-        <h2 id="home-today" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">Today's priorities</h2>
-        <span className="home-meter" aria-label={`${progress.finished} of ${progress.total} done today`}>
-          {Array.from({ length: meterCells }, (_, i) => (
-            <i key={i} className={i < meterOn ? "on" : ""} />
-          ))}
-        </span>
-        <span className="font-mono text-[11.5px] text-muted">{progress.finished}/{progress.total}</span>
+        <h2 id="home-today" className="home-panel-title">Today</h2>
+        <div className="home-progress" aria-label={`${progress.finished} of ${progress.total} done today`}>
+          <span className="home-meter" aria-hidden="true">
+            {Array.from({ length: meterCells }, (_, i) => (
+              <i key={i} className={i < meterOn ? "on" : ""} />
+            ))}
+          </span>
+          <span className="home-progress-count">
+            {progress.finished}
+            <span>/{progress.total}</span>
+          </span>
+        </div>
       </div>
       {todayTasks.length === 0 ? (
-        <p className="home-empty small">{progress.finished ? "All done for today. Nice work." : "Nothing due today."}</p>
+        <div className="home-today-empty">
+          <span className="home-empty-mark" aria-hidden="true">
+            <RailGlyph id="tasks" size={20} />
+          </span>
+          <div>
+            <p className="home-empty-title">{progress.finished ? "All done for today." : "Nothing due today."}</p>
+            <p className="home-empty small">
+              {progress.finished ? `${progress.finished} ${progress.finished === 1 ? "task" : "tasks"} finished. Nothing else is due.` : "Tasks due today or overdue will show up here."}
+            </p>
+          </div>
+        </div>
       ) : (
         <ul className="home-tasks">
           {todayTasks.slice(0, 5).map((t) => (
-            <li key={t.id}>
-              <button type="button" className="home-task-check" aria-label={`Complete ${t.data.title}`} aria-pressed={false} onClick={() => void toggleTask(t)}>
+            <li key={t.id} className="home-task">
+              <button type="button" className="home-task-check" aria-label={`Complete: ${t.data.title || "Untitled"}`} aria-pressed={false} onClick={() => void toggleTask(t)}>
                 <span aria-hidden />
               </button>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px]">{t.data.title || "Untitled"}</span>
-                <span className="font-mono text-[10.5px] text-muted">
-                  {t.data.due === today ? "Today" : "Overdue"}
-                  {t.data.time ? ` · ${t.data.time}` : ""}
-                  {(t.data.priority ?? 0) > 0 ? ` · P${t.data.priority}` : ""}
+              <button type="button" className="home-task-main" onClick={() => void handOffTo("tasks", `/tasks/#${t.id}`)}>
+                <span className="home-task-copy">
+                  <span className="home-task-title">{t.data.title || "Untitled"}</span>
+                  <span className="home-task-meta">
+                    <span className={t.data.due === today ? "is-today" : "is-overdue"}>{t.data.due === today ? "Today" : "Overdue"}</span>
+                    {t.data.time ? <span> · {t.data.time}</span> : null}
+                    {(t.data.priority ?? 0) > 0 ? <span> · P{t.data.priority}</span> : null}
+                  </span>
                 </span>
-              </span>
-              <button type="button" className="home-link" onClick={() => void handOffTo("tasks", `/tasks/#${t.id}`)}>
-                Open
+                <span className="home-task-go" aria-hidden="true">
+                  →
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
       <button type="button" className="home-panel-foot" onClick={() => void handOffTo("tasks")}>
-        Open Tasks →
+        <span>Open Tasks</span>
+        <span aria-hidden="true">→</span>
+        {todayTasks.length > 5 ? <em>{todayTasks.length - 5} more</em> : null}
       </button>
     </section>
   ) : null;
 
   const capturePanel = widgets.capture ? (
-    <section key="capture" aria-labelledby="home-capture" className="home-panel" data-widget="capture">
+    <section key="capture" aria-labelledby="home-capture" className="home-panel home-panel--capture" data-widget="capture">
       <div className="home-panel-head">
-        <h2 id="home-capture" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">Quick capture</h2>
+        <h2 id="home-capture" className="home-panel-title">Quick capture</h2>
         <div className="home-capture-kind" role="group" aria-label="Save quick capture as">
           {(["note", "task"] as const).map((k) => (
             <button key={k} type="button" aria-pressed={captureKind === k} onClick={() => setCaptureKind(k)}>
@@ -427,18 +453,21 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
             void saveCapture();
           }
         }}
-        rows={4}
+        rows={5}
         placeholder={captureKind === "task" ? "What needs doing? The first line becomes the task." : "What's on your mind? The first line becomes the note title."}
         className="home-capture"
       />
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" className="solid h-9 px-3.5 text-[13px]" disabled={!capture.trim() || busy} onClick={() => void saveCapture()}>
+      <div className="home-capture-foot">
+        <button type="button" className="home-capture-save" disabled={!capture.trim() || busy} onClick={() => void saveCapture()}>
           {busy ? "Saving…" : captureKind === "task" ? "Add task" : "Save note"}
         </button>
+        <span className="home-capture-hint" aria-hidden="true">
+          {modKey} Enter to save
+        </span>
         {saved && (
-          <span role="status" className="font-mono text-[11.5px] text-muted">
+          <span role="status" className="home-capture-saved">
             Saved to {saved.kind === "task" ? "Tasks" : "Notes"} ·{" "}
-            <button type="button" className="underline" onClick={() => void handOffTo(saved.kind === "task" ? "tasks" : "notes", `/${saved.kind === "task" ? "tasks" : "notes"}/#${saved.id}`)}>
+            <button type="button" onClick={() => void handOffTo(saved.kind === "task" ? "tasks" : "notes", `/${saved.kind === "task" ? "tasks" : "notes"}/#${saved.id}`)}>
               Open
             </button>
           </span>
@@ -450,24 +479,33 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
   const continueSection = (
     <section key="continue" aria-labelledby="home-continue" className="home-section">
       <div className="home-section-head">
-        <h2 id="home-continue" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">Continue working</h2>
-        {privateMode && (
+        <h2 id="home-continue" className="home-section-title">
+          Continue working
+        </h2>
+        {privateMode ? (
           <span className="home-private-tag">
-            <LockGlyph /> Private mode
+            <LockGlyph /> Private mode on
           </span>
+        ) : (
+          <span className="home-section-note">Recent from your apps</span>
         )}
       </div>
       {top.length === 0 ? (
-        <p className="home-empty">Nothing here yet. Create a note or document and it will wait for you here.</p>
+        <div className="home-empty-panel">
+          <p className="home-empty-title">Nothing to pick up yet.</p>
+          <p className="home-empty small">Start a note, task or document and it will wait for you here.</p>
+        </div>
       ) : (
         <div className="home-cards">
           {top.map((c) => (
-            <div key={c.key} className={`home-card${c.concealed ? " is-concealed" : ""}`} data-kind={c.kind}>
+            <div key={c.key} className={`home-card${c.concealed ? " is-concealed" : ""}`} data-kind={c.kind} style={{ ["--app-accent" as string]: ACCENT[c.appId] }}>
               <button type="button" className="home-card-main" onClick={c.open}>
                 <span className="home-card-top">
                   <span className="home-card-app">
-                    <i className="home-card-dot" style={{ background: ACCENT[c.appId] }} />
-                    <AppGlyph id={c.appId} size={13} /> {c.app}
+                    <span className="home-card-glyph" aria-hidden="true">
+                      <RailGlyph id={c.appId} size={15} />
+                    </span>
+                    {c.app}
                   </span>
                   <span className="home-card-when">{c.when ? fmtWhen(c.when) : ""}</span>
                 </span>
@@ -489,19 +527,27 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
   const favoritesSection = (
     <section key="favorites" aria-labelledby="home-favorites" className="home-section">
       <div className="home-section-head">
-        <h2 id="home-favorites" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">Favorites</h2>
-        <span className="font-mono text-[10.5px] text-muted">Starred across your apps</span>
+        <h2 id="home-favorites" className="home-section-title">
+          Favorites
+        </h2>
+        <span className="home-section-note">{favorites.length ? `${favorites.length} starred` : "Starred across your apps"}</span>
       </div>
       {favorites.length === 0 ? (
-        <p className="home-empty small">Star a note, document, sheet, file or journal entry and it will show up here.</p>
+        <div className="home-empty-panel">
+          <p className="home-empty-title">No favorites yet.</p>
+          <p className="home-empty small">Star a note, document, sheet, file or journal entry and it will show up here.</p>
+        </div>
       ) : (
         <div className="home-favs">
           {favorites.map((f) => (
             <button key={f.key} type="button" className="home-fav" onClick={f.open} style={{ ["--fav" as string]: ACCENT[f.appId] }}>
-              <span className="home-fav-app">
-                <AppGlyph id={f.appId} size={13} /> {f.app}
+              <span className="home-fav-glyph" aria-hidden="true">
+                <RailGlyph id={f.appId} size={16} />
               </span>
-              <span className="home-fav-title">{f.title}</span>
+              <span className="home-fav-copy">
+                <span className="home-fav-app">{f.app}</span>
+                <span className="home-fav-title">{f.title}</span>
+              </span>
             </button>
           ))}
         </div>
@@ -538,14 +584,27 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
   return (
     <div className="home-dash" data-private={privateMode ? "true" : undefined} data-user={meta.user}>
       <div className="home-head">
-        <div>
-          <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.03em] max-md:text-[25px]">
-            {greeting}, {name}
+        <div className="home-greeting-wrap">
+          <h1 className="home-greeting">
+            {greeting}, {name}.
           </h1>
-          <p className="mt-1 text-[13.5px] text-muted">{dateLine}</p>
+          <p className="home-dateline">
+            <span>{dateLine}</span>
+            <span className="home-dateline-sep" aria-hidden="true">
+              /
+            </span>
+            <span className="home-dateline-lock">
+              <LockGlyph /> Decrypted in this browser
+            </span>
+          </p>
         </div>
         <details className="home-customize">
-          <summary className="action h-8">Customize</summary>
+          <summary className="home-customize-btn">
+            <svg width="14" height="14" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden="true">
+              <path fill="currentColor" d="M1 3h4v1H1zM7 3h6v1H7zM5 1h2v5H5zM1 9h7v1H1zM10 9h3v1h-3zM8 7h2v5H8z" />
+            </svg>
+            Customize
+          </summary>
           <div className="home-customize-panel">
             <p className="home-customize-label">Privacy</p>
             <label>
@@ -594,54 +653,38 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
         </details>
       </div>
 
-      <div className="home-apps" role="navigation" aria-label="Apps">
-        {APPS.map((a) => {
-          const isSuite = ["drive", "docs", "sheets"].includes(a.id);
-          return (
-            <a
-              key={a.id}
-              href={`/${a.id}/`}
-              className="home-app"
-              style={{ ["--app-accent" as string]: a.accent }}
-              onClick={(e) => {
-                if (isSuite || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                e.preventDefault();
-                if (a.id === "notes" || a.id === "journal" || a.id === "tasks") void handOffTo(a.id);
-              }}
-            >
-              <span className="home-app-dot" style={{ background: a.accent }} />
-              <span className="home-app-name">
-                <AppGlyph id={a.id} size={15} /> {a.name}
-              </span>
-              <span className="home-app-blurb">{a.blurb}</span>
-            </a>
-          );
-        })}
-      </div>
-
       {query ? (
         <section aria-labelledby="home-results" className="home-section">
           <div className="home-section-head">
-            <h2 id="home-results" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
-              Search results · {hits.length}
+            <h2 id="home-results" className="home-section-title">
+              Search
             </h2>
-            <span className="font-mono text-[10.5px] text-muted">across your six apps</span>
+            <span className="home-section-note">
+              {hits.length === 0 ? `No matches for “${search.trim()}”` : `${hits.length} ${hits.length === 1 ? "match" : "matches"} for “${search.trim()}”`}
+            </span>
           </div>
           {hits.length === 0 ? (
-            <p className="home-empty">Nothing matched “{search.trim()}”.</p>
+            <div className="home-empty-panel">
+              <p className="home-empty-title">Nothing matched “{search.trim()}”.</p>
+              <p className="home-empty small">Search looks through page titles and text, tasks, documents, spreadsheets, files and visible journal entries.</p>
+            </div>
           ) : (
             <ul className="home-results">
               {hits.map((h) => (
                 <li key={h.key}>
-                  <button type="button" className="home-result" onClick={h.open}>
+                  <button type="button" className="home-result" onClick={h.open} style={{ ["--app-accent" as string]: ACCENT[h.appId] }}>
                     <span className="home-result-app">
-                      <i className="home-card-dot" style={{ background: ACCENT[h.appId] }} />
-                      <AppGlyph id={h.appId} size={14} />
+                      <span className="home-result-glyph" aria-hidden="true">
+                        <RailGlyph id={h.appId} size={15} />
+                      </span>
                       <span>{h.app}</span>
                     </span>
                     <span className="home-result-copy">
                       <b>{h.title}</b>
                       <small>{h.sub}</small>
+                    </span>
+                    <span className="home-result-go" aria-hidden="true">
+                      →
                     </span>
                   </button>
                 </li>
@@ -661,7 +704,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
 
       <p className="home-lock">
         <LockGlyph />
-        Encrypted · everything above was decrypted in this browser
+        End-to-end encrypted. Everything above was decrypted in this browser.
       </p>
     </div>
   );
@@ -669,7 +712,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
 
 function LockGlyph() {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden>
+    <svg width="12" height="12" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
       <path d="M3 1h6v1H3zM2 2h1v3H2zM9 2h1v3H9zM2 5h8v6H2zM5 7h2v2H5z" fill="currentColor" />
     </svg>
   );
@@ -678,7 +721,7 @@ function LockGlyph() {
 function Concealed({ children }: { children: ReactNode }) {
   return (
     <span className="home-concealed">
-      <svg width="12" height="12" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden>
+      <svg width="12" height="12" viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
         <path d="M3 1h6v1H3zM2 2h1v3H2zM9 2h1v3H9zM2 5h8v6H2zM5 7h2v2H5z" fill="currentColor" />
       </svg>
       {children}

@@ -49,6 +49,7 @@ export function AppRail({
           onClick={(e) => (current === "home" ? e.preventDefault() : go(e, "drive"))}
           className={`app-rail-item app-rail-home${current === "home" ? " is-active" : ""}`}
         >
+          <span className="app-rail-tile" aria-hidden="true"><span className="app-rail-fill" /></span>
           <RailGlyph id="home" />
         </a>
         <span className="app-rail-rule" aria-hidden />
@@ -65,6 +66,7 @@ export function AppRail({
               onClick={(e) => (active ? e.preventDefault() : go(e, a.id))}
               className={`app-rail-item${active ? " is-active" : ""}`}
             >
+              <span className="app-rail-tile" aria-hidden="true"><span className="app-rail-fill" /></span>
               <RailGlyph id={a.id} />
             </a>
           );

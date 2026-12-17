@@ -891,12 +891,6 @@ export default function Suite(props: Props) {
     setBulkMove(false);
     if (location.hash) history.replaceState(null, "", location.pathname);
   }
-  function gotoHome() {
-    open("");
-    home("", "Home");
-    history.replaceState(null, "", location.pathname);
-    say("");
-  }
   function attach(id: string) {
     const target = pending.current ?? latest.current;
     if (!target || target.id !== current?.id) return;
@@ -1110,7 +1104,6 @@ export default function Suite(props: Props) {
   }
 
   const paletteCommands: PaletteCommand[] = [
-    { id: "home", label: "Go to Home", hint: "Dashboard", run: gotoHome },
     { id: "note", label: "Create a note", hint: "Notes", run: () => void handOffTo("notes", "/notes/?new=page") },
     { id: "task", label: "Add a task", hint: "Tasks", run: () => void handOffTo("tasks", "/tasks/?new=1") },
     { id: "journal", label: "Write today's journal", hint: "Journal", run: () => void handOffTo("journal") },
@@ -1457,10 +1450,6 @@ export default function Suite(props: Props) {
               <button onClick={trigger}>↑ Import {app === "docs" ? "Markdown" : "CSV or XLSX"}</button>
             )}
             <nav aria-label="Library">
-              <button data-on={view === "Home" && !folder} onClick={gotoHome}>
-                <Icon name="grid" />
-                Home
-              </button>
               {((app === "drive"
                 ? ([
                     ["My files", "file"],
