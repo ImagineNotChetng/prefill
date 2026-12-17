@@ -13,9 +13,10 @@ import { fileKind } from "../notes/files";
 import { usePhone } from "../device";
 import { modKey } from "../platform";
 import { base64ToBytes, type SharedAttachment } from "./share";
-import { bytes, download, isFile, type Data, type Item } from "./storage";
+import { download, isFile, type Data, type Item } from "./storage";
 import { docxBlob } from "./docx";
-import { MiniSheet, useSheetPreview } from "./bits";
+import { AttachmentErrorNotice, useAttachmentImage, useSheetPreview } from "./bits";
+import { Modal } from "./Modal";
 
 type AttachmentRender = (id: string, opts: { editable: boolean; selected: boolean; deleteNode: () => void }) => ReactNode;
 const AttachmentContext = createContext<AttachmentRender | null>(null);
@@ -78,33 +79,156 @@ export const AttachmentBlock = Node.create({
 
 // ── a live spreadsheet table embedded in a document: ::sheet[id]
 
-function SheetEmbedView({ node, deleteNode }: NodeViewProps) {
+function EmbedTable({ rows }: { rows: string[][] }) {
+  const head = rows[0] ?? [];
+  const body = rows.slice(1);
+  const cols = Math.max(head.length, ...body.map((r) => r.length), 1);
+  return (
+    <div className="embed-table-wrap" tabIndex={0} role="region" aria-label="Spreadsheet table, scrolls sideways">
+      <table className="embed-table">
+        <thead>
+          <tr>
+            {Array.from({ length: cols }, (_, i) => (
+              <th key={i} scope="col">
+                {head[i] ?? ""}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {body.map((r, ri) => (
+            <tr key={ri}>
+              {Array.from({ length: cols }, (_, ci) =>
+                ci === 0 ? (
+                  <th key={ci} scope="row">
+                    {r[0] ?? ""}
+                  </th>
+                ) : (
+                  <td key={ci}>{r[ci] ?? ""}</td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function EmbedCards({ rows }: { rows: string[][] }) {
+  const head = rows[0] ?? [];
+  const body = rows.slice(1).filter((r) => r.some((c) => c !== ""));
+  return (
+    <div className="embed-cards">
+      {body.map((r, ri) => (
+        <article key={ri} className="embed-card">
+          <b>{r[0] || `Row ${ri + 1}`}</b>
+          <dl>
+            {head.slice(1).map((h, i) =>
+              r[i + 1] !== undefined && r[i + 1] !== "" ? (
+                <div key={i}>
+                  <dt>{h || `Column ${i + 2}`}</dt>
+                  <dd>{r[i + 1]}</dd>
+                </div>
+              ) : null,
+            )}
+          </dl>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
   const items = useContext(ItemsContext);
   const id = String(node.attrs.id ?? "");
   const item = items.find((i) => i.id === id);
-  const preview = useSheetPreview(item?.data, item?.version, 7, 7);
+  const preview = useSheetPreview(item?.data, item?.version, 24, 8);
+  const live = editor.isEditable;
+  const phone = usePhone();
+  const [mode, setMode] = useState<"table" | "cards">(phone ? "cards" : "table");
+  const [full, setFull] = useState(false);
+  const [scrollHint, setScrollHint] = useState(false);
+  useEffect(() => {
+    if (mode === "table" && preview) setScrollHint(phone);
+  }, [mode, preview, phone]);
+  const ready = preview && item && !item.data.driveTrash;
+  // Trailing empty rows and columns from the preview grid are dropped so counts match the sheet.
+  const rawRows = preview ? preview.rows.filter((r) => r.some((c) => c.trim() !== "")) : [];
+  const cols = Math.max(1, ...rawRows.map((r) => { let last = 0; r.forEach((c, i) => { if (c.trim() !== "") last = i + 1; }); return last; }));
+  const rows = rawRows.map((r) => r.slice(0, cols));
+  const shownRows = Math.min(rows.length, 7);
   return (
     <NodeViewWrapper className="doc-sheet-embed" data-sheet-embed={id}>
       <figure contentEditable={false}>
         <figcaption>
           <AppGlyph id="sheets" size={14} />
-          <span className="min-w-0 flex-1 truncate font-medium">{item ? item.data.name : "Spreadsheet unavailable"}</span>
-          <span className="font-mono text-[10.5px] text-muted">Live table</span>
-          <button type="button" className="doc-embed-btn" onMouseDown={(e) => e.stopPropagation()} onClick={deleteNode} aria-label="Remove live table">
-            Remove
-          </button>
+          <span className="min-w-0 flex-1 truncate font-medium">{item ? item.data.name : live ? "Spreadsheet unavailable" : "Live spreadsheet table"}</span>
+          <span className="doc-embed-kind font-mono text-[10.5px] text-muted">Live table</span>
+          {ready && (
+            <span className="doc-embed-toggle" role="group" aria-label="Table view">
+              <button type="button" aria-pressed={mode === "table"} onMouseDown={(e) => e.stopPropagation()} onClick={() => setMode("table")}>
+                Table
+              </button>
+              <button type="button" aria-pressed={mode === "cards"} onMouseDown={(e) => e.stopPropagation()} onClick={() => setMode("cards")}>
+                Cards
+              </button>
+            </span>
+          )}
+          {ready && (
+            <button type="button" className="doc-embed-btn doc-embed-expand" onMouseDown={(e) => e.stopPropagation()} onClick={() => setFull(true)} aria-label={`Expand ${item.data.name} full screen`} title="Expand full screen">
+              ⤢ Expand
+            </button>
+          )}
+          {live && (
+            <button type="button" className="doc-embed-btn" onMouseDown={(e) => e.stopPropagation()} onClick={deleteNode} aria-label="Remove live table">
+              Remove
+            </button>
+          )}
         </figcaption>
-        {preview && item && !item.data.driveTrash ? (
+        {ready ? (
           <div className="doc-sheet-embed-body">
-            <MiniSheet rows={preview.rows} maxCols={6} maxRows={6} className="mini-sheet-lg" />
+            {mode === "table" ? (
+              <>
+                <EmbedTable rows={rows.slice(0, 7)} />
+                {scrollHint && <p className="doc-embed-hint font-mono">Scroll sideways for more columns · complete values are kept</p>}
+              </>
+            ) : (
+              <EmbedCards rows={rows.slice(0, 7)} />
+            )}
             <p className="preview-note">
-              First {Math.min(preview.totalRows, 7)} of {preview.totalRows} rows · updates when the spreadsheet changes
+              First {shownRows} of {preview.totalRows} rows · complete values · updates when the spreadsheet changes
             </p>
           </div>
         ) : (
-          <p className="preview-note p-3">{item ? "Opening spreadsheet preview…" : "This spreadsheet was removed or isn't in this account."}</p>
+          <p className="preview-note p-3">
+            {item ? "Opening spreadsheet preview…" : live ? "This spreadsheet was removed or isn't in this account." : "View-only snapshots don't include live spreadsheet tables yet. Open the original document to see it."}
+          </p>
         )}
       </figure>
+      {full && ready && (
+        <Modal close={() => setFull(false)} label={`${item.data.name} live table`}>
+          <div className="embed-full">
+            <div className="embed-full-head">
+              <div>
+                <h2>{item.data.name}</h2>
+                <p className="font-mono text-[11.5px] text-muted">
+                  Live table from Sheets · {Math.min(rows.length, 24)} of {preview.totalRows} rows
+                </p>
+              </div>
+              <span className="doc-embed-toggle" role="group" aria-label="Full screen view">
+                <button type="button" aria-pressed={mode === "table"} onClick={() => setMode("table")}>
+                  Table
+                </button>
+                <button type="button" aria-pressed={mode === "cards"} onClick={() => setMode("cards")}>
+                  Cards
+                </button>
+              </span>
+            </div>
+            {mode === "table" ? <EmbedTable rows={rows.slice(0, 24)} /> : <EmbedCards rows={rows.slice(0, 24)} />}
+          </div>
+        </Modal>
+      )}
     </NodeViewWrapper>
   );
 }
@@ -302,31 +426,7 @@ function EditorAttachment({
   const name = item?.data.name || "Attachment";
   const mime = item?.data.mime || "";
   const isImage = !!item && isFile(item) && fileKind(mime, name) === "image";
-  const [url, setUrl] = useState("");
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    let href = "";
-    setUrl("");
-    setFailed(false);
-    if (!item || item.data.driveTrash || !isImage) return;
-    void bytes(item).then(
-      (raw) => {
-        if (!active) return;
-        href = URL.createObjectURL(new Blob([raw as BlobPart], { type: mime || "image/*" }));
-        setUrl(href);
-      },
-      () => {
-        if (active) setFailed(true);
-      },
-    );
-    return () => {
-      active = false;
-      if (href) URL.revokeObjectURL(href);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.id, item?.version, isImage, mime]);
+  const image = useAttachmentImage(item && !missing && isImage ? item : undefined);
 
   const removeButton = editable ? (
     <button
@@ -356,10 +456,14 @@ function EditorAttachment({
   if (isImage) {
     return (
       <figure className="doc-attach doc-attach--image">
-        {url ? (
-          <img src={url} alt={name} />
+        {image.url ? (
+          <img src={image.url} alt={name} />
+        ) : image.failed ? (
+          <div className="doc-attach__loading doc-attach__failed">
+            <AttachmentErrorNotice failure={image.failed} onRetry={image.retry} />
+          </div>
         ) : (
-          <div className="doc-attach__loading">{failed ? "Preview unavailable" : "Decrypting image…"}</div>
+          <div className="doc-attach__loading">Decrypting image…</div>
         )}
         <figcaption>
           <span className="doc-attach__name">{name}</span>
