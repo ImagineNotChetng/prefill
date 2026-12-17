@@ -237,9 +237,9 @@ export function QuickAdd({
             aria-label="Notes"
             rows={notes ? 3 : 1}
             value={notes}
-            placeholder="Add description…"
+            placeholder="Add a description (optional)…"
             onChange={(e) => setNotes(e.target.value)}
-            className="block w-full resize-none border-b border-hair bg-transparent pb-1.5 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
+            className="block w-full resize-none border-b border-dashed border-hair bg-transparent pb-1.5 text-sm placeholder:text-muted hover:border-ink focus:border-solid focus:border-ink focus:outline-none"
           />
           {s && s.tokens.length > 0 && (
             <p className="break-words text-sm text-muted" aria-live="polite">

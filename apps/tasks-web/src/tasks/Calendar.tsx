@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addDays, dayKey, durationLabel, parseDay, startOfWeek, timeLabel, weekdayLetters } from "./dates";
 import { Chevron } from "./pixels";
 import type { RowContext } from "./TaskRow";
@@ -32,15 +32,28 @@ function rangeTitle(mode: CalendarMode, days: string[], anchor: string): string 
   return a.getMonth() === b.getMonth() ? `${a.getDate()} to ${b.getDate()} ${MONTHS[b.getMonth()]}` : `${a.getDate()} ${MONTHS[a.getMonth()]} to ${b.getDate()} ${MONTHS[b.getMonth()]}`;
 }
 
-/** Side by side where blocks overlap: each gets a lane and the number of lanes in its group. */
-function lanes(tasks: Entry<Task>[]): Map<string, { lane: number; of: number }> {
+type Cluster = { start: number; end: number; ids: string[]; lanes: number };
+
+/**
+ * Works out overlapping blocks for one day. Blocks that can sit side by side keep their lanes;
+ * a cluster with more lanes than fit in a narrow column is collapsed into a "N tasks" stack
+ * that opens a readable popover instead of shrinking every title to a single letter.
+ */
+function arrange(tasks: Entry<Task>[]): { lanes: Map<string, { lane: number; of: number }>; clusters: Cluster[]; stacked: Set<string> } {
   const out = new Map<string, { lane: number; of: number }>();
-  const sorted = [...tasks].sort((a, b) => toMin(a.data.time!) - toMin(b.data.time!));
-  let group: { id: string; end: number; lane: number }[] = [];
+  const clusters: Cluster[] = [];
+  const stacked = new Set<string>();
+  const sorted = [...tasks].sort((a, b) => toMin(a.data.time!) - toMin(b.data.time!) || blockLength(b.data) - blockLength(a.data));
+  let group: { id: string; start: number; end: number; lane: number }[] = [];
   let groupEnd = -1;
   const close = () => {
-    const of = Math.max(1, ...group.map((g) => g.lane + 1));
-    for (const g of group) out.set(g.id, { lane: g.lane, of });
+    if (!group.length) return;
+    const lanes = Math.max(1, ...group.map((g) => g.lane + 1));
+    for (const g of group) out.set(g.id, { lane: g.lane, of: lanes });
+    const start = Math.min(...group.map((g) => g.start));
+    const end = Math.max(...group.map((g) => g.end));
+    clusters.push({ start, end, ids: group.map((g) => g.id), lanes });
+    if (lanes > 1) for (const g of group) stacked.add(g.id);
     group = [];
   };
   for (const t of sorted) {
@@ -50,11 +63,11 @@ function lanes(tasks: Entry<Task>[]): Map<string, { lane: number; of: number }> 
     const taken = new Set(group.filter((g) => g.end > start).map((g) => g.lane));
     let lane = 0;
     while (taken.has(lane)) lane++;
-    group.push({ id: t.id, end, lane });
+    group.push({ id: t.id, start, end, lane });
     groupEnd = Math.max(groupEnd, end);
   }
   close();
-  return out;
+  return { lanes: out, clusters, stacked };
 }
 
 type Drag = {
@@ -98,6 +111,21 @@ export function Calendar({
   };
   const [anchor, setAnchor] = useState(today);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [stackOpen, setStackOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!stackOpen) return;
+    const off = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest(".board-stack, .board-stack-pop")) setStackOpen(null);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setStackOpen(null);
+    addEventListener("pointerdown", off, true);
+    addEventListener("keydown", esc);
+    return () => {
+      removeEventListener("pointerdown", off, true);
+      removeEventListener("keydown", esc);
+    };
+  }, [stackOpen]);
   const dragRef = useRef<Drag | null>(null);
   dragRef.current = drag;
   const press = useRef<{ kind: Drag["kind"]; id: string; grab: number; est: number; x: number; y: number; touch: boolean; el: HTMLElement; pointer: number; timer?: ReturnType<typeof setTimeout> } | null>(null);
@@ -329,7 +357,7 @@ export function Calendar({
       <div className="flex items-start gap-5 max-xl:flex-col">
         <div className="min-w-0 flex-1 border border-ink bg-card max-lg:w-full max-md:border-x-0">
           <div className={mode === "week" ? "overflow-x-auto" : ""}>
-            <div className={mode === "week" ? "min-w-[640px]" : ""}>
+            <div className={mode === "week" && phone ? "min-w-[680px]" : ""}>
               {/* day heads */}
               <div className="grid border-b border-hair" style={{ gridTemplateColumns: `56px repeat(${cols}, minmax(0,1fr))` }}>
                 <span />
@@ -375,14 +403,78 @@ export function Calendar({
                       </span>
                     ))}
                   </div>
-                  {days.map((d) => {
+                  {days.map((d, dayIndex) => {
                     const timed = (byDay.get(d) ?? []).filter((t) => t.data.time);
-                    const lane = lanes(timed);
+                    const { lanes: lane, clusters, stacked } = arrange(timed);
                     const now = d === today ? new Date() : null;
                     return (
                       <div key={d} data-day={d} className="relative border-l border-row [background:repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,var(--color-row)_47px,var(--color-row)_48px)]">
                         {now && <div aria-hidden className="absolute inset-x-0 z-10 h-0.5 bg-ink" style={{ top: ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR }} />}
-                        {timed.map((t) => {
+                        {clusters.filter((c) => c.lanes > 1).map((c) => {
+                          const key = `${d}:${c.start}`;
+                          const open = stackOpen === key;
+                          const stackTasks = c.ids.map((id) => timed.find((t) => t.id === id)).filter((t): t is Entry<Task> => !!t);
+                          const top = (c.start / 60) * HOUR + 1;
+                          const height = Math.max(36, ((c.end - c.start) / 60) * HOUR - 2);
+                          return (
+                            <Fragment key={key}>
+                              <button
+                                type="button"
+                                className="board-stack"
+                                style={{ top, height, left: 3, right: 3 }}
+                                aria-expanded={open}
+                                aria-label={`${stackTasks.length} overlapping tasks, ${timeLabel(toTime(c.start))} to ${timeLabel(toTime(c.end))}. Show them`}
+                                title="Several tasks overlap here. Click to read them."
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setStackOpen(open ? null : key);
+                                }}
+                              >
+                                <span className="flex items-center justify-between gap-1 text-[12px] leading-tight font-semibold">
+                                  <span>{stackTasks.length} tasks</span>
+                                  <span aria-hidden className="font-mono text-[10px]">{open ? "▴" : "▾"}</span>
+                                </span>
+                                <span className="truncate font-mono text-[10px] text-muted">
+                                  {timeLabel(toTime(c.start))}–{timeLabel(toTime(c.end))}
+                                </span>
+                              </button>
+                              {open && (
+                                <div
+                                  role="dialog"
+                                  aria-label={`${stackTasks.length} tasks at ${timeLabel(toTime(c.start))}`}
+                                  className={`board-stack-pop top-0 ${dayIndex >= cols - 2 ? "right-0" : "left-0"}`}
+                                  style={{ marginTop: top }}
+                                >
+                                  <div className="flex items-center justify-between gap-2 px-1.5 pb-1 font-mono text-[10.5px] text-muted">
+                                    <span className="truncate">
+                                      {timeLabel(toTime(c.start))}–{timeLabel(toTime(c.end))}
+                                    </span>
+                                    <button type="button" aria-label="Close task stack" className="size-6 shrink-0 text-[13px] text-ink" onClick={() => setStackOpen(null)}>
+                                      ×
+                                    </button>
+                                  </div>
+                                  {stackTasks.map((t) => (
+                                    <button
+                                      key={t.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setStackOpen(null);
+                                        ctx.onOpen(t.id);
+                                      }}
+                                    >
+                                      <span className={`truncate font-medium ${t.data.done !== null ? "struck text-muted" : ""}`}>{t.data.title || "Untitled"}</span>
+                                      <span className="truncate font-mono text-[10.5px] text-muted">
+                                        {timeLabel(t.data.time!)} · {durationLabel(blockLength(t.data))}
+                                        {t.data.done !== null ? " · done" : ""}
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                        {timed.filter((t) => !stacked.has(t.id)).map((t) => {
                           const start = toMin(t.data.time!);
                           const resizing = drag?.kind === "resize" && drag.id === t.id;
                           const len = resizing ? Math.max(SNAP, snap(drag.est + ((drag.y - drag.startY) / HOUR) * 60)) : blockLength(t.data);
@@ -421,7 +513,6 @@ export function Calendar({
         </div>
         {unscheduled.length > 0 && side}
       </div>
-      <p className="font-mono text-[12px] text-muted max-md:px-4">This is a view of your tasks, not a second calendar. Moving a block changes the task's due time. Drag a block's bottom edge to change its estimate.</p>
     </>
   );
 }

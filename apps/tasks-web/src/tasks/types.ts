@@ -93,6 +93,8 @@ export type Prefs = {
   sentence: boolean;
   /** Places to pick for place reminders: home, work, and any others. */
   places: Place[];
+  /** How many hours a normal working day holds, for the workload warning. */
+  dayHours: number;
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -108,6 +110,7 @@ export const DEFAULT_PREFS: Prefs = {
   snooze: [60, 1440],
   sentence: true,
   places: [],
+  dayHours: 8,
 };
 
 export type Content = Task | List | Prefs;

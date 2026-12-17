@@ -79,6 +79,7 @@ export function Detail({
   files,
   onPlace,
   onFocusDone,
+  onFocusMode,
 }: {
   task: Entry<Task>;
   lists: Entry<List>[];
@@ -97,6 +98,8 @@ export function Detail({
   onPlace: () => void;
   /** The focus asked for has been acted on, so the same key can ask again. */
   onFocusDone: () => void;
+  /** Open Focus mode: one task, a timer and its subtasks. */
+  onFocusMode?: () => void;
 }) {
   const t = task.data;
   const done = t.done !== null;
@@ -217,7 +220,15 @@ export function Detail({
             {list ? list.data.name || "Untitled list" : "Inbox"}
           </span>
         )}
-        <span className="relative ml-auto">
+        {onFocusMode && (
+          <button type="button" onClick={onFocusMode} className="ml-auto flex h-8 items-center gap-1.5 border border-ink px-2.5 text-[13px] font-medium hover:bg-hair max-md:ml-auto max-md:h-10" title="Focus mode: just this task, a timer and its subtasks">
+            <svg width="12" height="12" viewBox="0 0 10 10" shapeRendering="crispEdges" aria-hidden>
+              <path d="M0 0h4v1H0zM0 0h1v4H0zM6 0h4v1H6zM9 0h1v4H9zM0 6h1v4H0zM0 9h4v1H0zM9 6h1v4H9zM6 9h4v1H6zM4 4h2v2H4z" fill="currentColor" />
+            </svg>
+            Focus
+          </button>
+        )}
+        <span className={onFocusMode ? "relative" : "relative ml-auto"}>
           <button type="button" aria-label="More actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)} className="grid size-9 place-items-center max-md:size-11">
             <Menu />
           </button>

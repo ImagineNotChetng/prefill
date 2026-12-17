@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, errorMessage, type PushDevice } from "../api";
 import { usePhone } from "../device";
-import { setTheme, THEMES, useTheme } from "../theme";
+import { ACCENTS, setAccent, setTheme, THEMES, useAccent, useTheme, type AccentMode } from "../theme";
 import { safeName, saveAll, savedNote, unique } from "../download";
 import { shortDate, timeLabel, dayKey } from "./dates";
 import { Back } from "./pixels";
@@ -506,10 +506,14 @@ function Tags({ store, onRetag }: { store: Tasks; onRetag: (from: string, to: st
 
 function Appearance() {
   const theme = useTheme();
+  const accent = useAccent();
   return (
     <Section id="appearance" title="Appearance">
       <Row title="Theme" hint="On this device. Auto follows the system's light or dark.">
         <Seg label="Theme" value={theme} onChange={setTheme} options={THEMES.map((t) => [t.id, t.label])} />
+      </Row>
+      <Row title="Accent colour" hint="A restrained colour for active states, selections and progress. Monochrome keeps plain ink everywhere.">
+        <Seg label="Accent colour" value={accent} onChange={(a) => setAccent(a as AccentMode)} options={ACCENTS.map((a) => [a.id, a.label])} />
       </Row>
     </Section>
   );

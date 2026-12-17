@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { Close } from "./pixels";
+import { modName } from "../platform";
 
 export const GROUPS: [string, [string[], string][]][] = [
   [
     "Anywhere",
     [
-      [["Ctrl", "K"], "Search and commands"],
+      [[modName, "K"], "Search and commands"],
       [["C"], "New task"],
       [["Shift", "C"], "New task in this list"],
       [["G", "T"], "Today"],
@@ -13,7 +14,7 @@ export const GROUPS: [string, [string[], string][]][] = [
       [["G", "U"], "Upcoming"],
       [["G", "L"], "Logbook"],
       [["G", "C"], "Calendar"],
-      [["Ctrl", ","], "Account & settings"],
+      [[modName, ","], "Account & settings"],
       [["?"], "These shortcuts"],
     ],
   ],
@@ -34,6 +35,7 @@ export const GROUPS: [string, [string[], string][]][] = [
       [["F"], "Attach a file"],
       [["0", "3"], "Priority, none to high"],
       [["Del"], "Delete"],
+      [["Q"], "Focus mode"],
     ],
   ],
 ];

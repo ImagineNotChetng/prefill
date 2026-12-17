@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { dueLabel, durationLabel, timeLabel } from "./dates";
-import { Clock, PriorityBars, Repeat, Tick } from "./pixels";
+import { Bell, CalendarDays, Clock, FolderSmall, Hourglass, Paperclip, PriorityBars, Repeat, Tick } from "./pixels";
+import { repeatLabel } from "./when";
 import type { Entry, ShowDone, Task } from "./types";
 import { CompletionBurst } from "./Celebration";
 
@@ -85,39 +86,78 @@ function Meta({ task, ctx, list, late, subDone, justDone, className }: { task: E
   if (t.done !== null) return null;
   const showDue = t.due !== null && (late || !ctx.hideDue);
   return (
-    <span className={`items-center gap-3 whitespace-nowrap font-mono text-[12px] text-muted md:ml-auto max-md:flex-wrap max-md:gap-2 ${className}`}>
-      {t.subtasks.length > 0 && <span>{`${subDone}/${t.subtasks.length}`}</span>}
-      {t.estimate !== null && t.estimate > 0 && <span aria-label={`Estimate ${durationLabel(t.estimate)}`}>{durationLabel(t.estimate).replace(" min", "m")}</span>}
-      {t.files.length > 0 && <span aria-label={t.files.length === 1 ? "1 file" : `${t.files.length} files`}>{t.files.length === 1 ? "file" : `${t.files.length} files`}</span>}
-      {t.place && <span aria-label={`Reminder at ${t.place.place.name}`}>{`@ ${t.place.place.name}`}</span>}
-      {!ctx.hideTags && t.tags.map((tag) => (
-        <button
-          key={tag}
-          type="button"
-          className="tag-chip"
-          onClick={(e) => {
-            e.stopPropagation();
-            ctx.onTag(tag);
-          }}
-        >
-          #{tag}
-        </button>
-      ))}
-      {t.remind !== null && <span>Reminder</span>}
-      {t.repeat && (
-        <span role="img" aria-label="Repeats" className="flex">
-          <Repeat />
+    <span className={`items-center gap-1.5 whitespace-nowrap font-mono text-[11.5px] text-muted md:ml-auto max-md:flex-wrap max-md:gap-1.5 ${className}`}>
+      {showDue && (
+        <span className={`meta-pill due ${late ? "late" : ""}`} title={late ? `Overdue: was due ${dueLabel(t.due!, ctx.today)}` : `Due ${dueLabel(t.due!, ctx.today)}`}>
+          <CalendarDays size={11} />
+          {late ? `Overdue · ${dueLabel(t.due!, ctx.today)}` : dueLabel(t.due!, ctx.today)}
         </span>
       )}
-      {list && <span>{list}</span>}
-      {showDue && <span className={late ? "late" : ""}>{dueLabel(t.due!, ctx.today)}</span>}
       {t.time && (
-        <span className="flex items-center gap-1.5 text-ink">
-          <Clock />
+        <span className="meta-pill time" title={`Scheduled for ${timeLabel(t.time)}`}>
+          <Clock size={11} />
           {timeLabel(t.time)}
         </span>
       )}
-      <PriorityBars level={t.priority} />
+      {t.priority > 0 && (
+        <span className="meta-pill priority" title={`Priority ${t.priority} of 3`}>
+          <PriorityBars level={t.priority} size={11} />P{t.priority}
+        </span>
+      )}
+      {t.remind !== null && (
+        <span className="meta-pill reminder" title={t.remind === 0 ? "Reminder at the due time" : `Reminder ${t.remind === 1440 ? "the day before" : `${t.remind} min before`}`}>
+          <Bell size={11} />
+          Reminder
+        </span>
+      )}
+      {t.repeat && (
+        <span className="meta-pill repeat" title={`Repeats ${repeatLabel(t.repeat, t.due)}`} aria-label="Repeats">
+          <Repeat size={11} />
+        </span>
+      )}
+      {t.estimate !== null && t.estimate > 0 && (
+        <span className="meta-pill estimate" title={`Estimate ${durationLabel(t.estimate)}`} aria-label={`Estimate ${durationLabel(t.estimate)}`}>
+          <Hourglass size={11} />
+          {durationLabel(t.estimate).replace(" min", "m")}
+        </span>
+      )}
+      {t.subtasks.length > 0 && (
+        <span className="meta-pill" title={`${subDone} of ${t.subtasks.length} subtasks done`}>
+          {subDone}/{t.subtasks.length}
+        </span>
+      )}
+      {t.files.length > 0 && (
+        <span className="meta-pill" title={t.files.length === 1 ? "1 attached file" : `${t.files.length} attached files`} aria-label={t.files.length === 1 ? "1 file" : `${t.files.length} files`}>
+          <Paperclip size={11} />
+          {t.files.length}
+        </span>
+      )}
+      {t.place && (
+        <span className="meta-pill" title={`Reminder at ${t.place.place.name}`}>
+          @ {t.place.place.name}
+        </span>
+      )}
+      {list && (
+        <span className="meta-pill" title={`List: ${list}`}>
+          <FolderSmall size={11} />
+          {list}
+        </span>
+      )}
+      {!ctx.hideTags &&
+        t.tags.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            className="meta-pill tag"
+            title={`Show everything tagged #${tag}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              ctx.onTag(tag);
+            }}
+          >
+            #{tag}
+          </button>
+        ))}
     </span>
   );
 }

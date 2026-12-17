@@ -3,7 +3,7 @@ import type { ColumnControls } from "./Columns";
 import { TaskDialog } from "./TaskDialog";
 import { repeatLabel } from "./when";
 import { dueLabel, durationLabel, timeLabel } from "./dates";
-import { Plus, Tick, PriorityBars } from "./pixels";
+import { Plus, Tick, PriorityBars, Bell, CalendarDays, Hourglass, Paperclip, Repeat } from "./pixels";
 import type { RowContext } from "./TaskRow";
 import type { Entry, Section, Task } from "./types";
 import { bySection, minutesLeft } from "./views";
@@ -50,6 +50,47 @@ export function Board({
   const selected = tasks.find((t) => t.id === menu);
   const [moving, setMoving] = useState<{ from: string; to: string } | null>(null);
   const action = "block min-h-11 w-full px-4 text-left text-sm hover:bg-paper";
+  const scroller = useRef<HTMLDivElement>(null);
+  const [nav, setNav] = useState({ left: false, right: false });
+  const [hint, setHint] = useState(() => {
+    try {
+      return localStorage.getItem("prefill-tasks-board-hint") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const dismissHint = () => {
+    setHint(false);
+    try {
+      localStorage.setItem("prefill-tasks-board-hint", "0");
+    } catch {
+      /* private mode */
+    }
+  };
+  const measureNav = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setNav((n) => (n.left === left && n.right === right ? n : { left, right }));
+  };
+  useEffect(() => {
+    measureNav();
+    const el = scroller.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measureNav);
+    ro.observe(el);
+    addEventListener("resize", measureNav);
+    return () => {
+      ro.disconnect();
+      removeEventListener("resize", measureNav);
+    };
+  }, [columns.length]);
+  const scrollBy = (dir: -1 | 1) => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(240, el.clientWidth * 0.7), behavior: "smooth" });
+  };
 
   const colName = (id: string | null) => (id === null ? "Tasks" : (sections.find((s) => s.id === id)?.name ?? ""));
 
@@ -148,14 +189,31 @@ export function Board({
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
-      <p role="status" className="font-mono text-[12px] text-muted max-md:px-4">
-        {drag?.over
-          ? `Moving to ${colName(drag.over.section)} · Esc to cancel`
-          : moving
-            ? `Move column to ${colName(moving.to)}`
-            : "Drag cards to move them or use ••• for options."}
-      </p>
-      <div className="-mx-10 flex scroll-px-10 max-lg:scroll-px-6 max-md:scroll-px-4 snap-x snap-mandatory items-start gap-4 overflow-x-auto px-10 pb-4 max-lg:-mx-6 max-lg:px-6 max-md:mx-0 max-md:gap-3 max-md:px-4">
+      <div className="flex min-h-8 flex-wrap items-center gap-2 max-md:px-4">
+        <p role="status" className="font-mono text-[12px] text-muted">
+          {drag?.over ? `Moving to ${colName(drag.over.section)} · Esc to cancel` : moving ? `Move column to ${colName(moving.to)}` : ""}
+        </p>
+        <div className="ml-auto flex items-center gap-1.5">
+          <span className="font-mono text-[11px] text-muted">
+            {columns.length} {columns.length === 1 ? "column" : "columns"}
+          </span>
+          <button type="button" className="board-scroll-btn" aria-label="Scroll columns left" title="Previous columns" disabled={!nav.left} onClick={() => scrollBy(-1)}>
+            ‹
+          </button>
+          <button type="button" className="board-scroll-btn" aria-label="Scroll columns right" title="More columns" disabled={!nav.right} onClick={() => scrollBy(1)}>
+            ›
+          </button>
+        </div>
+      </div>
+      {hint && (
+        <div className="board-hint mx-10 max-lg:mx-6 max-md:mx-4">
+          <span>Drag cards between columns, or use ••• for options. Columns are this list's sections.</span>
+          <button type="button" onClick={dismissHint}>
+            Got it
+          </button>
+        </div>
+      )}
+      <div ref={scroller} onScroll={measureNav} className="board-scroll -mx-10 flex scroll-px-10 max-lg:scroll-px-6 max-md:scroll-px-4 snap-x items-start gap-4 overflow-x-auto px-10 pb-4 max-lg:-mx-6 max-lg:px-6 max-md:mx-0 max-md:gap-3 max-md:px-4">
         {columns.map(({ section, tasks: columnTasks }) => {
           const id = section?.id ?? null;
           const over = drag?.over && drag.over.section === id ? drag.over.index : -1;
@@ -170,7 +228,7 @@ export function Board({
               data-target={moving?.to === id}
               data-col={id ?? ""}
               aria-label={colName(id)}
-              className="flex min-w-[240px] max-w-[320px] flex-1 basis-[260px] snap-start flex-col border border-ink data-[target=true]:outline-2 data-[target=true]:-outline-offset-4 bg-[color-mix(in_srgb,var(--color-ink)_3%,var(--color-paper))] max-md:min-w-[78vw] max-md:max-w-[78vw] max-md:basis-auto max-md:flex-none"
+              className="flex min-w-[208px] flex-1 basis-0 snap-start flex-col border border-ink data-[target=true]:outline-2 data-[target=true]:-outline-offset-4 bg-[color-mix(in_srgb,var(--color-ink)_3%,var(--color-paper))] max-md:min-w-[78vw] max-md:max-w-[78vw] max-md:basis-auto max-md:flex-none"
             >
               <div className="flex items-center border-b border-hair px-1 py-1">
                 {id && sections.length > 1 && (
@@ -357,7 +415,6 @@ export function Board({
           <Card task={dragging} ctx={ctx} lifted />
         </div>
       )}
-      <p className="font-mono text-[12px] text-muted max-md:px-4">Columns appear as sections in List view. Hold a card to drag on touch screens.</p>
     </div>
   );
 }
@@ -406,16 +463,52 @@ function Card({ task, ctx, lifted, ...rest }: { task: Entry<Task>; ctx: RowConte
         </span>
         <span className={`min-w-0 flex-1 break-words text-[14px] leading-[1.35] ${done ? "struck" : ""}`}>{t.title || "Untitled"}</span>
       </div>
-      {(t.priority || t.repeat || t.remind !== null || t.tags.length > 0 || t.due || t.subtasks.length > 0 || t.estimate) && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 pl-[26px] font-mono text-[11.5px] text-muted">
-          {t.priority > 0 && <PriorityBars level={t.priority} />}
-          {t.repeat && <span>↻ {repeatLabel(t.repeat, t.due)}</span>}
-          {t.time && <span>{timeLabel(t.time)}</span>}
-          {t.remind !== null && <span>Reminder</span>}
-          {!ctx.hideTags && t.tags.map((g) => <span key={g} className="tag-chip">{`#${g}`}</span>)}
-          {t.due && <span className={late ? "late" : ""}>{dueLabel(t.due, ctx.today)}</span>}
-          {t.subtasks.length > 0 && <span>{`${subDone}/${t.subtasks.length}`}</span>}
-          {t.estimate ? <span className="ml-auto">{durationLabel(t.estimate).replace(" min", "m")}</span> : null}
+      {(t.priority || t.repeat || t.remind !== null || t.tags.length > 0 || t.due || t.subtasks.length > 0 || t.estimate || t.files.length > 0) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[26px] font-mono text-[11px] text-muted">
+          {t.due && (
+            <span className={`meta-pill due ${late ? "late" : ""}`} title={`Due ${dueLabel(t.due, ctx.today)}`}>
+              <CalendarDays size={11} />
+              {late ? `Overdue · ${dueLabel(t.due, ctx.today)}` : dueLabel(t.due, ctx.today)}
+            </span>
+          )}
+          {t.time && (
+            <span className="meta-pill time" title="Scheduled time">
+              {timeLabel(t.time)}
+            </span>
+          )}
+          {t.priority > 0 && (
+            <span className="meta-pill priority" title={`Priority ${t.priority} of 3`}>
+              <PriorityBars level={t.priority} size={11} />P{t.priority}
+            </span>
+          )}
+          {t.remind !== null && (
+            <span className="meta-pill reminder" title="Has a reminder">
+              <Bell size={11} />
+            </span>
+          )}
+          {t.repeat && (
+            <span className="meta-pill repeat" title={`Repeats ${repeatLabel(t.repeat, t.due)}`}>
+              <Repeat size={11} />
+            </span>
+          )}
+          {t.estimate ? (
+            <span className="meta-pill estimate" title={`Estimate ${durationLabel(t.estimate)}`}>
+              <Hourglass size={11} />
+              {durationLabel(t.estimate).replace(" min", "m")}
+            </span>
+          ) : null}
+          {t.subtasks.length > 0 && (
+            <span className="meta-pill" title="Subtasks">
+              {`${subDone}/${t.subtasks.length}`}
+            </span>
+          )}
+          {t.files.length > 0 && (
+            <span className="meta-pill" title="Attached files">
+              <Paperclip size={11} />
+              {t.files.length}
+            </span>
+          )}
+          {!ctx.hideTags && t.tags.map((g) => <span key={g} className="meta-pill tag">{`#${g}`}</span>)}
         </div>
       )}
     </div>

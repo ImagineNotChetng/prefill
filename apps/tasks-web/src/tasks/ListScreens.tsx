@@ -1,5 +1,5 @@
 import type { ColumnControls } from "./Columns";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { longDate } from "./dates";
 import { Chevron, Down, Plus, Swatch } from "./pixels";
 import { TaskRow, type RowContext } from "./TaskRow";
@@ -9,17 +9,42 @@ import { durationLabel } from "./dates";
 import type { Section } from "./types";
 import { BlankArt, DoneArt, Empty, InboxArt, TodayArt } from "./Empty";
 
-/** The day meter: one square per task for today, filled as they get done. */
-export function Meter({ total, finished, small }: { total: number; finished: number; small?: boolean }) {
+/** The day meter: one square per task for today, filled as they get done. Click it to review completed tasks. */
+export function Meter({ total, finished, small, onReview }: { total: number; finished: number; small?: boolean; onReview?: () => void }) {
+  const [pulse, setPulse] = useState(0);
+  const prev = useRef(finished);
+  useEffect(() => {
+    if (finished > prev.current) {
+      setPulse(finished);
+      const t = setTimeout(() => setPulse(0), 280);
+      prev.current = finished;
+      return () => clearTimeout(t);
+    }
+    prev.current = finished;
+  }, [finished]);
   if (total === 0) return null;
   const shown = Math.min(total, 30);
   const filled = Math.round((finished / total) * shown);
   const size = small ? "size-2.5" : "size-4";
+  const segs = Array.from({ length: shown }, (_, i) => (
+    <span key={i} className={`meter-seg ${size} border border-ink ${i < filled ? "on" : "bg-card"} ${i === pulse - 1 ? "pop" : ""}`} />
+  ));
+  if (onReview) {
+    return (
+      <button
+        type="button"
+        onClick={onReview}
+        title="Review completed tasks"
+        aria-label={`${finished} of ${total} done today. Show completed tasks`}
+        className="flex min-h-8 flex-wrap justify-end gap-[3px] p-1 hover:bg-hair/60 max-md:justify-start"
+      >
+        {segs}
+      </button>
+    );
+  }
   return (
     <div role="img" aria-label={`${finished} of ${total} done today`} className="flex flex-wrap justify-end gap-[3px] max-md:justify-start">
-      {Array.from({ length: shown }, (_, i) => (
-        <span key={i} className={`${size} border border-ink ${i < filled ? "bg-ink" : "bg-card"}`} />
-      ))}
+      {segs}
     </div>
   );
 }
@@ -86,11 +111,45 @@ export function Heading({ title, sub, right, swatch }: { title: string; sub?: st
   );
 }
 
-export function TodayScreen({ v, ctx, day, onAdd, onMoveAll, onUpcoming }: { v: TodayView; ctx: RowContext; day: string; onAdd: () => void; onMoveAll: () => void; onUpcoming: () => void }) {
-  const open = v.due.filter((t) => t.data.done === null).length;
-  const done = v.due.length - open;
+export function TodayScreen({
+  v,
+  ctx,
+  day,
+  onAdd,
+  onMoveAll,
+  onUpcoming,
+  onPlan,
+  dayHours = 8,
+}: {
+  v: TodayView;
+  ctx: RowContext;
+  day: string;
+  onAdd: () => void;
+  onMoveAll: () => void;
+  onUpcoming: () => void;
+  /** Opens the Plan my day dialog. */
+  onPlan?: () => void;
+  /** How many hours the person plans to work in a day, for the workload warning. */
+  dayHours?: number;
+}) {
+  const [doneOpen, setDoneOpen] = useState(false);
+  const openOverdue = v.overdue.filter((t) => t.data.done === null);
+  const openDue = v.due.filter((t) => t.data.done === null);
+  const seen = new Set<string>();
+  const completed = [...v.due, ...v.overdue]
+    .filter((t) => t.data.done !== null)
+    .concat(v.doneEarlier)
+    .filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)))
+    .sort((a, b) => (b.data.done ?? 0) - (a.data.done ?? 0));
+  const open = openDue.length;
   const fresh = v.total === 0 && v.overdue.length === 0;
-  const allDone = v.total > 0 && v.overdue.length === 0 && open === 0;
+  const allDone = v.total > 0 && v.overdue.length === 0 && openDue.length === 0 && openOverdue.length === 0;
+  const planned = [...openOverdue, ...openDue].reduce((n, t) => n + (t.data.estimate ?? 0), 0);
+  const over = planned > dayHours * 60;
+  const reviewDone = () => {
+    setDoneOpen(true);
+    requestAnimationFrame(() => document.getElementById("today-completed")?.scrollIntoView({ block: "nearest" }));
+  };
   return (
     <>
       <Heading
@@ -98,24 +157,41 @@ export function TodayScreen({ v, ctx, day, onAdd, onMoveAll, onUpcoming }: { v: 
         sub={`${longDate(day)} · encrypted on this device`}
         right={
           v.total > 0 ? (
-            <div className="flex flex-col items-end gap-2 max-md:flex-row max-md:items-center max-md:gap-2.5">
-              <Meter total={v.total} finished={v.finished} />
+            <div className="flex flex-col items-end gap-2 max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-2.5">
+              <div className="flex items-center gap-2">
+                {onPlan && (
+                  <button type="button" className="nbtn h-8" onClick={onPlan}>
+                    Plan my day
+                  </button>
+                )}
+                <Meter total={v.total} finished={v.finished} onReview={reviewDone} />
+              </div>
               <span className="font-mono text-[12px] text-muted">{`${v.finished} of ${v.total} done today`}</span>
             </div>
           ) : undefined
         }
       />
-      {v.overdue.length > 0 && (
+      {planned > 0 && (
+        <p className={`-mt-4 font-mono text-[12px] max-md:-mt-2 max-md:px-4 ${over ? "text-ink" : "text-muted"}`} role={over ? "status" : undefined}>
+          {over ? `⚠ About ${durationLabel(planned)} of estimates planned — more than your ${dayHours}h day. ` : `About ${durationLabel(planned)} of estimates planned. `}
+          {onPlan && (
+            <button type="button" className="underline underline-offset-4" onClick={onPlan}>
+              Plan my day
+            </button>
+          )}
+        </p>
+      )}
+      {openOverdue.length > 0 && (
         <Group
           title="Overdue"
-          count={String(v.overdue.length)}
+          count={String(openOverdue.length)}
           action={
             <button type="button" onClick={onMoveAll} className="-my-1 inline-flex h-7 items-center px-0.5 font-mono text-[12px] font-normal text-ink underline underline-offset-4">
               Move all to today
             </button>
           }
         >
-          {v.overdue.map((t) => (
+          {openOverdue.map((t) => (
             <TaskRow key={t.id} task={t} ctx={ctx} />
           ))}
         </Group>
@@ -148,15 +224,32 @@ export function TodayScreen({ v, ctx, day, onAdd, onMoveAll, onUpcoming }: { v: 
           }
         />
       ) : (
-        <Group title="Due today" count={`${open} open${done ? ` · ${done} done` : ""}`}>
-          {v.due.map((t) => (
+        <Group title="Due today" count={`${open} open${openOverdue.length ? ` · ${openOverdue.length} overdue` : ""}`}>
+          {openDue.map((t) => (
             <TaskRow key={t.id} task={t} ctx={{ ...ctx, hideDue: true }} />
           ))}
           <AddRow label="Add a task for today" onClick={onAdd} />
-          {v.due.length === 0 && <p className="px-4 py-3 text-[14px] text-muted md:hidden">Nothing due today.</p>}
+          {openDue.length === 0 && <p className="px-4 py-3 text-[14px] text-muted md:hidden">Nothing due today.</p>}
         </Group>
       )}
-      <DoneToggle tasks={v.doneEarlier} ctx={ctx} label={`${v.doneEarlier.length} done earlier today`} />
+      {completed.length > 0 && (
+        <section id="today-completed" aria-label="Completed today">
+          <button type="button" aria-expanded={doneOpen} onClick={() => setDoneOpen((x) => !x)} className="today-done-toggle">
+            {doneOpen ? <Down /> : <Chevron />}
+            <span>Completed today</span>
+            <span className="today-done-count" aria-label={`${completed.length} completed`}>
+              {completed.length}
+            </span>
+          </button>
+          {doneOpen && (
+            <div className="task-card mt-2.5 max-md:-mx-4">
+              {completed.map((t) => (
+                <TaskRow key={t.id} task={t} ctx={ctx} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </>
   );
 }

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePhone } from "../device";
 import { Loading } from "../ui";
+import { modKey, modName } from "../platform";
+import { handOffTo } from "../cross";
 import { dayKey, setClock, setWeekStart, shortDate } from "./dates";
 import { Back, Collapse, Gear, Mark, Menu, Search } from "./pixels";
 import { QuickAdd, type QuickDefaults } from "./QuickAdd";
 import { AppMenu } from "../AppMenu";
 import { appPath, routePath } from "../base";
-import { Sidebar, SyncLine } from "./Sidebar";
+import { Sidebar } from "./Sidebar";
 import { useTasks, type Backend } from "./store";
 import type { RowContext } from "./TaskRow";
 import { LogbookScreen, UpcomingScreen } from "./Timeline";
@@ -24,6 +26,9 @@ import { Calendar } from "./Calendar";
 import { Heading } from "./ListScreens";
 import { PATTERNS, type Entry, type Priority, type ShowDone, type Task } from "./types";
 import { PlaceDialog } from "./Extras";
+import { PlanDay } from "./PlanDay";
+import { FocusMode } from "./Focus";
+import { WeeklyReview } from "./WeeklyReview";
 
 import { bySection, counts as countAll, inList, orderBetween, retag, logbook as logbookOf, sortLists, tagNames, today as todayOf, upcoming as upcomingOf, viewFromPath, viewPath, withTag, type View } from "./views";
 
@@ -94,6 +99,10 @@ export function TasksApp({
   const [deleted, setDeleted] = useState<Task | null>(null);
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [weekly, setWeekly] = useState(false);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const deletedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
@@ -430,6 +439,8 @@ export function TasksApp({
           onAdd={openQuick}
           onUpcoming={() => go({ kind: "upcoming" })}
           onMoveAll={() => todayView.overdue.forEach((t) => store.editTask(t.id, { due: day }))}
+          onPlan={() => setPlanning(true)}
+          dayHours={prefs.dayHours ?? 8}
         />
       );
       break;
@@ -572,6 +583,7 @@ export function TasksApp({
       files={backend.files}
       onPlace={() => setExtra({ id: openTask.id, kind: "place" })}
       onFocusDone={() => setDetailFocus(null)}
+      onFocusMode={() => setFocusId(openTask.id)}
     />
   );
   const extraTask = extra ? store.tasks.find((t) => t.id === extra.id) : undefined;
@@ -615,8 +627,11 @@ export function TasksApp({
   const sel = selected ? store.tasks.find((t) => t.id === selected) : undefined;
   const commands: Command[] = [
     { id: "new", label: "New task", keys: ["C"], run: openQuick },
+    { id: "plan", label: "Plan my day", run: () => setPlanning(true) },
+    { id: "weekly", label: "Weekly review", run: () => setWeekly(true) },
     ...(sel
       ? [
+          { id: "focus", label: "Focus on selected task", run: () => setFocusId(sel.id) },
           { id: "done", label: sel.data.done === null ? "Complete selected task" : "Reopen selected task", keys: ["X"], run: () => toggle(sel.id) },
           { id: "date", label: "Set date for selected task", keys: ["D"], run: () => setPicker({ id: sel.id, focus: "date" }) },
           { id: "tag", label: "Add tag to selected task", keys: ["T"], run: () => (setOpen(sel.id), setDetailFocus("tag")) },
@@ -634,7 +649,11 @@ export function TasksApp({
     { id: "calendar", label: "Go to Calendar", keys: ["G", "C"], run: () => go({ kind: "calendar" }) },
     { id: "list", label: "New list", run: () => go({ kind: "list", id: store.addList("New list") }) },
     ...(phone ? [] : [{ id: "sidebar", label: collapsed ? "Show sidebar" : "Hide sidebar", run: () => setCollapsed((c) => !c) }]),
-    { id: "settings", label: "Account & settings", keys: ["Ctrl", ","], run: onSettings },
+    { id: "go-journal", label: "Write today's journal (Journal)", run: () => void handOffTo("journal") },
+    { id: "go-notes", label: "Open Notes", run: () => void handOffTo("notes") },
+    { id: "go-drive", label: "Open Drive", run: () => void handOffTo("drive") },
+    { id: "go-home", label: "Open Prefill Home", run: () => void handOffTo("drive", "/drive/?home=1") },
+    { id: "settings", label: "Account & settings", keys: [modName, ","], run: onSettings },
     { id: "keys", label: "Keyboard shortcuts", keys: ["?"], run: () => setHelp(true) },
   ];
   const paletteEl = palette && (
@@ -658,6 +677,53 @@ export function TasksApp({
   const helpEl = help && <Shortcuts onClose={() => setHelp(false)} />;
 
   const quickAdd = quick && <QuickAdd defaults={quick} today={day} lists={lists} sentence={prefs.sentence} remindDefault={prefs.remindDefault} onAdd={(t) => store.addTask(t)} onClose={() => setQuick(null)} />;
+  const planEl = planning && (
+    <PlanDay
+      tasks={store.tasks}
+      lists={lists}
+      today={day}
+      dayHours={prefs.dayHours ?? 8}
+      onSchedule={(id, due, time) => store.editTask(id, { due, time })}
+      onDayHours={(dayHours) => store.setPrefs({ dayHours })}
+      onClose={() => setPlanning(false)}
+    />
+  );
+  const weeklyEl = weekly && (
+    <WeeklyReview
+      tasks={store.tasks}
+      today={day}
+      lists={lists}
+      onOpenTask={(id) => {
+        const t = store.tasks.find((x) => x.id === id);
+        setWeekly(false);
+        if (t) {
+          go(t.data.list ? { kind: "list", id: t.data.list } : { kind: "inbox" });
+          setSelected(t.id);
+          setOpen(t.id);
+        }
+      }}
+      onSendDraft={(text) => {
+        try {
+          localStorage.setItem("prefill-journal-draft", JSON.stringify({ day, body: text }));
+        } catch {
+          /* storage blocked: still open Journal */
+        }
+        void handOffTo("journal");
+      }}
+      onClose={() => setWeekly(false)}
+    />
+  );
+  const focusTask = focusId ? store.tasks.find((t) => t.id === focusId) : undefined;
+  const focusEl = focusTask && (
+    <FocusMode
+      key={focusTask.id}
+      task={focusTask}
+      today={day}
+      onEdit={(patch) => store.editTask(focusTask.id, patch)}
+      onToggle={() => toggle(focusTask.id)}
+      onClose={() => setFocusId(null)}
+    />
+  );
 
   if (phone && detail) {
     return (
@@ -671,7 +737,7 @@ export function TasksApp({
   }
 
   if (phone) {
-    const tab = view.kind === "list" || view.kind === "tag" ? "lists" : view.kind;
+    const tab = view.kind === "today" || view.kind === "upcoming" || view.kind === "calendar" ? view.kind : "more";
     return (
       <div className="flex h-dvh flex-col bg-paper">
         <header className="safe-top flex flex-none items-center gap-2.5 px-4 pb-1 pt-3">
@@ -693,23 +759,37 @@ export function TasksApp({
             <Search />
           </button>
         </header>
-        <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-4 pt-1">{body}</main>
-        <div className="flex-none px-4 pb-2.5 pt-1.5">
-          <button type="button" onClick={openQuick} className="hard-shadow flex min-h-12 w-full items-center gap-2.5 border border-ink bg-card px-3.5 text-[15px] text-muted">
-            <svg width="14" height="14" viewBox="0 0 7 7" shapeRendering="crispEdges" aria-hidden>
-              <path d="M3 0h1v7H3zM0 3h7v1H0z" fill="var(--color-ink)" />
-            </svg>
-            {view.kind === "list" && current ? `Add to ${current.data.name}` : "New task"}
-          </button>
-          <div className="mt-1.5">
-            <SyncLine save={store.save} />
-          </div>
-        </div>
-        <PhoneTabs tab={tab} go={go} />
+        <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-6 pt-1">{body}</main>
+        <PhoneTabs tab={tab} go={go} onAdd={openQuick} onMore={() => setMoreOpen(true)} />
+        {moreOpen && (
+          <PhoneMore
+            counts={c}
+            onClose={() => setMoreOpen(false)}
+            onGo={(v) => {
+              setMoreOpen(false);
+              go(v);
+            }}
+            onSettings={() => {
+              setMoreOpen(false);
+              onSettings();
+            }}
+            onWeekly={() => {
+              setMoreOpen(false);
+              setWeekly(true);
+            }}
+            onPlan={() => {
+              setMoreOpen(false);
+              setPlanning(true);
+            }}
+          />
+        )}
         {columns.overlay}
         {quickAdd}
         {datePicker}
         {extraEl}
+        {planEl}
+        {weeklyEl}
+        {focusEl}
         {paletteEl}
         {toast}
       </div>
@@ -729,8 +809,13 @@ export function TasksApp({
           <span className="text-[14px] font-semibold">{title}</span>
           <span className="font-mono text-[12px] text-muted">{shortDate(day)}</span>
           <div className="ml-auto flex flex-wrap gap-2.5">
+            {view.kind === "logbook" && (
+              <button type="button" className="nbtn" onClick={() => setWeekly(true)}>
+                Weekly review
+              </button>
+            )}
             <button type="button" className="nbtn" onClick={() => setPalette(true)}>
-              Search <span className="kbd">Ctrl K</span>
+              Search <span className="kbd">{modKey} K</span>
             </button>
             <button type="button" className="nbtn solid" onClick={openQuick}>
               New task <span className="kbd">C</span>
@@ -745,7 +830,10 @@ export function TasksApp({
       {columns.overlay}
       {quickAdd}
       {datePicker}
-        {extraEl}
+      {extraEl}
+      {planEl}
+      {weeklyEl}
+      {focusEl}
       {paletteEl}
       {helpEl}
       {toast}
@@ -753,33 +841,92 @@ export function TasksApp({
   );
 }
 
-function PhoneTabs({ tab, go }: { tab: string; go: (v: View) => void }) {
-  const tabs = [
-    { id: "inbox", label: "Inbox", icon: "h-3 w-4 border-2 border-current" },
-    { id: "today", label: "Today", icon: "size-4 border-2 border-current" },
-    { id: "upcoming", label: "Upcoming", icon: "size-4 border-2 border-current [background:radial-gradient(currentColor_.8px,transparent_1px)_0_0/4px_4px]" },
-    { id: "calendar", label: "Calendar", icon: "size-4 border-2 border-current [background:linear-gradient(currentColor,currentColor)_1px_3px/4px_1px_no-repeat,linear-gradient(currentColor,currentColor)_1px_1px/1px_7px_no-repeat,linear-gradient(currentColor,currentColor)_6px_6px/1px_2px_no-repeat]" },
-    { id: "logbook", label: "Logbook", icon: "size-4 border-2 border-current [background:linear-gradient(currentColor,currentColor)_2px_3px/6px_1px_no-repeat,linear-gradient(currentColor,currentColor)_2px_6px/6px_1px_no-repeat]" },
-    { id: "lists", label: "Lists", icon: "size-4 border-2 border-t-[5px] border-current" },
-  ] as const;
+function PhoneTabs({ tab, go, onAdd, onMore }: { tab: string; go: (v: View) => void; onAdd: () => void; onMore: () => void }) {
+  const item = "flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 font-mono text-[10.5px]";
   return (
-    <nav aria-label="Views" className="safe-bottom flex flex-none border-t border-hair bg-side">
-      {tabs.map((t) => {
-        const on = t.id === tab;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            aria-current={on ? "page" : undefined}
-            onClick={() => go({ kind: t.id })}
-            className={`flex min-h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 font-mono text-[10.5px] ${on ? "font-semibold text-ink shadow-[inset_0_3px_0_var(--color-ink)]" : "text-muted"}`}
-          >
-            <span aria-hidden className={`${t.icon} ${on ? "bg-ink" : ""}`} />
-            {t.label}
-          </button>
-        );
-      })}
+    <nav aria-label="Views" className="safe-bottom relative flex flex-none items-stretch border-t border-hair bg-side">
+      <button type="button" aria-current={tab === "today" ? "page" : undefined} onClick={() => go({ kind: "today" })} className={`${item} ${tab === "today" ? "font-semibold text-ink shadow-[inset_0_3px_0_var(--brand)]" : "text-muted"}`}>
+        <span aria-hidden className={`size-4 border-2 border-current ${tab === "today" ? "bg-ink" : ""}`} />
+        Today
+      </button>
+      <button type="button" aria-current={tab === "upcoming" ? "page" : undefined} onClick={() => go({ kind: "upcoming" })} className={`${item} ${tab === "upcoming" ? "font-semibold text-ink shadow-[inset_0_3px_0_var(--brand)]" : "text-muted"}`}>
+        <span aria-hidden className={`size-4 border-2 border-current [background:radial-gradient(currentColor_.8px,transparent_1px)_0_0/4px_4px] ${tab === "upcoming" ? "!bg-ink" : ""}`} />
+        Upcoming
+      </button>
+      <span className="phone-tab-add">
+        <button type="button" onClick={onAdd} aria-label="New task" title="New task">
+          <svg width="20" height="20" viewBox="0 0 10 10" shapeRendering="crispEdges" aria-hidden>
+            <path d="M4 1h2v8H4zM1 4h8v2H1z" fill="currentColor" />
+          </svg>
+        </button>
+      </span>
+      <button type="button" aria-current={tab === "calendar" ? "page" : undefined} onClick={() => go({ kind: "calendar" })} className={`${item} ${tab === "calendar" ? "font-semibold text-ink shadow-[inset_0_3px_0_var(--brand)]" : "text-muted"}`}>
+        <span aria-hidden className={`size-4 border-2 border-current [background:linear-gradient(currentColor,currentColor)_1px_3px/4px_1px_no-repeat,linear-gradient(currentColor,currentColor)_1px_1px/1px_7px_no-repeat,linear-gradient(currentColor,currentColor)_6px_6px/1px_2px_no-repeat] ${tab === "calendar" ? "bg-ink" : ""}`} />
+        Calendar
+      </button>
+      <button type="button" aria-current={tab === "more" ? "page" : undefined} aria-expanded={tab === "more"} onClick={onMore} className={`${item} ${tab === "more" ? "font-semibold text-ink shadow-[inset_0_3px_0_var(--brand)]" : "text-muted"}`}>
+        <span aria-hidden className="flex size-4 flex-col items-center justify-center gap-[3px]">
+          <i className={`block h-[2.5px] w-4 ${tab === "more" ? "bg-ink" : "bg-current"}`} />
+          <i className={`block h-[2.5px] w-4 ${tab === "more" ? "bg-ink" : "bg-current"}`} />
+          <i className={`block h-[2.5px] w-4 ${tab === "more" ? "bg-ink" : "bg-current"}`} />
+        </span>
+        More
+      </button>
     </nav>
+  );
+}
+
+/** The phone's More sheet: the less frequent places, planning and settings. */
+function PhoneMore({
+  counts,
+  onClose,
+  onGo,
+  onSettings,
+  onWeekly,
+  onPlan,
+}: {
+  counts: ReturnType<typeof countAll>;
+  onClose: () => void;
+  onGo: (v: View) => void;
+  onSettings: () => void;
+  onWeekly: () => void;
+  onPlan: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const row = "flex min-h-12 w-full items-center gap-3 border-b border-hair px-4 text-left text-[15px] last:border-b-0 hover:bg-paper";
+  return (
+    <div className="phone-more-sheet" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div>
+        <div className="flex items-center justify-between border-b border-hair px-4 py-2.5">
+          <strong className="text-[15px]">More</strong>
+          <button type="button" aria-label="Close" onClick={onClose} className="size-10 text-xl">
+            ×
+          </button>
+        </div>
+        <button type="button" className={row} onClick={() => onGo({ kind: "inbox" })}>
+          Inbox <span className="ml-auto font-mono text-[12px] text-muted">{counts.inbox}</span>
+        </button>
+        <button type="button" className={row} onClick={() => onGo({ kind: "logbook" })}>
+          Logbook
+        </button>
+        <button type="button" className={row} onClick={() => onGo({ kind: "lists" })}>
+          Lists &amp; tags
+        </button>
+        <button type="button" className={row} onClick={onPlan}>
+          Plan my day
+        </button>
+        <button type="button" className={row} onClick={onWeekly}>
+          Weekly review
+        </button>
+        <button type="button" className={row} onClick={onSettings}>
+          Account &amp; settings
+        </button>
+      </div>
+    </div>
   );
 }
 
