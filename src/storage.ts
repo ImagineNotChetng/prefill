@@ -23,6 +23,12 @@ export type Data = {
   data?: string;
   size?: number;
   ext?: boolean;
+  /** Folder personality: a product pixel icon and a colour. */
+  icon?: string;
+  color?: string;
+  /** Docs: chosen document style (editorial, academic, business, minimal, typewriter, letter) and optional word goal. */
+  docStyle?: string;
+  goal?: number;
 };
 export type Link = { id: string; app: Source | "docs" | "sheets"; name: string };
 export type Item = { id: string; version: number; source: Source; data: Data };
@@ -104,6 +110,24 @@ export async function catalog(source: Source) {
   for (const id of excluded) legacy.delete(id);
   return { items: [...items, ...legacy.values()], refs, names, since };
 }
+/** Every decrypted record of one source, for the Home dashboard and cross-app lookups. */
+export async function readAll(source: Source): Promise<{ id: string; version: number; data: Record<string, unknown> }[]> {
+  const out: { id: string; version: number; data: Record<string, unknown> }[] = [];
+  let since = 0;
+  for (;;) {
+    const page = await request<{ records: RemoteRecord[]; next: number; more: boolean }>(source, "records?since=" + since + "&limit=100");
+    const live = page.records.filter((r) => !r.deleted);
+    const opened = await vault.openRecords(live);
+    live.forEach((r, i) => {
+      const d = opened[i];
+      if (d && typeof d === "object" && !("fromDrive" in (d as object))) out.push({ id: r.id, version: r.version, data: d as Record<string, unknown> });
+    });
+    since = page.next;
+    if (!page.more) break;
+  }
+  return out;
+}
+
 export function checkUpdates(source: Source, since: number) {
   return request<{ records: RemoteRecord[] }>(source, "records?since=" + since + "&limit=1").then(
     (page) => page.records.length > 0,
