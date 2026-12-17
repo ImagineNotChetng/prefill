@@ -78,21 +78,24 @@ export const AttachmentBlock = Node.create({
 
 // ── a live spreadsheet table embedded in a document: ::sheet[id]
 
-function SheetEmbedView({ node, deleteNode }: NodeViewProps) {
+function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
   const items = useContext(ItemsContext);
   const id = String(node.attrs.id ?? "");
   const item = items.find((i) => i.id === id);
   const preview = useSheetPreview(item?.data, item?.version, 7, 7);
+  const live = editor.isEditable;
   return (
     <NodeViewWrapper className="doc-sheet-embed" data-sheet-embed={id}>
       <figure contentEditable={false}>
         <figcaption>
           <AppGlyph id="sheets" size={14} />
-          <span className="min-w-0 flex-1 truncate font-medium">{item ? item.data.name : "Spreadsheet unavailable"}</span>
+          <span className="min-w-0 flex-1 truncate font-medium">{item ? item.data.name : live ? "Spreadsheet unavailable" : "Live spreadsheet table"}</span>
           <span className="font-mono text-[10.5px] text-muted">Live table</span>
-          <button type="button" className="doc-embed-btn" onMouseDown={(e) => e.stopPropagation()} onClick={deleteNode} aria-label="Remove live table">
-            Remove
-          </button>
+          {live && (
+            <button type="button" className="doc-embed-btn" onMouseDown={(e) => e.stopPropagation()} onClick={deleteNode} aria-label="Remove live table">
+              Remove
+            </button>
+          )}
         </figcaption>
         {preview && item && !item.data.driveTrash ? (
           <div className="doc-sheet-embed-body">
@@ -102,7 +105,9 @@ function SheetEmbedView({ node, deleteNode }: NodeViewProps) {
             </p>
           </div>
         ) : (
-          <p className="preview-note p-3">{item ? "Opening spreadsheet preview…" : "This spreadsheet was removed or isn't in this account."}</p>
+          <p className="preview-note p-3">
+            {item ? "Opening spreadsheet preview…" : live ? "This spreadsheet was removed or isn't in this account." : "View-only snapshots don't include live spreadsheet tables yet. Open the original document to see it."}
+          </p>
         )}
       </figure>
     </NodeViewWrapper>
