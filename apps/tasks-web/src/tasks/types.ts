@@ -95,6 +95,12 @@ export type Prefs = {
   places: Place[];
   /** How many hours a normal working day holds, for the workload warning. */
   dayHours: number;
+  /** Plan my day: working window, lunch break and short breaks between tasks. */
+  workStart: string;
+  workEnd: string;
+  lunch: string | null;
+  lunchMin: number;
+  breakMin: number;
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -111,6 +117,11 @@ export const DEFAULT_PREFS: Prefs = {
   sentence: true,
   places: [],
   dayHours: 8,
+  workStart: "09:00",
+  workEnd: "17:30",
+  lunch: "12:30",
+  lunchMin: 30,
+  breakMin: 10,
 };
 
 export type Content = Task | List | Prefs;

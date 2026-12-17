@@ -100,7 +100,7 @@ function Meta({ task, ctx, list, late, subDone, justDone, className }: { task: E
         </span>
       )}
       {t.priority > 0 && (
-        <span className="meta-pill priority" title={`Priority ${t.priority} of 3`}>
+        <span className="meta-pill priority" data-level={t.priority} title={`Priority ${t.priority} of 3`}>
           <PriorityBars level={t.priority} size={11} />P{t.priority}
         </span>
       )}

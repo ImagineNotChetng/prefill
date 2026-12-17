@@ -487,3 +487,46 @@ html[data-accent="mono"] .phone-tab-add button { background: var(--color-ink); c
 .plan-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--color-hair); }
 .weekly-card { border: 1px solid var(--color-ink); background: var(--color-card); box-shadow: 3px 3px 0 var(--color-ink); }
 html[data-theme] body, html[data-theme] .bg-paper, html[data-theme] .bg-side, html[data-theme] nav, html[data-theme] footer { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
+
+
+/* quieter row metadata: boxes only where they carry weight (overdue, high priority, reminders) */
+.meta-pill { border-color: transparent; background: transparent; padding: 0 2px; color: var(--color-muted); }
+.meta-pill.due { border-color: transparent; color: var(--color-muted); }
+.meta-pill.due.late { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); padding: 0 6px; font-weight: 600; }
+.meta-pill.time { border-color: transparent; color: var(--color-ink); font-weight: 500; }
+.meta-pill.priority { border-color: transparent; color: var(--color-muted); }
+.meta-pill.priority[data-level="1"] { color: var(--color-ink); font-weight: 600; }
+.meta-pill.priority[data-level="2"] { color: var(--color-ink); }
+.meta-pill.reminder { border: 1px dashed var(--color-ink); color: var(--color-ink); padding: 0 6px; }
+.meta-pill.estimate { background: transparent; border-color: transparent; color: var(--color-muted); }
+.meta-pill.repeat { border-color: transparent; }
+.meta-pill.tag { border-color: transparent; background: color-mix(in srgb, var(--color-hair) 55%, var(--color-paper)); color: var(--color-muted); padding: 0 5px; }
+.meta-pill.tag:hover { background: var(--color-ink); color: var(--color-paper); }
+
+/* Plan my day: working window, breaks and timeline preview */
+.plan-prefs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; }
+.plan-prefs label { display: flex; flex-direction: column; gap: 3px; font: 10px var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-muted); }
+.plan-prefs select { height: 36px; border: 1px solid var(--color-hair); background: var(--color-card); padding: 0 6px; font: 13px var(--font-sans); color: var(--color-ink); }
+.plan-total { flex-basis: 100%; font: 11.5px var(--font-mono); color: var(--color-muted); }
+.plan-preview { border: 1px solid var(--color-hair); background: var(--color-card); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.plan-preview-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.plan-track { position: relative; height: 34px; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), var(--color-hair) calc(12.5% - 1px) 12.5%); border: 1px solid var(--color-hair); }
+.plan-block { position: absolute; top: 4px; bottom: 4px; overflow: hidden; }
+.plan-lunch { background: repeating-linear-gradient(45deg, transparent 0 3px, color-mix(in srgb, var(--color-ink) 22%, transparent) 3px 4px); border: 1px dashed var(--color-muted); }
+.plan-appt { background: color-mix(in srgb, var(--color-ink) 12%, var(--color-paper)); border: 1px solid var(--color-muted); }
+.plan-task { background: var(--brand); border: 1px solid var(--color-ink); }
+.plan-task i { display: block; padding: 0 4px; font: 10px/24px var(--font-mono); font-style: normal; color: var(--brand-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-accent="mono"] .plan-task { background: var(--color-ink); }
+html[data-accent="mono"] .plan-task i { color: var(--color-paper); }
+.plan-ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--color-muted); }
+.plan-later { border-top: 1px dashed var(--color-hair); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.plan-later ul { display: flex; flex-direction: column; gap: 2px; }
+.plan-later li { display: flex; gap: 8px; font-size: 12.5px; min-width: 0; }
+.plan-warn { border-left: 2px solid var(--color-ink); padding-left: 8px; font-size: 13px; line-height: 1.45; }
+.plan-slot { flex: none; border: 1px solid var(--color-hair); background: var(--color-paper); padding: 1px 6px; font: 11.5px var(--font-mono); white-space: nowrap; }
+.plan-slot-later { border-style: dashed; border-color: var(--color-ink); }
+.plan-list { background: var(--color-card); }
+@media (max-width: 767px) {
+  .plan-task i { display: none; }
+  .plan-slot { font-size: 10.5px; padding: 1px 4px; }
+}

@@ -173,12 +173,7 @@ export function TodayScreen({
       />
       {planned > 0 && (
         <p className={`-mt-4 font-mono text-[12px] max-md:-mt-2 max-md:px-4 ${over ? "text-ink" : "text-muted"}`} role={over ? "status" : undefined}>
-          {over ? `⚠ About ${durationLabel(planned)} of estimates planned — more than your ${dayHours}h day. ` : `About ${durationLabel(planned)} of estimates planned. `}
-          {onPlan && (
-            <button type="button" className="underline underline-offset-4" onClick={onPlan}>
-              Plan my day
-            </button>
-          )}
+          {over ? `⚠ About ${durationLabel(planned)} of estimates planned — more than your ${dayHours}h day.` : `About ${durationLabel(planned)} of estimates planned.`}
         </p>
       )}
       {openOverdue.length > 0 && (

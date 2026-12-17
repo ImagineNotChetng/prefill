@@ -683,9 +683,9 @@ export function TasksApp({
       tasks={store.tasks}
       lists={lists}
       today={day}
-      dayHours={prefs.dayHours ?? 8}
+      prefs={prefs}
       onSchedule={(id, due, time) => store.editTask(id, { due, time })}
-      onDayHours={(dayHours) => store.setPrefs({ dayHours })}
+      onPrefs={(patch) => store.setPrefs(patch)}
       onClose={() => setPlanning(false)}
     />
   );

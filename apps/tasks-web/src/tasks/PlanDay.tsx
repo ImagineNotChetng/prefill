@@ -1,34 +1,38 @@
 import { useMemo, useState } from "react";
 import { TaskDialog } from "./TaskDialog";
-import { dueLabel, durationLabel, timeLabel } from "./dates";
-import type { Entry, List, Task } from "./types";
+import { addDays, dueLabel, durationLabel, timeLabel } from "./dates";
+import { parseHM, planDay, toHM, type PlanPrefs } from "./plan";
+import type { Entry, List, Prefs, Task } from "./types";
 
-const toMin = (hhmm: string) => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
-const toTime = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-const STARTS = Array.from({ length: 30 }, (_, i) => toTime(6 * 60 + i * 30));
+const HALF_HOURS = (from: number, to: number) => Array.from({ length: (to - from) / 30 + 1 }, (_, i) => toHM(from + i * 30));
+const STARTS = HALF_HOURS(6 * 60, 22 * 60);
+const ENDS = HALF_HOURS(12 * 60, 23 * 60 + 30);
+const LUNCH_TIMES = HALF_HOURS(11 * 60, 15 * 60);
+const LUNCH_MINUTES = [15, 20, 30, 45, 60];
+const BREAK_MINUTES = [0, 5, 10, 15, 20];
+
+const roundUp30 = (min: number) => Math.ceil(min / 30) * 30;
 
 /**
- * Plan my day: pick tasks and give them times from a start hour using their estimates.
- * Shows a workload warning when the chosen tasks need more time than the day has.
+ * Plan my day: pick tasks and lay them out inside the working day.
+ * Fixed appointments and lunch block time, the working window keeps work inside the day, and
+ * anything that does not fit rolls over to tomorrow instead of being scheduled late at night.
  */
 export function PlanDay({
   tasks,
   lists,
   today,
-  dayHours,
+  prefs,
   onSchedule,
-  onDayHours,
+  onPrefs,
   onClose,
 }: {
   tasks: Entry<Task>[];
   lists: Entry<List>[];
   today: string;
-  dayHours: number;
+  prefs: Prefs;
   onSchedule: (id: string, due: string, time: string) => void;
-  onDayHours: (hours: number) => void;
+  onPrefs: (patch: Partial<Prefs>) => void;
   onClose: () => void;
 }) {
   const listName = (id: string) => (id ? (lists.find((l) => l.id === id)?.data.name ?? "List") : "Inbox");
@@ -48,30 +52,59 @@ export function PlanDay({
     [tasks, today],
   );
   const [picked, setPicked] = useState<Set<string>>(() => new Set(candidates.filter((t) => t.data.due !== null).map((t) => t.id)));
-  const [start, setStart] = useState(() => {
-    const now = new Date();
-    const next = Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
-    const first = Math.max(6 * 60, Math.min(20 * 60, next));
-    return toTime(first);
-  });
-  const [hours, setHours] = useState(dayHours);
+  const [plan, setPlan] = useState<PlanPrefs>(() => ({
+    workStart: prefs.workStart ?? "09:00",
+    workEnd: prefs.workEnd ?? "17:30",
+    lunch: prefs.lunch === undefined ? "12:30" : prefs.lunch,
+    lunchMin: prefs.lunchMin ?? 30,
+    breakMin: prefs.breakMin ?? 10,
+  }));
+  const updatePlan = (patch: Partial<PlanPrefs>) => {
+    const next = { ...plan, ...patch };
+    setPlan(next);
+    onPrefs(patch as Partial<Prefs>);
+  };
 
-  const startMin = toMin(start);
-  const available = Math.round(hours * 60);
-  const plan = useMemo(() => {
-    let cursor = startMin;
-    const out = new Map<string, { start: number; end: number }>();
-    let total = 0;
-    for (const t of candidates) {
-      if (!picked.has(t.id)) continue;
-      const len = Math.max(15, t.data.estimate ?? 30);
-      out.set(t.id, { start: cursor, end: cursor + len });
-      cursor += len;
-      total += len;
-    }
-    return { out, total };
-  }, [candidates, picked, startMin]);
-  const over = plan.total > available;
+  const ws = parseHM(plan.workStart) ?? 9 * 60;
+  let we = parseHM(plan.workEnd) ?? 17 * 60 + 30;
+  if (we <= ws) we += 24 * 60;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  // After the working day is over, plan the next one rather than placing work in the past.
+  const dayOver = nowMin >= Math.min(we, 24 * 60);
+  const baseDay = dayOver ? addDays(today, 1) : today;
+  const startMin = !dayOver && nowMin > ws ? Math.min(roundUp30(nowMin), Math.max(ws, we - 30)) : ws;
+
+  // Tasks already given a time today are fixed appointments; they block the day and stay put.
+  const fixedToday = dayOver
+    ? []
+    : tasks.filter((t) => t.data.done === null && t.data.due === today && t.data.time).map((t) => ({ start: parseHM(t.data.time) ?? 0, end: (parseHM(t.data.time) ?? 0) + Math.max(15, t.data.estimate ?? 30) }));
+  const pickedInputs = candidates
+    .filter((t) => picked.has(t.id))
+    .map((t) => ({ id: t.id, estimate: t.data.estimate, time: dayOver ? null : t.data.time }));
+  const result = useMemo(() => planDay(baseDay, pickedInputs, fixedToday, plan, startMin), [baseDay, pickedInputs, fixedToday, plan, startMin]);
+  const slotOf = new Map(result.slots.map((s) => [s.id, s]));
+  const titleOf = (id: string) => tasks.find((t) => t.id === id)?.data.title || "Untitled";
+
+  const todaySlots = result.slots.filter((s) => s.day === baseDay);
+  const overflowSlots = result.slots.filter((s) => s.day !== baseDay);
+  const overflowDays = [...new Set(overflowSlots.map((s) => s.day))].sort();
+  // Labels are always relative to the real today, so "Tomorrow" never turns into the day after.
+  const overflowLabel = overflowDays.length ? dueLabel(overflowDays[0], today) : "";
+  const totalPlanned = pickedInputs.reduce((n, t) => n + Math.max(15, t.estimate ?? 30), 0);
+  const lunchBlock = (() => {
+    const start = parseHM(plan.lunch);
+    const min = Math.max(0, plan.lunchMin ?? 0);
+    if (start === null || min <= 0) return null;
+    const windowEnd = Math.min(we, 24 * 60);
+    if (start < ws || start >= windowEnd) return null;
+    return { start, end: Math.min(start + min, windowEnd) };
+  })();
+  const windowEnd = Math.min(we, 24 * 60);
+  const span = Math.max(1, windowEnd - ws);
+  const pct = (min: number) => `${Math.max(0, Math.min(100, ((min - ws) / span) * 100))}%`;
+  const widthPct = (from: number, to: number) => `${Math.max(0.8, Math.min(100, ((to - from) / span) * 100))}%`;
+
   const toggle = (id: string) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -80,14 +113,13 @@ export function PlanDay({
       return n;
     });
   const apply = () => {
-    if (!picked.size || over) return;
-    for (const [id, slot] of plan.out) onSchedule(id, today, toTime(slot.start));
-    if (hours !== dayHours) onDayHours(hours);
+    if (!picked.size || result.unplaced.length) return;
+    for (const slot of result.slots) onSchedule(slot.id, slot.day, toHM(slot.start));
     onClose();
   };
 
   return (
-    <TaskDialog label="Plan my day" width="max-w-[560px]" onClose={onClose}>
+    <TaskDialog label="Plan my day" width="max-w-[640px]" onClose={onClose}>
       <div className="flex items-center justify-between border-b border-hair px-4 py-2.5">
         <strong className="text-[15px]">Plan my day</strong>
         <button type="button" aria-label="Close" onClick={onClose} className="size-9 text-xl">
@@ -96,12 +128,12 @@ export function PlanDay({
       </div>
       <div className="flex flex-col gap-3 px-4 py-4">
         <p className="text-[13.5px] leading-[1.5] text-muted">
-          Pick the tasks you want to do today. They are placed one after another from the start time, using their estimates (30 minutes when a task has none).
+          Pick the tasks you want to do. They are laid out around fixed appointments and lunch, inside your working hours, using their estimates (30 minutes when a task has none).
         </p>
-        <div className="flex flex-wrap gap-3">
-          <label className="flex items-center gap-2 text-[13.5px]">
+        <div className="plan-prefs">
+          <label>
             Start
-            <select className="h-10 border border-hair bg-card px-2 text-sm" value={start} onChange={(e) => setStart(e.target.value)}>
+            <select aria-label="Working day starts" value={plan.workStart} onChange={(e) => updatePlan({ workStart: e.target.value })}>
               {STARTS.map((s) => (
                 <option key={s} value={s}>
                   {timeLabel(s)}
@@ -109,30 +141,121 @@ export function PlanDay({
               ))}
             </select>
           </label>
-          <label className="flex items-center gap-2 text-[13.5px]">
-            Day length
-            <select className="h-10 border border-hair bg-card px-2 text-sm" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-              {[2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map((h) => (
-                <option key={h} value={h}>
-                  {h}h
+          <label>
+            Finish by
+            <select aria-label="Working day finishes" value={plan.workEnd} onChange={(e) => updatePlan({ workEnd: e.target.value })}>
+              {ENDS.map((s) => (
+                <option key={s} value={s}>
+                  {timeLabel(s)}
                 </option>
               ))}
             </select>
           </label>
-          <span className="ml-auto self-center font-mono text-[12px] text-muted">
-            {durationLabel(plan.total)} of {durationLabel(available)}
+          <label>
+            Lunch
+            <select aria-label="Lunch time" value={plan.lunch ?? "none"} onChange={(e) => updatePlan({ lunch: e.target.value === "none" ? null : e.target.value })}>
+              <option value="none">No lunch break</option>
+              {LUNCH_TIMES.map((s) => (
+                <option key={s} value={s}>
+                  {timeLabel(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            for
+            <select aria-label="Lunch length" value={plan.lunchMin} disabled={plan.lunch === null} onChange={(e) => updatePlan({ lunchMin: Number(e.target.value) })}>
+              {LUNCH_MINUTES.map((m) => (
+                <option key={m} value={m}>
+                  {m} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Break
+            <select aria-label="Break between tasks" value={plan.breakMin} onChange={(e) => updatePlan({ breakMin: Number(e.target.value) })}>
+              {BREAK_MINUTES.map((m) => (
+                <option key={m} value={m}>
+                  {m ? `${m} min` : "None"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="plan-total">
+            {dayOver ? `Working day over · planning ${dueLabel(baseDay, today)}` : `${durationLabel(totalPlanned)} selected · ${timeLabel(toHM(ws))}–${timeLabel(toHM(windowEnd))}`}
           </span>
         </div>
-        {over && (
-          <p role="alert" className="border-l-2 border-ink pl-2 text-[13px] leading-[1.45]">
-            Workload warning: these tasks need {durationLabel(plan.total)}, but only {durationLabel(available)} is available. Deselect a task or make the day longer.
+
+        {picked.size > 0 && (
+          <div className="plan-preview">
+            <div className="plan-preview-head">
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">Preview · {dueLabel(baseDay, today)}</span>
+              <span className="font-mono text-[11px] text-muted">
+                {durationLabel(totalPlanned - result.overflowMinutes)} on {dueLabel(baseDay, today).toLowerCase() === "today" ? "today" : dueLabel(baseDay, today)}
+                {result.overflowMinutes > 0 ? ` · ${durationLabel(result.overflowMinutes)} → ${overflowLabel}` : ""}
+              </span>
+            </div>
+            <div className="plan-timeline" role="img" aria-label={`Timeline from ${timeLabel(toHM(ws))} to ${timeLabel(toHM(windowEnd))}`}>
+              <div className="plan-track">
+                {lunchBlock && <span className="plan-block plan-lunch" style={{ left: pct(lunchBlock.start), width: widthPct(lunchBlock.start, lunchBlock.end) }} title={`Lunch ${timeLabel(toHM(lunchBlock.start))}–${timeLabel(toHM(lunchBlock.end))}`} />}
+                {fixedToday.map((b, i) => (
+                  <span key={`f${i}`} className="plan-block plan-appt" style={{ left: pct(b.start), width: widthPct(b.start, b.end) }} title={`Fixed appointment ${timeLabel(toHM(b.start))}–${timeLabel(toHM(b.end))}`} />
+                ))}
+                {todaySlots.map((s) => (
+                  <span
+                    key={s.id}
+                    className={`plan-block plan-task${s.fixed ? " plan-appt" : ""}`}
+                    style={{ left: pct(s.start), width: widthPct(s.start, s.end) }}
+                    title={`${timeLabel(toHM(s.start))}–${timeLabel(toHM(s.end))} · ${titleOf(s.id)}`}
+                  >
+                    <i>{titleOf(s.id)}</i>
+                  </span>
+                ))}
+              </div>
+              <div className="plan-ticks font-mono">
+                <span>{timeLabel(toHM(ws))}</span>
+                <span>{timeLabel(toHM(ws + Math.round(span / 2)))}</span>
+                <span>{timeLabel(toHM(windowEnd))}</span>
+              </div>
+            </div>
+            {overflowSlots.length > 0 && (
+              <div className="plan-later">
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">Rolls over</span>
+                <ul>
+                  {overflowSlots.map((s) => (
+                    <li key={s.id}>
+                      <b className="font-mono">{dueLabel(s.day, today)} {timeLabel(toHM(s.start))}–{timeLabel(toHM(s.end))}</b>
+                      <span className="truncate">{titleOf(s.id)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        {result.pastMidnight && (
+          <p role="alert" className="plan-warn">
+            This working window runs past midnight. Tasks that do not fit before 00:00 roll over to the next day instead of being scheduled after midnight.
           </p>
         )}
-        <ul className="border border-hair">
+        {result.overflowMinutes > 0 && (
+          <p role="status" className="plan-warn">
+            Not everything fits before {timeLabel(toHM(windowEnd))}: {overflowSlots.length} {overflowSlots.length === 1 ? "task" : "tasks"} ({durationLabel(result.overflowMinutes)}) move to {overflowLabel}.
+          </p>
+        )}
+        {result.unplaced.length > 0 && (
+          <p role="alert" className="plan-warn">
+            {result.unplaced.length} {result.unplaced.length === 1 ? "task" : "tasks"} could not be placed within a week. Make the day longer or deselect a task.
+          </p>
+        )}
+
+        <ul className="border border-hair plan-list">
           {candidates.length === 0 && <li className="px-3 py-4 text-[13.5px] text-muted">Nothing is due today or overdue. Add a task first.</li>}
           {candidates.map((t) => {
             const on = picked.has(t.id);
-            const slot = plan.out.get(t.id);
+            const slot = slotOf.get(t.id);
             const late = t.data.due !== null && t.data.due < today;
             return (
               <li key={t.id} className="border-b border-hair last:border-b-0">
@@ -147,11 +270,13 @@ export function PlanDay({
                       <span>{t.data.due ? (late ? `Overdue · ${dueLabel(t.data.due, today)}` : dueLabel(t.data.due, today)) : "No date"}</span>
                       <span>· {listName(t.data.list)}</span>
                       <span>· {durationLabel(Math.max(15, t.data.estimate ?? 30))}</span>
+                      {!dayOver && t.data.time ? <span>· fixed at {timeLabel(t.data.time)}</span> : null}
                     </span>
                   </span>
                   {slot ? (
-                    <span className="shrink-0 border border-ink bg-paper px-1.5 py-0.5 font-mono text-[11.5px]">
-                      {timeLabel(toTime(slot.start))}–{timeLabel(toTime(slot.end))}
+                    <span className={`plan-slot ${slot.day !== baseDay ? "plan-slot-later" : ""}`}>
+                      {slot.day !== baseDay ? `${dueLabel(slot.day, today)} ` : ""}
+                      {slot.fixed ? `Fixed ${timeLabel(toHM(slot.start))}` : `${timeLabel(toHM(slot.start))}–${timeLabel(toHM(slot.end))}`}
                     </span>
                   ) : (
                     <span className="shrink-0 font-mono text-[11px] text-muted">not planned</span>
@@ -166,7 +291,7 @@ export function PlanDay({
         <button type="button" className="nbtn" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="nbtn solid" disabled={!picked.size || over} onClick={apply}>
+        <button type="button" className="nbtn solid" disabled={!picked.size || result.unplaced.length > 0} onClick={apply}>
           Plan {picked.size ? `${picked.size} ${picked.size === 1 ? "task" : "tasks"}` : "my day"}
         </button>
       </div>
