@@ -8,7 +8,7 @@
 - [prefill Journal](https://prefill.here/journal/): A private journal with a page a day.
 - [prefill Tasks](https://prefill.here/tasks/): Lists, boards, a calendar and reminders.
 - [prefill Drive](https://prefill.here/drive/): Encrypted files, folders and attachments across every app.
-- [prefill Docs](https://prefill.here/docs/): Encrypted documents with Markdown and PDF export.
+- [prefill Docs](https://prefill.here/docs/): Encrypted documents with inline attachments, DOCX/Markdown/PDF export and read-only sharing.
 - [prefill Sheets](https://prefill.here/sheets/): Encrypted spreadsheets with formulas, linked sort/filter sheets, and CSV/XLSX import and export.
 - [prefill learn](https://prefill.here/learn/): long, hands-on series, written by hand.
 
@@ -20,7 +20,7 @@ No. Your password makes the key in your browser, and we only ever store the encr
 
 ### What does prefill cost?
 
-Every app is free up to 100 MB. The paid plan gives 100 GB for $5 a month or $50 a year, and covers every app. Self-hosting is free with no limit.
+Every app and every feature is free with 100 MB of shared storage. The paid plan gives 100 GB for $5 a month or $50 a year, and covers every app. Self-hosting is free with no limit.
 
 ### Can I self-host prefill?
 
