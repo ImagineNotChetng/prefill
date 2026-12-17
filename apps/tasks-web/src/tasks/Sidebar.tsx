@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Collapse, Gear, Mark, Plus, Swatch, ViewIcon } from "./pixels";
+import { Collapse, Gear, HomeIcon, Mark, Plus, Swatch, ViewIcon } from "./pixels";
 import { AppMenu } from "../AppMenu";
 import type { SaveState } from "./store";
 import { PATTERNS, type Entry, type List } from "./types";
@@ -32,6 +32,7 @@ export function Sidebar({
   onAddList,
   onSettings,
   onCollapse,
+  onHome,
 }: {
   view: View;
   go: (v: View) => void;
@@ -42,6 +43,8 @@ export function Sidebar({
   onAddList: (name: string) => void;
   onSettings: () => void;
   onCollapse?: () => void;
+  /** Open the prefill Home dashboard. */
+  onHome: () => void;
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
@@ -75,6 +78,11 @@ export function Sidebar({
         )}
       </div>
       <div className="flex flex-col gap-px px-2">
+        <Item active={false} onClick={onHome}>
+          <HomeIcon />
+          <span className="flex-1">Home</span>
+          <span className="font-mono text-[10px] text-muted">dashboard</span>
+        </Item>
         {views.map((v) => (
           <Item key={v.kind} active={sameView(view, { kind: v.kind })} onClick={() => go({ kind: v.kind })} count={"count" in v ? v.count : undefined}>
             <ViewIcon name={v.kind} />

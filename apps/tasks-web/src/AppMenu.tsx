@@ -126,6 +126,19 @@ export function AppMenu({ current, children }: { current: AppId; /** Extra brand
           onKeyDown={onMenuKey}
           className="absolute left-0 top-full z-50 mt-2 w-52 border border-ink bg-paper p-1.5 text-ink shadow-[3px_3px_0_var(--color-ink)]"
         >
+          <a
+            role="menuitem"
+            href="/drive/?home=1"
+            onClick={(e) => void switchApp(e, "drive")}
+            className="flex h-9 items-center gap-2.5 px-2 text-[13.5px] hover:bg-side focus-visible:bg-side focus-visible:outline-none pointer-coarse:h-10"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" shapeRendering="crispEdges" fill="none" stroke="currentColor" strokeWidth="2" className="flex-none">
+              <path d="M2 8l6-5 6 5M4 8v5h8V8M7 13v-3h2v3" />
+            </svg>
+            Home
+            <span className="ml-auto font-mono text-[10px] text-muted">dashboard</span>
+          </a>
+          <div className="mx-1 my-1 h-px bg-hair" />
           <p className="px-2 pb-1 pt-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">prefill apps</p>
           {APPS.map((app) =>
             app.id === current ? (
