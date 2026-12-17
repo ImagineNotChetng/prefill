@@ -105,7 +105,9 @@ export function Palette({
       .slice(0, 50);
   }, [folder, kind, days, query, pages, folders, commands, onOpen]);
 
-  useEffect(() => setAt(0), [query, folder, kind, days]);
+  useEffect(() => {
+    setAt(0);
+  }, [query, folder, kind, days]);
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [at, rows]);

@@ -44,8 +44,13 @@ type ListHandle = { onKeyDown: (p: SuggestionKeyDownProps) => boolean };
 const List = forwardRef<ListHandle, SuggestionProps<Cmd, Cmd>>(function List({ items, command }, ref) {
   const [at, setAt] = useState(0);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => setAt(0), [items]);
-  useEffect(() => box.current?.querySelector(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" }), [at]);
+  useEffect(() => {
+    setAt(0);
+  }, [items]);
+  useEffect(() => {
+    const el = box.current?.querySelector(`[data-i="${at}"]`);
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }, [at]);
   useImperativeHandle(ref, () => ({
     onKeyDown({ event }) {
       if (!items.length) return false;
