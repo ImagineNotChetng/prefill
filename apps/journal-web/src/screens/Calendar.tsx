@@ -4,7 +4,7 @@ import { currentRun, dayToDate, firstLine, localDay, longestRun, MONTH_NAMES, mo
 import type { Journals } from "../journal/store";
 import type { Entry, FileRec, Journal, Page } from "../journal/types";
 import { ToolButton } from "../ui";
-import { moodOf, PhotoThumb, photoPrints } from "./MoodBits";
+import { moodOf, MoodSymbol, PhotoThumb, photoPrints } from "./MoodBits";
 
 /** Every volume of a journal shares one series key: the id of Volume 1. */
 export const seriesOf = (j: Entry<Journal>) => j.data.series ?? j.id;
@@ -93,6 +93,24 @@ export function Calendar({
     .filter((p) => p.data.starred)
     .sort((a, b) => (a.data.day < b.data.day ? 1 : -1))
     .slice(0, 4);
+  const monthPhotos = inMonth
+    .slice()
+    .sort((a, b) => (a.data.day < b.data.day ? 1 : -1))
+    .flatMap((p) =>
+      photoPrints(p.data.prints, files)
+        .map((pr, i) => ({ pr, rec: files.get(pr.file)?.data, day: p.data.day, key: p.id + ":" + i, journal: p.data.journal })),
+    );
+  const moodCounts = (() => {
+    const counts = new Map<string, { info: { id: string; label: string; color: string }; n: number }>();
+    for (const p of inMonth) {
+      const m = moodOf(p.data.mood, customMoods);
+      if (!m) continue;
+      const cur = counts.get(m.id);
+      counts.set(m.id, { info: m, n: (cur?.n ?? 0) + 1 });
+    }
+    return [...counts.values()].sort((a, b) => b.n - a.n);
+  })();
+  const topMoodCount = Math.max(1, ...moodCounts.map((m) => m.n));
   // Words per day this month, for the little activity pattern.
   const wordsByDay = new Map<string, number>();
   for (const p of inMonth) wordsByDay.set(p.data.day, (wordsByDay.get(p.data.day) ?? 0) + wordCount(p.data.body));
@@ -246,32 +264,83 @@ export function Calendar({
                 })}
               </div>
               <p className="mt-2 font-mono text-[10.5px] text-muted">Each square is a day; darker squares hold more words.</p>
+              {moodCounts.length > 0 && (
+                <div className="mt-4">
+                  <h3 className="mb-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">Mood pattern</h3>
+                  <ul className="flex flex-col gap-1">
+                    {moodCounts.map(({ info, n }) => (
+                      <li key={info.id} className="flex items-center gap-2 text-[12px]">
+                        <MoodSymbol id={info.id} size={10} className="shrink-0" />
+                        <span className="w-16 shrink-0 truncate">{info.label}</span>
+                        <span className="reflection-mood-track">
+                          <i style={{ width: `${Math.max(8, Math.round((n / topMoodCount) * 100))}%`, background: info.color }} />
+                        </span>
+                        <span className="w-5 shrink-0 text-right font-mono text-[11px] text-muted">{n}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <h3 className="mb-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">Favourite entries</h3>
               {favorites.length === 0 ? (
                 <p className="text-[13px] text-muted">Star an entry with ★ and it will wait for you here.</p>
               ) : (
-                <ul className="flex flex-col gap-1">
-                  {favorites.map((p) => (
-                    <li key={p.id}>
-                      <button type="button" className="flex w-full items-baseline gap-2 text-left text-[13px] hover:underline" onClick={() => onOpen(p.data.journal, p.data.day)}>
-                        <span className="w-16 shrink-0 font-mono text-[11.5px] text-muted">{pageDate(p.data.day)}</span>
-                        <span className="truncate">{firstLine(p.data.body, 46) || "Drawing"}</span>
-                      </button>
-                    </li>
-                  ))}
+                <ul className="flex flex-col gap-2">
+                  {favorites.map((p) => {
+                    const m = moodOf(p.data.mood, customMoods);
+                    const thumbs = photoPrints(p.data.prints, files).slice(0, 2).map((pr) => ({ pr, rec: files.get(pr.file)?.data }));
+                    return (
+                      <li key={p.id}>
+                        <button type="button" className="reflection-fav" onClick={() => onOpen(p.data.journal, p.data.day)}>
+                          {thumbs.length > 0 && (
+                            <span className="flex shrink-0 gap-1">
+                              {thumbs.map(({ pr, rec }) => (
+                                <PhotoThumb key={pr.file} id={pr.file} rec={rec} size={34} />
+                              ))}
+                            </span>
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 font-mono text-[10.5px] text-muted">
+                              <span aria-hidden>★</span>
+                              {pageDate(p.data.day)}
+                              {m && (
+                                <span className="inline-flex items-center gap-1">
+                                  · <MoodSymbol id={m.id} size={9} /> {m.label}
+                                </span>
+                              )}
+                            </span>
+                            <span className="mt-0.5 block text-[13px] leading-[1.4]">{firstLine(p.data.body, 68) || "Drawing"}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
           </div>
+          {monthPhotos.length > 0 && (
+            <div className="border-t border-hair p-4">
+              <h3 className="mb-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">Photo memories</h3>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {monthPhotos.slice(0, 8).map(({ pr, rec, day, key, journal }) => (
+                  <button key={key} type="button" className="reflection-photo" onClick={() => onOpen(journal, day)} title={pageDate(day)}>
+                    <PhotoThumb id={pr.file} rec={rec} size={64} />
+                    {pr.caption && <span className="truncate">{pr.caption}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
     </div>
   );
 }
 
-type MoodLookup = (id?: string) => { label: string; color: string } | undefined;
+type MoodLookup = (id?: string) => { id: string; label: string; color: string } | undefined;
 
 function MonthGrid({
   month,
@@ -323,19 +392,25 @@ function MonthGrid({
               className={`relative flex aspect-square flex-col items-start justify-between overflow-hidden p-1.5 text-left sm:aspect-[4/3] sm:p-2 ${i % 7 ? "border-l border-hair" : ""} ${i >= 7 ? "border-t border-hair" : ""} ${
                 day === selected ? "outline-2 -outline-offset-2 outline-ink" : "hover:bg-side"
               } ${out ? "text-muted opacity-60" : ""} ${written && !m ? "cal-written" : ""}`}
-              style={m ? { background: `color-mix(in srgb, ${m.color} 34%, var(--color-paper))` } : undefined}
+              style={m ? { background: `color-mix(in srgb, ${m.color} 15%, var(--color-paper))` } : undefined}
             >
-              <span className={`text-[13px] font-medium ${day === today ? "bg-ink px-1 text-paper" : ""}`}>{dayToDate(day).getDate()}</span>
+              <span className="flex w-full items-start justify-between gap-1">
+                <span className={`text-[13px] font-medium ${day === today ? "bg-ink px-1 text-paper" : ""}`}>{dayToDate(day).getDate()}</span>
+                {m && (
+                  <span className="cal-mood-symbol" title={m.label}>
+                    <MoodSymbol id={m.id} size={11} />
+                  </span>
+                )}
+              </span>
               {written && (
                 <span className="flex w-full flex-wrap items-end gap-1">
                   {photos.slice(0, 2).map(({ pr, rec }) => (
                     <PhotoThumb key={pr.file} id={pr.file} rec={rec} size={22} />
                   ))}
                   {hasDoodle && <span aria-hidden className="cal-type-dot" data-type="doodle" title="Has a drawing" />}
-                  {!photos.length && !hasDoodle && <span aria-hidden className="size-2 bg-ink" />}
+                  {!photos.length && !hasDoodle && !m && <span aria-hidden className="cal-written-dot" />}
                 </span>
               )}
-              {m && <span aria-hidden className="cal-mood-bar" style={{ background: m.color }} />}
             </button>
           );
         })}
@@ -380,7 +455,7 @@ function YearGrid({
                     title={mood ? `${pageDate(day)} · ${mood.label}` : pageDate(day)}
                     onClick={() => onPick(day)}
                     className={`aspect-square border ${byDay.has(day) ? "border-ink" : "border-hair"} ${day === today ? "outline-1 outline-offset-1 outline-ink" : ""}`}
-                    style={mood ? { background: mood.color } : byDay.has(day) ? { background: "var(--color-ink)" } : undefined}
+                    style={mood ? { background: `color-mix(in srgb, ${mood.color} 55%, var(--color-paper))` } : byDay.has(day) ? { background: "color-mix(in srgb, var(--color-ink) 72%, var(--color-paper))" } : undefined}
                   />
                 ) : (
                   <span key={day} />

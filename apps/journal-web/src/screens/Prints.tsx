@@ -3,6 +3,7 @@ import { usePhone } from "../device";
 import { ditheredUrl, fileKind, fileSize, fileUrl, type FileKind } from "../journal/files";
 import type { Journals } from "../journal/store";
 import { PRINT_STYLES, STICKS, type Entry, type FileRec, type Print, type PrintStyle, type Stick } from "../journal/types";
+import { describeFileError } from "../journal/loadError";
 
 export const STYLE_LABEL: Record<PrintStyle, string> = { instant: "Instant", "4x6": "4×6", strip: "Photo strip" };
 export const STICK_LABEL: Record<Stick, string> = { tape: "Tape", corners: "Photo corners", clip: "Clip" };
@@ -374,22 +375,22 @@ function Fixing({ stick }: { stick: Stick }) {
 }
 
 /** The bytes of a file as an address the page can show, or null while they load. */
-function useFileUrl(id: string, rec: FileRec | undefined, dither: boolean): { url: string | null; failed: boolean; retry: () => void } {
+function useFileUrl(id: string, rec: FileRec | undefined, dither: boolean): { url: string | null; failed: boolean; failure: ReturnType<typeof describeFileError> | null; retry: () => void } {
   const [attempt, setAttempt] = useState(0);
-  const [got, setGot] = useState<{ key: string; url: string | null; failed: boolean }>({ key: "", url: null, failed: false });
+  const [got, setGot] = useState<{ key: string; url: string | null; failed: boolean; failure: ReturnType<typeof describeFileError> | null }>({ key: "", url: null, failed: false, failure: null });
   const key = `${id}:${dither}:${rec ? "r" : "-"}:${attempt}`;
   useEffect(() => {
     let live = true;
     const want = dither ? ditheredUrl(id, rec) : fileUrl(id, rec);
     want.then(
-      (url) => live && setGot({ key, url, failed: false }),
-      () => live && setGot({ key, url: null, failed: !!rec }),
+      (url) => live && setGot({ key, url, failed: false, failure: null }),
+      (e) => live && setGot({ key, url: null, failed: !!rec, failure: rec ? describeFileError(e) : null }),
     );
     return () => {
       live = false;
     };
   }, [id, rec, dither, key]);
-  return { ...(got.key === key ? got : { url: null, failed: false }), retry: () => setAttempt((n) => n + 1) };
+  return { ...(got.key === key ? got : { url: null, failed: false, failure: null }), retry: () => setAttempt((n) => n + 1) };
 }
 
 function Picture({
@@ -413,14 +414,17 @@ function Picture({
 }) {
   const sixBy = `print-4x6-photo ${tall ? "print-tall" : ""}`;
   const image = kind === "image" || kind === "unknown";
-  const { url, failed, retry } = useFileUrl(id, rec, image && !colour);
+  const { url, failed, failure, retry } = useFileUrl(id, rec, image && !colour);
   if (failed)
     return (
       <Blank className="h-[120px]">
-        <span>This print didn't load.</span>
-        <button type="button" onClick={retry} className="ml-2 underline underline-offset-2">
-          Retry
-        </button>
+        <span className="flex flex-col items-center gap-1" title={failure?.detail}>
+          <span>This print didn't load.</span>
+          {failure && <span className="text-[10px] opacity-75">{failure.short}</span>}
+          <button type="button" onClick={retry} className="mt-1 underline underline-offset-2">
+            Retry
+          </button>
+        </span>
       </Blank>
     );
 

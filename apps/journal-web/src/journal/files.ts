@@ -5,6 +5,7 @@ import { vault } from "../crypto/client";
 import { report } from "../report";
 import { atkinson, fileKind } from "./media";
 import type { FileRec } from "./types";
+import { FileLoadError } from "./loadError";
 
 export { fileKind, fileSize, type FileKind } from "./media";
 
@@ -66,17 +67,47 @@ const urls = new Map<string, Promise<string>>();
 const dithered = new Map<string, Promise<string>>();
 
 /** Download and decrypt a file kept in object storage. */
-async function fetchBlob(id: string): Promise<Uint8Array> {
-  const { url } = await api.blobUrl(id);
-  const res = await fetch(url);
+async function fetchBlob(id: string, expectedSize = 0): Promise<Uint8Array> {
+  let url: string;
+  try {
+    ({ url } = await api.blobUrl(id));
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 410)) throw new FileLoadError("missing", "file missing from storage");
+    throw new FileLoadError("offline", "could not ask the server for the file");
+  }
+  let res: Response;
+  try {
+    res = await fetch(url);
+  } catch {
+    throw new FileLoadError("offline", "download could not reach storage");
+  }
+  if (res.status === 404 || res.status === 410) {
+    void report("download", new Error("download missing"), { status: String(res.status) });
+    throw new FileLoadError("missing", "file missing from storage");
+  }
   if (!res.ok) {
     void report("download", new Error("download failed"), { status: String(res.status) });
-    throw new Error("download failed");
+    throw new FileLoadError("download", "download failed with " + res.status);
   }
-  const plain = await vault.openBlob(id, Comlink.transfer(new Uint8Array(await res.arrayBuffer()), []));
+  let raw: Uint8Array;
+  try {
+    raw = new Uint8Array(await res.arrayBuffer());
+  } catch {
+    throw new FileLoadError("offline", "download was interrupted");
+  }
+  if (!raw.length && expectedSize > 0) {
+    void report("download", new Error("download empty"));
+    throw new FileLoadError("missing", "stored copy is empty");
+  }
+  let plain: Uint8Array | null;
+  try {
+    plain = await vault.openBlob(id, Comlink.transfer(raw, []));
+  } catch {
+    plain = null;
+  }
   if (!plain) {
     void report("download", new Error("file did not decrypt"));
-    throw new Error("this file didn't decrypt");
+    throw new FileLoadError("decrypt", "this file didn't decrypt");
   }
   return plain;
 }
@@ -84,7 +115,7 @@ async function fetchBlob(id: string): Promise<Uint8Array> {
 /** The file's bytes, from the record or from object storage. */
 export async function fileBytes(id: string, rec: FileRec): Promise<Uint8Array> {
   if(rec.fromDrive)return driveBytes(rec.fromDrive,id);
-  return rec.ext ? fetchBlob(id) : Uint8Array.from(atob(rec.data), (c) => c.charCodeAt(0));
+  return rec.ext ? fetchBlob(id, rec.size ?? 0) : Uint8Array.from(atob(rec.data), (c) => c.charCodeAt(0));
 }
 
 /**

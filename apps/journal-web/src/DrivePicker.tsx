@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { vault } from "./crypto/client";
 import { APP_ID } from "./base";
+import { FileLoadError } from "./journal/loadError";
 
 const sources = ["drive", "notes", "journal", "tasks"];
 type Meta = {
@@ -18,10 +19,15 @@ type Remote = { id: string; ciphertext: string; deleted: boolean };
 type Choice = { id: string; source: string; meta: Meta };
 
 async function read<T>(source: string, path: string): Promise<T> {
-  if (!sources.includes(source)) throw Error("Unknown app");
-  const r = await fetch("/" + source + "/api/" + path);
-  if (r.status === 404) throw Error("Missing record");
-  if (!r.ok) throw Error("File unavailable");
+  if (!sources.includes(source)) throw new FileLoadError("unavailable", "Unknown app");
+  let r: Response;
+  try {
+    r = await fetch("/" + source + "/api/" + path);
+  } catch {
+    throw new FileLoadError("offline", "Could not reach the " + source + " server");
+  }
+  if (r.status === 404 || r.status === 410) throw new FileLoadError("missing", "Missing record");
+  if (!r.ok) throw new FileLoadError("download", "File unavailable (" + r.status + ")");
   return r.json();
 }
 
@@ -29,17 +35,35 @@ export async function driveRecord(source: string, id: string) {
   const row = await read<Remote>(source, "records/" + encodeURIComponent(id));
   const [value] = await vault.openRecords([row]);
   const rec = value as Meta;
-  if (!rec || rec.driveTrash || rec.type !== "file") throw Error("File unavailable");
+  if (!rec || rec.driveTrash || rec.type !== "file") throw new FileLoadError("missing", "File unavailable or in the Trash");
   return rec;
 }
 export async function driveBytes(source: string, id: string) {
   const rec = await driveRecord(source, id);
   if (!rec.ext) return Uint8Array.from(atob(rec.data), (c) => c.charCodeAt(0));
   const { url } = await read<{ url: string }>(source, "blobs/" + encodeURIComponent(id));
-  const response = await fetch(url);
-  if (!response.ok) throw Error("File unavailable");
-  const plain = await vault.openBlob(id, new Uint8Array(await response.arrayBuffer()));
-  if (!plain) throw Error("Could not decrypt file");
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    throw new FileLoadError("offline", "The download could not reach storage");
+  }
+  if (response.status === 404 || response.status === 410) throw new FileLoadError("missing", "The encrypted copy is missing from storage");
+  if (!response.ok) throw new FileLoadError("download", "Storage answered with " + response.status);
+  let raw: Uint8Array;
+  try {
+    raw = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    throw new FileLoadError("offline", "The download was interrupted");
+  }
+  if (!raw.length && (rec.size ?? 0) > 0) throw new FileLoadError("missing", "The stored copy is empty");
+  let plain: Uint8Array | null;
+  try {
+    plain = await vault.openBlob(id, raw);
+  } catch {
+    plain = null;
+  }
+  if (!plain) throw new FileLoadError("decrypt", "Could not decrypt file");
   return plain;
 }
 

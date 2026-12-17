@@ -368,22 +368,19 @@ export function Editor({
             <button aria-label="Redo" title="Redo" disabled={!history.canRedo(right)} onClick={() => rewind("redo")}>
               <Glyph name="redo" />
             </button>
-            {!draw && (
-              <>
-                <i />
-                <span className="hidden font-mono text-[11px] text-muted sm:inline">Handwriting</span>
-                <select aria-label="Handwriting" title="Handwriting style" value={pen} onChange={(e) => setPen(e.target.value as Pen)}>
-                  {PENS.map((p) => (
-                    <option key={p} value={p}>
-                      {PEN_LABEL[p]}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
             {draw === "doodle" && (
               <>
                 <i />
+                <label className="flex items-center gap-1 font-mono text-[11px] text-muted">
+                  Handwriting
+                  <select aria-label="Handwriting" title="Handwriting style" value={pen} onChange={(e) => setPen(e.target.value as Pen)}>
+                    {PENS.map((p) => (
+                      <option key={p} value={p}>
+                        {PEN_LABEL[p]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label className="flex items-center gap-1 font-mono text-[11px] text-muted">
                   Pen
                   <select aria-label="Pen width" className="h-8 border border-hair bg-paper px-1 text-[12px]" value={size} onChange={(e) => setSize(Number(e.target.value))}>
@@ -566,7 +563,7 @@ export function Editor({
           }}
           onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropping(false)}
           onDrop={onDrop}
-          className={`sheet sheet-${j.paper} mx-auto w-full max-w-[760px] flex-1 shrink-0 ${turn ? "enter-fade" : ""}`}
+          className={`sheet sheet-${j.paper} ${prints.some((p) => (p.place ?? "flow") === "flow") ? "sheet-has-flow" : ""} mx-auto w-full max-w-[760px] flex-1 shrink-0 ${turn ? "enter-fade" : ""}`}
           aria-label={right ? `Page ${number}, ${pageDate(right)}${right === today ? ", today" : ""}` : "No pages yet"}
           onAnimationEnd={() => setTurn(null)}
         >
@@ -676,6 +673,7 @@ function MoodRow({
   onRemoveCustom: (id: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [color, setColor] = useState<string>(MOODS[0].color);
   const all = [...MOODS, ...custom];
@@ -690,7 +688,21 @@ function MoodRow({
   }
   return (
     <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Mood for this day">
-      <span className="mr-1 font-mono text-[11px] text-muted">Mood</span>
+      {!open && (
+        <span className="flex items-center gap-2 sm:hidden">
+          {current ? (
+            <span className="mood-chip" style={{ ["--mood" as string]: current.color }}>
+              <span aria-hidden className="inline-block size-2 border border-ink" style={{ background: current.color }} />
+              {current.label}
+            </span>
+          ) : null}
+          <button type="button" className="mood-chip border-dashed" aria-expanded={false} onClick={() => setOpen(true)}>
+            {current ? "Change mood" : "Add mood"}
+          </button>
+        </span>
+      )}
+      <div className={`${open ? "flex" : "hidden sm:flex"} w-full flex-wrap items-center gap-1.5 sm:w-auto`}>
+      <span className="mr-1 hidden font-mono text-[11px] text-muted sm:inline">Mood</span>
       {all.map((m) => {
         const on = mood === m.id;
         return (
@@ -765,6 +777,12 @@ function MoodRow({
           + Custom
         </button>
       )}
+      {open && (
+        <button type="button" className="mood-chip border-dashed sm:hidden" onClick={() => { setOpen(false); setAdding(false); }}>
+          Done
+        </button>
+      )}
+      </div>
     </div>
   );
 }
