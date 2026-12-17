@@ -530,3 +530,74 @@ html[data-accent="mono"] .plan-task i { color: var(--color-paper); }
   .plan-task i { display: none; }
   .plan-slot { font-size: 10.5px; padding: 1px 4px; }
 }
+
+/* ── Persistent app rail (icon sidebar on the far left) ─────────────── */
+:root { --app-rail-w: 56px; }
+@media (max-width: 640px) { :root { --app-rail-w: 48px; } }
+.app-rail-offset { padding-left: var(--app-rail-w); box-sizing: border-box; }
+.app-rail {
+  position: fixed; inset: 0 auto 0 0; z-index: 70;
+  width: var(--app-rail-w); box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 9px 0 calc(9px + env(safe-area-inset-bottom));
+  background: var(--color-side); color: var(--color-ink);
+  border-right: 1px solid var(--color-hair);
+  font-family: var(--font-sans);
+}
+.app-rail-group { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; }
+.app-rail-rule { display: block; width: 26px; height: 1px; margin: 5px 0 4px; background: var(--color-hair); }
+.app-rail-fill { flex: 1; min-height: 8px; }
+.app-rail-utils { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding-top: 8px; border-top: 1px solid var(--color-hair); }
+aside.app-rail .app-rail-item {
+  --rail-accent: var(--color-ink);
+  position: relative; display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; padding: 0; margin: 0;
+  border: 1px solid transparent; border-radius: 3px;
+  background: transparent; color: color-mix(in srgb, var(--rail-accent) 46%, var(--color-muted));
+  text-decoration: none; cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 70ms steps(2);
+}
+aside.app-rail .app-rail-item:hover { background: color-mix(in srgb, var(--rail-accent) 14%, transparent); color: color-mix(in srgb, var(--rail-accent) 55%, var(--color-ink)); }
+aside.app-rail .app-rail-item:active { transform: translateY(1px); }
+aside.app-rail .app-rail-item.is-active {
+  background: color-mix(in srgb, var(--rail-accent) 24%, var(--color-side));
+  border-color: color-mix(in srgb, var(--rail-accent) 62%, var(--color-hair));
+  color: color-mix(in srgb, var(--rail-accent) 55%, var(--color-ink));
+  box-shadow: inset 3px 0 0 var(--rail-accent);
+}
+aside.app-rail .app-rail-home { --rail-accent: var(--color-ink); margin-bottom: 1px; }
+aside.app-rail .app-rail-home.is-active { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); box-shadow: 2px 2px 0 color-mix(in srgb, var(--color-ink) 22%, transparent); }
+aside.app-rail .app-rail-home.is-active:hover { background: var(--color-ink); color: var(--color-paper); }
+aside.app-rail .app-rail-util { color: var(--color-muted); }
+aside.app-rail .app-rail-util:hover { background: var(--color-hair); color: var(--color-ink); }
+aside.app-rail .app-rail-avatar span {
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border: 1px solid currentColor; border-radius: 2px;
+  background: var(--color-paper); color: var(--color-ink);
+  font: 600 12px var(--font-mono); line-height: 1;
+}
+aside.app-rail .app-rail-avatar:hover span { background: var(--color-side); }
+aside.app-rail .app-rail-item:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+aside.app-rail .app-rail-item::after {
+  content: attr(data-tip); position: absolute; left: calc(100% + 9px); top: 50%;
+  transform: translate(-3px, -50%); opacity: 0; visibility: hidden; pointer-events: none;
+  padding: 4px 7px; border: 1px solid var(--color-ink); background: var(--color-ink); color: var(--color-paper);
+  box-shadow: 2px 2px 0 var(--color-hair);
+  font: 11px/1.3 var(--font-mono); white-space: nowrap; z-index: 5;
+  transition: opacity 100ms ease, transform 100ms ease, visibility 0s linear 100ms;
+}
+aside.app-rail .app-rail-item:hover::after, aside.app-rail .app-rail-item:focus-visible::after { opacity: 1; visibility: visible; transform: translate(0, -50%); transition: opacity 100ms ease, transform 100ms ease; }
+@media (max-width: 640px) {
+  .app-rail { padding-top: 7px; gap: 2px; }
+  aside.app-rail .app-rail-item { width: 40px; height: 40px; }
+  .app-rail-rule { margin: 3px 0 2px; }
+  aside.app-rail .app-rail-avatar span { width: 26px; height: 26px; font-size: 11px; }
+  aside.app-rail .app-rail-item::after { display: none; }
+}
+@media (max-height: 520px) {
+  .app-rail { padding-top: 5px; padding-bottom: 5px; gap: 1px; }
+  .app-rail-group, .app-rail-utils { gap: 1px; }
+  aside.app-rail .app-rail-item { width: 38px; height: 36px; }
+  .app-rail-rule { margin: 2px 0; }
+}
+@media print { .app-rail { display: none !important; } .app-rail-offset { padding-left: 0 !important; } }

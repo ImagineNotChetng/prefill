@@ -143,7 +143,7 @@ function Main() {
       const { me } = state;
       const changed = (latest: Me) => setState({ kind: "ready", me: latest });
       return me.user.email_verified ? (
-        <TasksApp backend={encrypted} settingsAt={settingsAt} account={(close, section) => <AccountSections me={me} onChanged={changed} onSignedOut={logout} onBack={close} section={section} />} />
+        <TasksApp backend={encrypted} settingsAt={settingsAt} accountInitial={me.user.email[0]} account={(close, section) => <AccountSections me={me} onChanged={changed} onSignedOut={logout} onBack={close} section={section} />} />
       ) : (
         <VerifyEmail me={me} onVerified={(latest) => setState({ kind: "ready", me: latest })} onLogout={logout} />
       );

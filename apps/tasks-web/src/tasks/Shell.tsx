@@ -6,7 +6,7 @@ import { handOffTo } from "../cross";
 import { dayKey, setClock, setWeekStart, shortDate } from "./dates";
 import { Back, Collapse, Gear, Mark, Menu, Search } from "./pixels";
 import { QuickAdd, type QuickDefaults } from "./QuickAdd";
-import { AppMenu } from "../AppMenu";
+import { AppRail } from "../AppRail";
 import { appPath, routePath } from "../base";
 import { Sidebar } from "./Sidebar";
 import { useTasks, type Backend } from "./store";
@@ -56,6 +56,7 @@ export function TasksApp({
   settingsAt,
   onUsage,
   remote = true,
+  accountInitial,
 }: {
   backend: Backend;
   /** The account parts of settings (profile, security, plan); none on sample data. */
@@ -64,6 +65,8 @@ export function TasksApp({
   settingsAt?: string;
   onUsage?: (bytes: number) => void;
   remote?: boolean;
+  /** The signed-in account initial shown on the app rail's account button. */
+  accountInitial?: string;
 }) {
   const store = useTasks(backend, onUsage);
   const { prefs } = store;
@@ -726,9 +729,20 @@ export function TasksApp({
     />
   );
 
+  const rail = (
+    <AppRail
+      current="tasks"
+      onSearch={() => setPalette(true)}
+      onSettings={onSettings}
+      onAccount={() => setSettings("profile")}
+      accountInitial={accountInitial}
+    />
+  );
+
   if (phone && detail) {
     return (
-      <div className="flex h-dvh flex-col bg-paper">
+      <div className="app-rail-offset flex h-dvh flex-col bg-paper">
+        {rail}
         {detail}
         {datePicker}
         {extraEl}
@@ -740,7 +754,8 @@ export function TasksApp({
   if (phone) {
     const tab = view.kind === "today" || view.kind === "upcoming" || view.kind === "calendar" ? view.kind : "more";
     return (
-      <div className="flex h-dvh flex-col bg-paper">
+      <div className="app-rail-offset flex h-dvh flex-col bg-paper">
+        {rail}
         <header className="safe-top flex flex-none items-center gap-2.5 px-4 pb-1 pt-3">
           {view.kind === "list" || view.kind === "tag" ? (
             <button type="button" onClick={() => go({ kind: "lists" })} className="-ml-2 flex h-11 items-center gap-1.5 px-2 text-[15px]">
@@ -750,7 +765,7 @@ export function TasksApp({
             <span className="flex min-w-0 items-center gap-2">
               <Mark size={18} />
               <span className="text-[14px] font-semibold tracking-tight">prefill</span>
-              <AppMenu current="tasks" />
+              <span className="border-l border-hair pl-2 font-mono text-[10.5px] font-medium uppercase tracking-[.06em] text-muted">Tasks</span>
             </span>
           )}
           <button type="button" aria-label="Account and settings" onClick={onSettings} className="ml-auto grid size-11 place-items-center">
@@ -802,7 +817,8 @@ export function TasksApp({
   }
 
   return (
-    <div className="flex h-dvh bg-paper">
+    <div className="app-rail-offset flex h-dvh bg-paper">
+      {rail}
       {!collapsed && <div className="w-[232px] flex-none lg:w-[264px]">{sidebar}</div>}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-[52px] flex-none flex-wrap items-center gap-3 border-b border-hair px-7 py-2 max-lg:px-5">

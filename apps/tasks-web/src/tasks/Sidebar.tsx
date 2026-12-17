@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Collapse, Gear, HomeIcon, Mark, Plus, Swatch, ViewIcon } from "./pixels";
-import { AppMenu } from "../AppMenu";
 import type { SaveState } from "./store";
 import { PATTERNS, type Entry, type List } from "./types";
 import { sameView, type Counts, type View } from "./views";
@@ -69,7 +68,7 @@ export function Sidebar({
         <span className="flex min-w-0 items-center gap-2">
           <Mark />
           <span className="text-[15px] font-semibold tracking-tight">prefill</span>
-          <AppMenu current="tasks" />
+          <span className="border-l border-hair pl-2 font-mono text-[11px] font-medium uppercase tracking-[.06em] text-muted">Tasks</span>
         </span>
         {onCollapse && (
           <button type="button" aria-label="Collapse sidebar" onClick={onCollapse} className="ml-auto grid size-7 place-items-center text-muted hover:text-ink">
