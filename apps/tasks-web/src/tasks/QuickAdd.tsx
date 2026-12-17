@@ -58,7 +58,9 @@ export function QuickAdd({
   const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
   const title = useRef<HTMLTextAreaElement>(null);
   const listSelect = useRef<HTMLSelectElement>(null);
-  useEffect(() => title.current?.focus(), []);
+  useEffect(() => {
+    title.current?.focus();
+  }, []);
 
   const s =
     sentence && !literal

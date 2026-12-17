@@ -80,7 +80,9 @@ export function Palette({
   }, [q, tasks, lists, tags, commands]);
 
   const flat = groups.flatMap((g) => g.items);
-  useEffect(() => setAt(0), [q]);
+  useEffect(() => {
+    setAt(0);
+  }, [q]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" });
   }, [at]);
