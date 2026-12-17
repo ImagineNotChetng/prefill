@@ -481,7 +481,7 @@ export function Sidebar({
               <Icon name="folder" />
             </span>
             {f.data.color && <span aria-hidden className="folder-dot" style={{ background: f.data.color }} />}
-            <span className="truncate font-medium">{f.data.name}</span>
+            <span className="truncate font-semibold tracking-[-0.01em]">{f.data.name}</span>
           </button>
           <span className="hidden opacity-0 transition-opacity duration-100 group-focus-within:opacity-100 group-hover:opacity-100 md:flex">
             <IconBtn icon="file-plus" label={`New page in ${f.data.name}`} onClick={() => startCreate(f.id, "page")} />

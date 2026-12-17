@@ -1344,8 +1344,9 @@ html[data-theme="dark"] .suite .file-glyph, html[data-theme="nord"] .suite .file
 .suite .template-card:hover { border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
 .suite .template-card strong { font-size: 13.5px; font-weight: 600; margin-top: 4px; }
 .suite .template-card > span:last-child { font-size: 12px; color: var(--muted); line-height: 1.4; }
-.suite .template-doc, .suite .template-sheet { height: 112px; overflow: hidden; background: var(--paper); border: 1px solid var(--hair); box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 8%, transparent); }
+.suite .template-doc, .suite .template-sheet { height: 128px; overflow: hidden; background: var(--paper); border: 1px solid var(--hair); box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 8%, transparent); }
 .suite .template-doc { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; }
+.suite .template-doc > * { flex: none; }
 .suite .template-card:hover .template-doc, .suite .template-card:hover .template-sheet { border-color: var(--ink); }
 .suite .td-title { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; font-weight: 700; font-size: 12.5px; line-height: 1.1; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .suite .td-meta { display: flex; gap: 4px; }
@@ -1546,6 +1547,8 @@ html[data-theme="dark"] .suite .file-glyph, html[data-theme="nord"] .suite .file
   .suite .doc-embed-kind { display: none; }
   .suite .doc-sheet-embed-body { padding: 8px; }
   .suite .embed-table th, .suite .embed-table td { padding: 5px 9px; font-size: 12px; }
+  .suite .doc-sheet-embed figcaption > .min-w-0 { flex: 1 1 calc(100% - 26px); }
+  .suite .doc-sheet-embed figcaption > :not(.min-w-0):first-child { flex: none; }
 }
 .suite .doc-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 28px; padding-top: 10px; border-top: var(--line); font: 11.5px var(--font-mono); color: var(--muted); }
 .suite .doc-goal { display: inline-flex; align-items: center; gap: 7px; }
@@ -1587,6 +1590,7 @@ body.doc-focus .suite article { border: 0; margin-top: 0; min-height: 100vh; wid
 
 /* ── Sheets toolbar, menus, stats, mobile ──────────────────────────── */
 .suite .sheet-canvas .ic-toolbar-wrapper { display: none !important; }
+.suite .sheet-canvas .ic-workbook-worksheet-area-left { top: 0 !important; height: 100% !important; }
 .suite .sheet-toolbar { flex-wrap: nowrap; overflow: visible; gap: 2px; padding: 4px 10px; border-bottom: var(--line); background: var(--paper); position: relative; z-index: 20; }
 .suite .sheet-ico { width: 34px; height: 32px; padding: 0 !important; font-size: 17px; line-height: 1; }
 .suite .sheet-toolbar .doc-quick button { display: inline-grid; place-items: center; width: 34px; height: 32px; padding: 0 !important; font-size: 13.5px; }
@@ -1836,6 +1840,7 @@ body.doc-focus .suite article { border: 0; margin-top: 0; min-height: 100vh; wid
 .suite .attach-error-copy span { font: 11.5px/1.5 var(--font-mono); color: var(--muted); }
 .suite .attach-error-actions { display: inline-flex; gap: 6px; flex: none; }
 .suite .attach-error-actions button { min-height: 34px; padding: 5px 12px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font-size: 12.5px; }
+.suite .attach-error-actions button, .suite [role="alert"] .attach-error-actions button { text-decoration: none; }
 .suite .attach-error-actions button.solid { background: var(--ink); color: var(--paper); }
 .suite .doc-attach__failed { min-height: 120px; padding: 10px; }
 

@@ -46,6 +46,14 @@ const APPS: { id: "notes" | "journal" | "tasks" | "drive" | "docs" | "sheets"; n
 ];
 const ACCENT = Object.fromEntries(APPS.map((a) => [a.id, a.accent])) as Record<string, string>;
 
+/** Notes store drawings and embeds as JSON in the body; previews only show real writing. */
+function noteText(body?: string): string {
+  const t = (body ?? "").trim();
+  if (!t) return "";
+  if (t.startsWith("{") || t.startsWith("[")) return "";
+  return t.replace(/::[a-z]+\[[^\]]*\]/gi, " ").replace(/\s+/g, " ").trim();
+}
+
 function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -168,7 +176,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
       appId: "notes",
       app: "Notes",
       title: recentNotes[0].data.title || "Untitled",
-      preview: privateMode ? <Concealed>Hidden in Private mode</Concealed> : excerpt(recentNotes[0].data.body ?? "", 120) || "Empty page",
+      preview: privateMode ? <Concealed>Hidden in Private mode</Concealed> : excerpt(noteText(recentNotes[0].data.body), 120) || "Empty page",
       when: recentNotes[0].data.updated ?? recentNotes[0].data.created ?? 0,
       open: () => void handOffTo("notes", `/notes/#${recentNotes[0].id}`),
       concealed: privateMode,
@@ -278,7 +286,7 @@ export function HomeDashboard({ me, items, onOpenItem, search = "" }: { me: Me; 
     type Hit = { key: string; appId: Card["appId"]; app: string; title: string; sub: string; open: () => void };
     const out: Hit[] = [];
     const has = (...parts: (string | undefined)[]) => parts.some((p) => (p ?? "").toLowerCase().includes(query));
-    for (const n of notes) if (has(n.data.title, privateMode ? "" : n.data.body)) out.push({ key: "sn:" + n.id, appId: "notes", app: "Notes", title: n.data.title || "Untitled", sub: privateMode ? "Note" : excerpt(n.data.body ?? "", 90) || "Empty page", open: () => void handOffTo("notes", `/notes/#${n.id}`) });
+    for (const n of notes) if (has(n.data.title, privateMode ? "" : noteText(n.data.body))) out.push({ key: "sn:" + n.id, appId: "notes", app: "Notes", title: n.data.title || "Untitled", sub: privateMode ? "Note" : excerpt(noteText(n.data.body), 90) || "Empty page", open: () => void handOffTo("notes", `/notes/#${n.id}`) });
     for (const j of journals) {
       const title = dayTitle(j.data.day ?? "");
       if (has(title) || (journalTextVisible && has(j.data.body))) out.push({ key: "sj:" + j.id, appId: "journal", app: "Journal", title, sub: journalTextVisible ? excerpt(j.data.body ?? "", 90) : "Journal entry", open: () => void handOffTo("journal", `/journal/#${j.id}`) });

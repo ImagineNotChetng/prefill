@@ -153,7 +153,11 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
     if (mode === "table" && preview) setScrollHint(phone);
   }, [mode, preview, phone]);
   const ready = preview && item && !item.data.driveTrash;
-  const shownRows = preview ? Math.min(preview.rows.length, 7) : 0;
+  // Trailing empty rows and columns from the preview grid are dropped so counts match the sheet.
+  const rawRows = preview ? preview.rows.filter((r) => r.some((c) => c.trim() !== "")) : [];
+  const cols = Math.max(1, ...rawRows.map((r) => { let last = 0; r.forEach((c, i) => { if (c.trim() !== "") last = i + 1; }); return last; }));
+  const rows = rawRows.map((r) => r.slice(0, cols));
+  const shownRows = Math.min(rows.length, 7);
   return (
     <NodeViewWrapper className="doc-sheet-embed" data-sheet-embed={id}>
       <figure contentEditable={false}>
@@ -186,11 +190,11 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
           <div className="doc-sheet-embed-body">
             {mode === "table" ? (
               <>
-                <EmbedTable rows={preview.rows.slice(0, 7)} />
+                <EmbedTable rows={rows.slice(0, 7)} />
                 {scrollHint && <p className="doc-embed-hint font-mono">Scroll sideways for more columns · complete values are kept</p>}
               </>
             ) : (
-              <EmbedCards rows={preview.rows.slice(0, 7)} />
+              <EmbedCards rows={rows.slice(0, 7)} />
             )}
             <p className="preview-note">
               First {shownRows} of {preview.totalRows} rows · complete values · updates when the spreadsheet changes
@@ -209,7 +213,7 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
               <div>
                 <h2>{item.data.name}</h2>
                 <p className="font-mono text-[11.5px] text-muted">
-                  Live table from Sheets · first {Math.min(preview.rows.length, 24)} of {preview.totalRows} rows
+                  Live table from Sheets · {Math.min(rows.length, 24)} of {preview.totalRows} rows
                 </p>
               </div>
               <span className="doc-embed-toggle" role="group" aria-label="Full screen view">
@@ -221,7 +225,7 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
                 </button>
               </span>
             </div>
-            {mode === "table" ? <EmbedTable rows={preview.rows} /> : <EmbedCards rows={preview.rows} />}
+            {mode === "table" ? <EmbedTable rows={rows.slice(0, 24)} /> : <EmbedCards rows={rows.slice(0, 24)} />}
           </div>
         </Modal>
       )}

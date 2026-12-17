@@ -581,7 +581,15 @@ aside nav button[aria-current="page"]:hover { box-shadow: inset 3px 0 0 var(--br
 .task-progress {
   display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; vertical-align: middle;
   font: 500 11.5px var(--font-mono); color: var(--color-muted); white-space: nowrap; user-select: none;
+  border: 0; background: transparent; padding: 2px 4px; margin-block: -2px; cursor: pointer;
 }
+.task-progress:hover, .task-progress.filtering { color: var(--color-ink); }
+.task-progress.filtering { background: color-mix(in srgb, var(--brand) 26%, transparent); }
+.ProseMirror ul[data-type="taskList"].task-list-filtered > li[data-checked="true"] { display: none; }
+/* secondary page controls stay quiet until you reach for them */
+.note-secondary { opacity: 0.55; transition: opacity 120ms steps(2); }
+.note-secondary:hover, .note-secondary:focus-within { opacity: 1; }
+@media (pointer: coarse) { .note-secondary { opacity: 1; } }
 .task-progress .tp-bar { display: inline-flex; gap: 2px; }
 .task-progress .tp-bar i { display: block; width: 7px; height: 7px; border: 1px solid var(--color-ink); background: var(--color-paper); }
 .task-progress .tp-bar i.on { background: var(--brand); }

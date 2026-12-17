@@ -1653,7 +1653,6 @@ export default function Suite(props: Props) {
                                   : linksFor[0]
                                     ? `${appLabel(linksFor[0].app)} · ${linkLabel(linksFor[0].name)}`
                                     : `${appLabel(i.source)} file`;
-                          const sizeOf = d.size ? formatBytes(d.size) : kind === "image" || t === "docs" || t === "sheets" ? fmtBytes(itemBytes(i)) : "";
                           const on = checked.has(i.id);
                           const middle = app === "docs" ? (t === "docs" ? String(docWords(d)) : "—") : app === "sheets" ? (t === "sheets" ? "1+" : "—") : appLabel(t === "docs" || t === "sheets" ? t : i.source);
                           const linkOpen = (e: React.MouseEvent) => {
@@ -1702,9 +1701,7 @@ export default function Suite(props: Props) {
                                       <b>{d.name || "Untitled"}</b>
                                       <small>
                                         {sub}
-                                        <span className="row-sub-mobile">
-                                          {sizeOf ? ` · ${sizeOf}` : ""} · {fmtWhen(d.updated ?? d.created)}
-                                        </span>
+                                        <span className="row-sub-mobile"> · {fmtWhen(d.updated ?? d.created)}</span>
                                       </small>
                                     </span>
                                   </button>

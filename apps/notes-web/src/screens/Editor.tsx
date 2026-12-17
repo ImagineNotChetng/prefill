@@ -222,7 +222,7 @@ export function Editor({
           }
         }}
       >
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-1.5" data-no-print>
+        <div className="note-secondary mb-4 flex flex-wrap items-center justify-end gap-1.5" data-no-print>
           <button
             type="button"
             className="action h-8 gap-1.5 px-2.5 text-[12.5px]"
