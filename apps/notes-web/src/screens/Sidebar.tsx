@@ -9,6 +9,7 @@ import { canMoveFolder, childFolders, childPages, pathOf, subtree, type Folder }
 import type { Entry, Page } from "../notes/types";
 import { AppMenu } from "../AppMenu";
 import { BASE } from "../base";
+import { handOffTo } from "../cross";
 import { Logo } from "../ui";
 import { usePhone } from "../device";
 import { modKey } from "../platform";
@@ -546,6 +547,17 @@ export function Sidebar({
                 + New
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => void handOffTo("drive", "/drive/?home=1")}
+              className="flex min-h-8 w-full items-center gap-2 px-2 text-left hover:bg-hair/60 pointer-coarse:min-h-10"
+            >
+              <span aria-hidden className="flex w-4 justify-center">
+                <Icon name="grid" />
+              </span>
+              Home
+              <span className="ml-auto font-mono text-[10px] text-muted">dashboard</span>
+            </button>
             {(["Starred", "Recently opened", "Trash"] as const).map((name) => (
               <button key={name} onClick={() => library(name)} className="flex min-h-8 w-full items-center gap-2 px-2 text-left hover:bg-hair/60 pointer-coarse:min-h-10">
                 <span aria-hidden className="flex w-4 justify-center">
