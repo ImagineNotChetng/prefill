@@ -1,6 +1,17 @@
 /** Starting points for new documents and spreadsheets. Plain local strings; nothing leaves the browser. */
 
-export type DocTemplate = { id: string; name: string; blurb: string; body: string };
+/** Miniature layout blocks for the template gallery thumbnails. */
+export type DocPreviewBlock =
+  | { k: "title"; t: string }
+  | { k: "meta"; n: number }
+  | { k: "head"; t: string }
+  | { k: "para"; n: number }
+  | { k: "list"; n: number; check?: boolean }
+  | { k: "table"; c: number; r: number }
+  | { k: "sign" }
+  | { k: "gap" };
+
+export type DocTemplate = { id: string; name: string; blurb: string; body: string; preview: DocPreviewBlock[] };
 export type SheetTemplate = { id: string; name: string; blurb: string; csv: string };
 
 export const DOC_TEMPLATES: DocTemplate[] = [
@@ -37,6 +48,7 @@ Outline the budget, people and tools needed.
 2. Agree on the scope
 3. Confirm dates
 `,
+    preview: [{ k: "title", t: "Project proposal" }, { k: "meta", n: 2 }, { k: "gap" }, { k: "head", t: "The problem" }, { k: "para", n: 2 }, { k: "head", t: "Approach" }, { k: "list", n: 3 }, { k: "table", c: 3, r: 3 }],
   },
   {
     id: "meeting",
@@ -63,6 +75,7 @@ Outline the budget, people and tools needed.
 
 ## Next meeting
 `,
+    preview: [{ k: "title", t: "Meeting notes" }, { k: "meta", n: 2 }, { k: "gap" }, { k: "head", t: "Agenda" }, { k: "list", n: 2 }, { k: "gap" }, { k: "head", t: "Action items" }, { k: "list", n: 3, check: true }],
   },
   {
     id: "report",
@@ -87,6 +100,7 @@ One short paragraph on the month.
 ## Next steps
 - 
 `,
+    preview: [{ k: "title", t: "Monthly report" }, { k: "para", n: 2 }, { k: "gap" }, { k: "table", c: 4, r: 3 }, { k: "gap" }, { k: "head", t: "Highlights" }, { k: "list", n: 2 }],
   },
   {
     id: "invoice",
@@ -108,6 +122,7 @@ One short paragraph on the month.
 
 Payment details:
 `,
+    preview: [{ k: "title", t: "Invoice" }, { k: "meta", n: 2 }, { k: "gap" }, { k: "table", c: 4, r: 3 }, { k: "gap" }, { k: "para", n: 1 }, { k: "sign" }],
   },
   {
     id: "letter",
@@ -120,6 +135,7 @@ I wanted to write to you about
 With love,
 
 `,
+    preview: [{ k: "title", t: "Dear friend," }, { k: "gap" }, { k: "para", n: 3 }, { k: "gap" }, { k: "para", n: 2 }, { k: "gap" }, { k: "para", n: 1 }, { k: "sign" }],
   },
   {
     id: "brief",
@@ -154,6 +170,7 @@ Out of scope:
 ## Team
 - 
 `,
+    preview: [{ k: "title", t: "Project brief" }, { k: "meta", n: 3 }, { k: "gap" }, { k: "head", t: "Goal" }, { k: "para", n: 2 }, { k: "head", t: "Timeline" }, { k: "table", c: 2, r: 3 }],
   },
 ];
 

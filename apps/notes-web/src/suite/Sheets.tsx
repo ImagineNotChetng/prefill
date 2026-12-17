@@ -131,6 +131,61 @@ function readSelection(model: Model): Selection | null {
 
 const address = (s: Selection) => (s.single ? `${col(s.left - 1)}${s.top}` : `${col(s.left - 1)}${s.top}:${col(s.right - 1)}${s.bottom}`);
 
+function selectionFromRange(model: Model, sheet: number, top: number, left: number, bottom: number, right: number): Selection | null {
+  try {
+    const cells: Selection["cells"] = [];
+    for (let r = top; r <= bottom && cells.length < 2000; r++)
+      for (let c = left; c <= right && cells.length < 2000; c++) {
+        const text = model.getFormattedCellValue(sheet, r, c);
+        cells.push({ r, c, text, value: numOf(text) });
+      }
+    return { sheet, top, left, bottom, right, cells, single: top === bottom && left === right };
+  } catch {
+    return null;
+  }
+}
+
+/** The smallest block of cells that holds this sheet's data; used to suggest a chart range. */
+function populatedBlock(model: Model, sheet: number): { top: number; left: number; bottom: number; right: number } | null {
+  let top = Infinity, left = Infinity, bottom = 0, right = 0, count = 0;
+  for (let r = 1; r <= 200; r++) {
+    let cols: number[];
+    try {
+      cols = Array.from(model.getColumnsWithData(sheet, r));
+    } catch {
+      continue;
+    }
+    for (const c of cols) {
+      if (c < 1 || c > 40) continue;
+      let text = "";
+      try {
+        text = model.getFormattedCellValue(sheet, r, c).trim();
+      } catch {
+        text = "";
+      }
+      if (!text) continue;
+      count++;
+      top = Math.min(top, r);
+      bottom = Math.max(bottom, r);
+      left = Math.min(left, c);
+      right = Math.max(right, c);
+    }
+  }
+  if (!count || !Number.isFinite(top)) return null;
+  return { top, left, bottom, right };
+}
+
+const SUMMARY_ROW = /^(grand\s+)?(total|totals|subtotal|subtotals|sum|balance|net)\b/i;
+const numericText = (v: string) => /^[\s$€£¥]?[-+(]?[\d,.]+[)%]?$/.test(v.trim());
+/** A summary row (Total, Subtotal…) is shown apart from the records it adds up. */
+function isSummaryRow(r: number, cell: (r: number, c: number) => string, cols: number): boolean {
+  const first = cell(r, 1).trim();
+  if (SUMMARY_ROW.test(first)) return true;
+  if (first) return false;
+  const rest = Array.from({ length: cols - 1 }, (_, c) => cell(r, c + 2).trim()).filter(Boolean);
+  return rest.length >= 2 && rest.every(numericText);
+}
+
 // ── formula assistant dictionary
 
 const FORMULAS: Record<string, { syntax: string; about: string; example: string }> = {
@@ -206,7 +261,7 @@ function vizFrom(sel: Selection): VizData {
   };
 }
 
-function Visualize({ sel, onClose }: { sel: Selection; onClose: () => void }) {
+function Visualize({ sel, suggested, onClose, onSelectData }: { sel: Selection; suggested?: boolean; onClose: () => void; onSelectData?: () => void }) {
   const data = useMemo(() => vizFrom(sel), [sel]);
   const numeric = data.values.length > 0;
   const [type, setType] = useState<VizType>(() => {
@@ -233,9 +288,12 @@ function Visualize({ sel, onClose }: { sel: Selection; onClose: () => void }) {
   return (
     <div className="viz-panel" role="dialog" aria-modal="true" aria-label="Visualize selection">
       <div className="viz-head">
-        <div>
-          <strong className="text-[14px]">Visualize</strong>
-          <span className="ml-2 font-mono text-[11.5px] text-muted">{address(sel)}</span>
+        <div className="min-w-0">
+          <div>
+            <strong className="text-[14px]">Visualize</strong>
+            <span className="ml-2 font-mono text-[11.5px] text-muted">{address(sel)}</span>
+          </div>
+          {suggested && <span className="font-mono text-[10.5px] text-muted">Suggested from the data around your cursor</span>}
         </div>
         <button type="button" aria-label="Close Visualize" onClick={onClose} className="size-8 text-lg">
           ×
@@ -243,7 +301,15 @@ function Visualize({ sel, onClose }: { sel: Selection; onClose: () => void }) {
       </div>
       <div className="viz-tabs" role="tablist" aria-label="Visualization type">
         {VIZ_TYPES.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={type === id} disabled={!numeric && !["status", "progress"].includes(id)} onClick={() => setType(id)}>
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={type === id}
+            disabled={!numeric && !["status", "progress"].includes(id)}
+            title={!numeric && !["status", "progress"].includes(id) ? "Needs numbers — select a range that includes numeric cells" : undefined}
+            onClick={() => setType(id)}
+          >
             {label}
           </button>
         ))}
@@ -258,6 +324,16 @@ function Visualize({ sel, onClose }: { sel: Selection; onClose: () => void }) {
               </span>
             ))}
             {!data.texts.length && <p className="preview-note">Select a range with numbers to see charts, progress bars and heatmaps.</p>}
+            {!numeric && (
+              <div className="viz-need-data">
+                <p>Bar, line, progress, heatmap and sparkline need numbers. Text-only ranges work with Status chips.</p>
+                {onSelectData && (
+                  <button type="button" className="viz-select-data" onClick={onSelectData}>
+                    Select data
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : type === "bar" ? (
           <svg viewBox={`0 0 ${W} ${H}`} className="viz-svg" role="img" aria-label="Bar chart preview">
@@ -384,7 +460,9 @@ function MobileRecords({ model, tick, onChanged }: { model: Model; tick: number;
   const cell = (r: number, c: number) => values[col(c - 1) + r] ?? "";
   const headers = Array.from({ length: colsN }, (_, c) => cell(1, c + 1));
   const records: number[] = [];
-  for (let r = 2; r <= rowsN; r++) if (Array.from({ length: colsN }, (_, c) => cell(r, c + 1)).some((v) => v !== "")) records.push(r);
+  const summaryRows: number[] = [];
+  for (let r = 2; r <= rowsN; r++)
+    if (Array.from({ length: colsN }, (_, c) => cell(r, c + 1)).some((v) => v !== "")) (isSummaryRow(r, cell, colsN) ? summaryRows : records).push(r);
   const startEdit = (r: number) => {
     const d: Record<string, string> = {};
     for (let c = 1; c <= colsN; c++) d[col(c - 1)] = r <= rowsN ? cell(r, c) : "";
@@ -469,7 +547,27 @@ function MobileRecords({ model, tick, onChanged }: { model: Model; tick: number;
           </div>
         );
       })}
-      {records.length === 0 && <p className="preview-note p-4">Nothing to show yet. Add a record to get started.</p>}
+      {summaryRows.length > 0 && (
+        <section className="record-summary" aria-label="Summary rows">
+          <h3 className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">Summary</h3>
+          {summaryRows.map((r) => (
+            <div key={r} className="record-summary-row">
+              <strong>{cell(r, 1) || "Total"}</strong>
+              <dl>
+                {headers.slice(1).map((h, i) =>
+                  cell(r, i + 2) !== "" ? (
+                    <div key={i}>
+                      <dt>{h || col(i + 1)}</dt>
+                      <dd>{cell(r, i + 2)}</dd>
+                    </div>
+                  ) : null,
+                )}
+              </dl>
+            </div>
+          ))}
+        </section>
+      )}
+      {records.length === 0 && summaryRows.length === 0 && <p className="preview-note p-4">Nothing to show yet. Add a record to get started.</p>}
     </div>
   );
 }
@@ -490,7 +588,8 @@ function MobileForm({ model, tick, onChanged }: { model: Model; tick: number; on
   const cell = (r: number, c: number) => values[col(c - 1) + r] ?? "";
   const headers = Array.from({ length: colsN }, (_, c) => cell(1, c + 1));
   const records: number[] = [];
-  for (let r = 2; r <= rowsN; r++) if (Array.from({ length: colsN }, (_, c) => cell(r, c + 1)).some((v) => v !== "")) records.push(r);
+  for (let r = 2; r <= rowsN; r++)
+    if (Array.from({ length: colsN }, (_, c) => cell(r, c + 1)).some((v) => v !== "") && !isSummaryRow(r, cell, colsN)) records.push(r);
   const [index, setIndex] = useState<number | "new">(records[0] ?? "new");
   const [form, setForm] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState("");
@@ -539,6 +638,26 @@ function MobileForm({ model, tick, onChanged }: { model: Model; tick: number; on
   );
 }
 
+type FitState = { sheet: number; lastCol: number; widths: number[]; target: number };
+function restoreFit(book: Model, f: FitState) {
+  for (let c = 1; c <= f.lastCol; c++) {
+    try {
+      book.setColumnsWidth(f.sheet, c, c, f.widths[c - 1]);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+function applyFit(book: Model, f: FitState) {
+  for (let c = 1; c <= f.lastCol; c++) {
+    try {
+      book.setColumnsWidth(f.sheet, c, c, f.target);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export default function Sheets({
   data,
   change,
@@ -555,9 +674,12 @@ export default function Sheets({
   const [notice, setNotice] = useState("");
   const [tick, setTick] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
-  const [viz, setViz] = useState<Selection | null>(null);
+  const [viz, setViz] = useState<{ sel: Selection; suggested: boolean } | null>(null);
   const [mobileView, setMobileView] = useState<"grid" | "records" | "form">("grid");
   const [fit, setFit] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  /** Fit is a viewing preference: the fitted widths are never saved, and the originals come back when it is turned off. */
+  const fitRef = useRef<{ sheet: number; lastCol: number; widths: number[]; target: number } | null>(null);
   const [assist, setAssist] = useState<ReturnType<typeof formulaHelp>>(null);
   const [renaming, setRenaming] = useState<{ index: number; value: string } | null>(null);
   const noticeTimer = useRef(0);
@@ -575,18 +697,32 @@ export default function Sheets({
   }, []);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
+  /** Encode the workbook with the original column widths, even while Fit is changing them on screen. */
+  const encodeStable = useCallback(() => {
+    const book = modelRef.current;
+    if (!book) return "";
+    const f = fitRef.current;
+    if (!f) return encode(book);
+    restoreFit(book, f);
+    try {
+      return encode(book);
+    } finally {
+      applyFit(book, f);
+    }
+  }, []);
+
   /** Save the whole workbook right away after an action that edits the model directly. */
   const commit = useCallback(() => {
     const book = modelRef.current;
     if (!book) return;
     try {
       book.flushSendQueue();
-      save.current(encode(book));
+      save.current(encodeStable());
       fail("");
     } catch {
       fail("Could not save the spreadsheet. Keep this tab open and export a copy.");
     }
-  }, []);
+  }, [encodeStable]);
 
   useEffect(() => {
     let closed = false;
@@ -598,7 +734,7 @@ export default function Sheets({
         // The local edit queue encodes an empty list as one zero byte. Never transmit diffs.
         if (book.flushSendQueue().length > 1) dirty = true;
         if (dirty) {
-          save.current(encode(book));
+          save.current(encodeStable());
           dirty = false;
           fail("");
         }
@@ -686,10 +822,15 @@ export default function Sheets({
       if (!book) return;
       try {
         if (format === "xlsx") {
-          download(
-            data.name + ".xlsx",
-            new Blob([new Uint8Array(book.toXlsx())], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-          );
+          const f = fitRef.current;
+          if (f) restoreFit(book, f);
+          let bytes: Uint8Array;
+          try {
+            bytes = book.toXlsx();
+          } finally {
+            if (f) applyFit(book, f);
+          }
+          download(data.name + ".xlsx", new Blob([new Uint8Array(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
         } else {
           const sheet = book.getSelectedSheet();
           download(book.getWorksheetsProperties()[sheet].name + ".csv", new Blob([csv(sheetValues(book, sheet))], { type: "text/csv" }));
@@ -722,8 +863,21 @@ export default function Sheets({
   const openVisualize = useCallback(() => {
     const book = modelRef.current;
     if (!book) return;
-    const sel = readSelection(book);
-    if (sel) setViz(sel);
+    let sel = readSelection(book);
+    if (!sel) return;
+    let suggested = false;
+    // With a single cell selected, suggest the block of data around it so charts work right away.
+    if (sel.single) {
+      const block = populatedBlock(book, sel.sheet);
+      if (block && (block.right > block.left || block.bottom > block.top)) {
+        const whole = selectionFromRange(book, sel.sheet, block.top, block.left, block.bottom, block.right);
+        if (whole) {
+          sel = whole;
+          suggested = true;
+        }
+      }
+    }
+    setViz({ sel, suggested });
   }, []);
 
   const addSheet = useCallback(() => {
@@ -784,34 +938,59 @@ export default function Sheets({
     }
     setMenu(null);
   };
-  const setWidths = (w: number) => {
+  const toggleFit = () => {
+    const book = modelRef.current;
+    if (!book) return;
+    // Turning Fit off puts the original column widths back; nothing was saved, so nothing to undo.
+    if (fitRef.current) {
+      restoreFit(book, fitRef.current);
+      fitRef.current = null;
+      setFit(false);
+      refresh((r) => r + 1);
+      flash("Original column widths restored");
+      setMenu(null);
+      return;
+    }
+    // Measure every column that holds data on this sheet.
+    const rows = new Set<number>();
+    for (let r = 1; r <= 60; r++) rows.add(r);
     try {
-      model.setColumnsWidth(sheetIndex, 1, Math.max(1, sel?.right ?? 8), w);
+      for (const r of Array.from(book.getRowsWithData(sheetIndex, 1))) if (r >= 1 && r <= 400) rows.add(r);
     } catch {
       /* ignore */
     }
-  };
-  const toggleFit = () => {
-    if (!fit) {
-      // Fit the used columns (at least the selection) inside the grid's width.
-      const used = model.getColumnsWithData(sheetIndex, 1);
-      let lastCol = 6;
-      for (const c of Array.from(used)) lastCol = Math.max(lastCol, c);
-      for (let r = 2; r <= Math.min(30, 200); r++) for (const c of Array.from(model.getColumnsWithData(sheetIndex, r))) lastCol = Math.max(lastCol, c);
-      lastCol = Math.min(12, Math.max(lastCol, sel?.right ?? 6));
-      const width = stage.current?.querySelector<HTMLElement>(".sheet-canvas")?.clientWidth ?? window.innerWidth;
-      const target = Math.max(52, Math.min(140, Math.floor((width - 54) / lastCol)));
-      setWidths(target);
-      setFit(true);
-      flash("Columns fitted to the screen");
-      refresh((r) => r + 1);
-      commit();
-    } else {
-      setWidths(100);
-      setFit(false);
-      refresh((r) => r + 1);
-      commit();
+    let lastCol = 1;
+    for (const r of rows) {
+      try {
+        for (const c of Array.from(book.getColumnsWithData(sheetIndex, r))) lastCol = Math.max(lastCol, c);
+      } catch {
+        /* ignore */
+      }
     }
+    lastCol = Math.min(16, Math.max(1, lastCol));
+    const width = stage.current?.querySelector<HTMLElement>(".sheet-canvas")?.clientWidth ?? window.innerWidth;
+    const target = Math.floor((width - 54) / lastCol);
+    if (phone && target < 72) {
+      // Squeezing this many columns would cut the numbers in half; Records keeps every value whole.
+      flash("Too many columns to fit readably — opened Records view");
+      setMobileView("records");
+      setFit(false);
+      setMenu(null);
+      return;
+    }
+    const widths = Array.from({ length: lastCol }, (_, i) => {
+      try {
+        return book.getColumnWidth(sheetIndex, i + 1);
+      } catch {
+        return 100;
+      }
+    });
+    const state = { sheet: sheetIndex, lastCol, widths, target: Math.max(56, Math.min(180, target)) };
+    fitRef.current = state;
+    applyFit(book, state);
+    setFit(true);
+    flash(`Fitted ${lastCol} ${lastCol === 1 ? "column" : "columns"} to the screen`);
+    refresh((r) => r + 1);
     setMenu(null);
   };
   const renameSheet = () => {
@@ -995,7 +1174,17 @@ export default function Sheets({
             )}
           </div>
         )}
-        {viz && <Visualize sel={viz} onClose={() => setViz(null)} />}
+        {viz && (
+          <Visualize
+            sel={viz.sel}
+            suggested={viz.suggested}
+            onClose={() => setViz(null)}
+            onSelectData={() => {
+              setViz(null);
+              flash("Drag over the numbers you want to chart, then tap Visualize");
+            }}
+          />
+        )}
       </div>
       <div className="sheet-stats" role="status" aria-live="off">
         <span className="font-mono">{sel ? address(sel) : "—"}</span>
@@ -1021,24 +1210,55 @@ export default function Sheets({
       </div>
       {phone && mobileView === "grid" && (
         <div className="sheet-bottom-panel" aria-label="Cell actions">
-          {sel?.single ? (
-            <>
-              <span className="font-mono text-[11px] text-muted">{col(sel.left - 1)} column · row {sel.top}</span>
-              <button type="button" aria-pressed={!!font?.b} onClick={() => applyStyle("font.b", String(!font?.b))}><b>B</b></button>
-              <button type="button" aria-pressed={numFmt === FMT.currency} onClick={() => applyStyle("num_fmt", FMT.currency)}>$</button>
-              <button type="button" aria-pressed={numFmt === FMT.percent} onClick={() => applyStyle("num_fmt", FMT.percent)}>%</button>
-              <button type="button" onClick={() => { setMenu("format"); save.current(encode(model)); }}>Format…</button>
-            </>
-          ) : (
-            <>
-              <span className="font-mono text-[11px]">{sel ? `${selRows}×${selCols}` : ""}{stats ? ` · Sum ${fmtNum(stats.sum)} · Avg ${fmtNum(stats.avg)}` : ""}</span>
-              <button type="button" onClick={openVisualize}>▥ Chart</button>
-            </>
-          )}
-          <button type="button" className="ml-auto" onClick={() => { setMobileView("records"); }}>
+          <button type="button" className="sheet-bottom-format" aria-expanded={formatOpen} onClick={() => setFormatOpen((v) => !v)}>
+            <b>{sel?.single ? `${col(sel.left - 1)}${sel.top}` : sel ? `${selRows}×${selCols}` : "Cell"}</b>
+            <span>{formatOpen ? "Done" : "Format"}</span>
+          </button>
+          <span className="sheet-bottom-summary font-mono">{sel?.single ? sel.cells[0]?.text || "Empty cell" : stats ? `Sum ${fmtNum(stats.sum)} · Avg ${fmtNum(stats.avg)}` : ""}</span>
+          <button type="button" onClick={() => setMobileView("records")}>
             Records
           </button>
-          <button type="button" onClick={() => { save.current(encode(model)); }}>Save</button>
+          <button type="button" onClick={() => { save.current(encodeStable()); flash("Saved"); }}>
+            Save
+          </button>
+          {formatOpen && (
+            <div className="sheet-bottom-sheet" role="group" aria-label="Formatting">
+              <div className="sheet-bottom-row">
+                <button type="button" aria-pressed={!!font?.b} onClick={() => applyStyle("font.b", String(!font?.b))}>
+                  <b>Bold</b>
+                </button>
+                <button type="button" aria-pressed={!!font?.i} onClick={() => applyStyle("font.i", String(!font?.i))}>
+                  <i>Italic</i>
+                </button>
+                <button type="button" aria-pressed={!!font?.u} onClick={() => applyStyle("font.u", String(!font?.u))}>
+                  <u>Underline</u>
+                </button>
+                <button type="button" aria-pressed={alignment?.horizontal === "left"} onClick={() => applyStyle("alignment.horizontal", "left")}>
+                  Left
+                </button>
+                <button type="button" aria-pressed={alignment?.horizontal === "center"} onClick={() => applyStyle("alignment.horizontal", "center")}>
+                  Centre
+                </button>
+                <button type="button" aria-pressed={alignment?.horizontal === "right"} onClick={() => applyStyle("alignment.horizontal", "right")}>
+                  Right
+                </button>
+              </div>
+              <div className="sheet-bottom-row">
+                <button type="button" aria-pressed={numFmt === FMT.currency} onClick={() => applyStyle("num_fmt", FMT.currency)}>
+                  $ Currency
+                </button>
+                <button type="button" aria-pressed={numFmt === FMT.percent} onClick={() => applyStyle("num_fmt", FMT.percent)}>
+                  % Percent
+                </button>
+                <button type="button" aria-pressed={numFmt === FMT.general} onClick={() => applyStyle("num_fmt", FMT.general)}>
+                  123 General
+                </button>
+                <button type="button" onClick={() => { setFormatOpen(false); openVisualize(); }}>
+                  ▥ Visualize
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </>

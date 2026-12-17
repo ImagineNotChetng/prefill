@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import { fileKind } from "../notes/files";
-import { bytes, isFile, type Data, type Item } from "./storage";
+import { bytes, describeAttachmentError, isFile, type AttachmentFailure, type Data, type Item } from "./storage";
 import { parseCSV } from "./grid";
 
 const PdfPreview = lazy(() => import("../screens/PdfPreview"));
@@ -128,22 +128,34 @@ export function FileGlyph({ kind, size = 20, tile = false }: { kind: Kind; size?
   );
 }
 
-/** Decrypt an image item to an object URL for thumbnails and previews. */
-export function useImageUrl(item: Item | undefined): string {
+export type AttachmentImageState = { url: string; loading: boolean; failed: AttachmentFailure | null; retry: () => void };
+
+/** Decrypt an image item to an object URL, keeping the reason when it cannot be loaded. */
+export function useAttachmentImage(item: Item | undefined): AttachmentImageState {
   const [url, setUrl] = useState("");
-  const key = item ? `${item.id}:${item.version}` : "";
+  const [failed, setFailed] = useState<AttachmentFailure | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const key = item ? `${item.id}:${item.version}:${attempt}` : "";
   useEffect(() => {
     let live = true;
     let href = "";
     setUrl("");
-    if (!item || !isFile(item) || kindOf(item) !== "image") return;
+    setFailed(null);
+    if (!item || !isFile(item) || kindOf(item) !== "image" || item.data.driveTrash) return;
+    setLoading(true);
     bytes(item).then(
       (b) => {
         if (!live) return;
         href = URL.createObjectURL(new Blob([b as BlobPart], { type: item.data.mime || "image/*" }));
         setUrl(href);
+        setLoading(false);
       },
-      () => {},
+      (e) => {
+        if (!live) return;
+        setFailed(describeAttachmentError(e));
+        setLoading(false);
+      },
     );
     return () => {
       live = false;
@@ -151,7 +163,38 @@ export function useImageUrl(item: Item | undefined): string {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return url;
+  return { url, loading, failed, retry: () => setAttempt((n) => n + 1) };
+}
+
+/** Decrypt an image item to an object URL for thumbnails and previews. */
+export function useImageUrl(item: Item | undefined): string {
+  return useAttachmentImage(item).url;
+}
+
+/** A clear explanation when a file cannot be shown, with the actions that can fix it. */
+export function AttachmentErrorNotice({ failure, onRetry, onDownload }: { failure: AttachmentFailure; onRetry?: () => void; onDownload?: () => void }) {
+  return (
+    <div className="attach-error" role="alert">
+      <div className="attach-error-copy">
+        <strong>{failure.title}</strong>
+        <span>{failure.detail}</span>
+      </div>
+      {(onRetry && failure.canRetry) || onDownload ? (
+        <div className="attach-error-actions">
+          {onRetry && failure.canRetry && (
+            <button type="button" className="solid" onClick={onRetry}>
+              Try again
+            </button>
+          )}
+          {onDownload && (
+            <button type="button" onClick={onDownload}>
+              Download
+            </button>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function ImageThumb({ item, className = "" }: { item: Item; className?: string }) {
@@ -328,30 +371,26 @@ export function CsvPreview({ text }: { text: string }) {
 }
 
 /** The body of a file preview dialog, chosen by file type. */
-export function FilePreview({ item, imageUrl, onOpenApp }: { item: Item; imageUrl?: string; onOpenApp?: () => void }) {
+export function FilePreview({ item, image, onOpenApp, onDownload }: { item: Item; image?: AttachmentImageState; onOpenApp?: () => void; onDownload?: () => void }) {
   const kind = kindOf(item);
   const [csvText, setCsvText] = useState<string | null>(null);
   const [mdText, setMdText] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<AttachmentFailure | null>(null);
   const [url, setUrl] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const d = item.data;
   useEffect(() => {
     let live = true;
-    setError("");
+    setError(null);
     setCsvText(null);
     setMdText(null);
     setUrl("");
     if (!isFile(item)) return;
+    const onFail = (e: unknown) => live && setError(describeAttachmentError(e));
     if (kind === "csv") {
-      bytes(item).then(
-        (b) => live && setCsvText(new TextDecoder().decode(b)),
-        () => live && setError("Could not decrypt this file."),
-      );
+      bytes(item).then((b) => live && setCsvText(new TextDecoder().decode(b)), onFail);
     } else if (kind === "markdown" && !item.data.mime?.startsWith("image/")) {
-      bytes(item).then(
-        (b) => live && setMdText(new TextDecoder().decode(b).slice(0, 1800)),
-        () => live && setError("Could not decrypt this file."),
-      );
+      bytes(item).then((b) => live && setMdText(new TextDecoder().decode(b).slice(0, 1800)), onFail);
     } else if (kind === "audio" || kind === "video") {
       bytes(item).then(
         (b) => {
@@ -359,21 +398,22 @@ export function FilePreview({ item, imageUrl, onOpenApp }: { item: Item; imageUr
           const href = URL.createObjectURL(new Blob([b as BlobPart], { type: d.mime || (kind === "audio" ? "audio/*" : "video/*") }));
           setUrl(href);
         },
-        () => live && setError("Could not decrypt this file."),
+        onFail,
       );
     }
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item.id, item.version, kind]);
+  }, [item.id, item.version, kind, attempt]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
-  if (error) return <p role="alert" className="preview-note">{error}</p>;
   if (kind === "image") {
-    if (imageUrl) return <img className="file-preview-img" src={imageUrl} alt={d.name} />;
+    if (image?.url) return <img className="file-preview-img" src={image.url} alt={d.name} />;
+    if (image?.failed) return <AttachmentErrorNotice failure={image.failed} onRetry={image.retry} onDownload={onDownload} />;
     return <p className="preview-note">Decrypting image…</p>;
   }
+  if (error) return <AttachmentErrorNotice failure={error} onRetry={() => setAttempt((n) => n + 1)} onDownload={onDownload} />;
   if (kind === "csv") {
     if (csvText === null) return <p className="preview-note">Reading the table…</p>;
     return <CsvPreview text={csvText} />;

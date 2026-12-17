@@ -27,6 +27,8 @@ import {
   download,
   remove,
   isFile,
+  AttachmentError,
+  describeAttachmentError,
   type Item,
   type Data,
 } from "./storage";
@@ -35,6 +37,7 @@ import { local } from "./local";
 import { Modal } from "./Modal";
 import { ShareDialog } from "./ShareDialog";
 import { HomeDashboard } from "./Home";
+import { usePrivateMode } from "./privacy";
 import { DOC_TEMPLATES, SHEET_TEMPLATES, type DocTemplate, type SheetTemplate } from "./templates";
 import {
   FileGlyph,
@@ -51,7 +54,7 @@ import {
   itemBytes,
   kindOf,
   linkLabel,
-  useImageUrl,
+  useAttachmentImage,
 } from "./bits";
 import { FOLDER_COLORS, PIXEL_ICON_NAMES, PixelIcon } from "../screens/PageBits";
 import { parseCSV } from "./grid";
@@ -488,12 +491,7 @@ function DocsHome({ docs, onOpen, onCreate, onTemplate }: { docs: Item[]; onOpen
         <div className="template-grid">
           {DOC_TEMPLATES.map((t) => (
             <button key={t.id} type="button" className="template-card" onClick={() => onTemplate(t)}>
-              <span className="template-doc" aria-hidden>
-                <b>{t.name}</b>
-                {t.body.split("\n").slice(0, 5).map((line, i) => (
-                  <i key={i} data-h={line.startsWith("#") ? "h" : ""}>{line.replace(/^#{1,3}\s+/, "").replace(/\*\*/g, "").slice(0, 26) || "\u00a0"}</i>
-                ))}
-              </span>
+              <TemplatePreview t={t} />
               <strong>{t.name}</strong>
               <span>{t.blurb}</span>
             </button>
@@ -501,6 +499,42 @@ function DocsHome({ docs, onOpen, onCreate, onTemplate }: { docs: Item[]; onOpen
         </div>
       </section>
     </div>
+  );
+}
+
+/** A miniature page that mirrors the template's real layout: title, headings, tables, lists. */
+function TemplatePreview({ t }: { t: DocTemplate }) {
+  const widths = [100, 88, 72, 94, 64, 82, 58];
+  return (
+    <span className={`template-doc template-doc--${t.id}`} aria-hidden>
+      {t.preview.map((b, i) => {
+        if (b.k === "title") return <b key={i} className="td-title">{b.t}</b>;
+        if (b.k === "meta") return <span key={i} className="td-meta">{Array.from({ length: b.n }, (_, j) => <i key={j} />)}</span>;
+        if (b.k === "head") return <em key={i} className="td-head">{b.t}</em>;
+        if (b.k === "para") return <span key={i} className="td-para">{Array.from({ length: b.n }, (_, j) => <i key={j} style={{ width: `${widths[(i + j) % widths.length]}%` }} />)}</span>;
+        if (b.k === "list")
+          return (
+            <span key={i} className={`td-list${b.check ? " td-list--check" : ""}`}>
+              {Array.from({ length: b.n }, (_, j) => (
+                <span key={j}>
+                  <u />
+                  <i style={{ width: `${[78, 64, 86, 58][j % 4]}%` }} />
+                </span>
+              ))}
+            </span>
+          );
+        if (b.k === "table")
+          return (
+            <span key={i} className="td-table" style={{ gridTemplateColumns: `repeat(${b.c}, minmax(0, 1fr))` }}>
+              {Array.from({ length: b.c * b.r }, (_, j) => (
+                <i key={j} data-head={j < b.c ? "true" : undefined} />
+              ))}
+            </span>
+          );
+        if (b.k === "sign") return <span key={i} className="td-sign" />;
+        return <span key={i} className="td-gap" />;
+      })}
+    </span>
   );
 }
 
@@ -562,6 +596,7 @@ function SheetsHome({ sheets, onOpen, onCreate, onTemplate }: { sheets: Item[]; 
 export default function Suite(props: Props) {
   const { me, onUsage, onOpenSecurity, onLogout } = props;
   const phone = usePhone();
+  const privateMode = usePrivateMode();
   const generation = useRef(0);
   const [refresh, reload] = useState(0);
   const cursors = useRef(new Map<(typeof sources)[number], number>());
@@ -661,7 +696,10 @@ export default function Suite(props: Props) {
   function act(fn: () => Promise<unknown>) {
     fail("");
     void fn().catch((e) => {
-      fail(message(e));
+      if (e instanceof AttachmentError) {
+        const f = describeAttachmentError(e);
+        fail(f.title + ". " + f.detail);
+      } else fail(message(e));
       say("");
     });
   }
@@ -1110,6 +1148,9 @@ export default function Suite(props: Props) {
   const currentIsDoc = current?.data.type === "docs";
 
   // The title bar element shared by desktop (editable input) and phone (tappable full title).
+  const homeSearch = !current && view === "Home" ? (
+    <input ref={query} className="search home-search" aria-label="Search everything" placeholder={`Search everything      ${modKey} K`} value={search} onChange={(e) => find(e.target.value)} />
+  ) : null;
   const titleEl = current ? (
     phone ? (
       <button type="button" className="title-btn" onClick={() => setTitleOpen(true)} title={current.data.name} aria-label={`Document title: ${current.data.name}. Tap for details and rename.`}>
@@ -1126,7 +1167,7 @@ export default function Suite(props: Props) {
   return (
     <main
       className="suite"
-      data-product={app}
+      data-product={view === "Home" && !current ? "home" : app}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -1146,7 +1187,7 @@ export default function Suite(props: Props) {
         }}
       />
       <header className="mast">
-        {!current && (
+        {!current && view !== "Home" && (
           <button type="button" className="mobile mast-menu-btn" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} onClick={() => toggle(!menu)}>
             ☰
           </button>
@@ -1167,11 +1208,18 @@ export default function Suite(props: Props) {
             ← <span className="max-sm:hidden">Back</span>
           </button>
         )}
-        <AppMenu beforeSwitch={flush} current={app}>
-          <AppGlyph id={app} />
-          <span className="max-sm:hidden">prefill</span>
-        </AppMenu>
-        {titleEl}
+        {!current && view === "Home" ? (
+          <span className="prefill-brand">
+            <PrefillMark />
+            <span>prefill</span>
+          </span>
+        ) : (
+          <AppMenu beforeSwitch={flush} current={app}>
+            <AppGlyph id={app} />
+            <span className="max-sm:hidden">prefill</span>
+          </AppMenu>
+        )}
+        {view === "Home" && !current ? homeSearch : titleEl}
         <span className="status" aria-live="polite" key={status}>
           {status}
         </span>
@@ -1211,6 +1259,11 @@ export default function Suite(props: Props) {
           <button type="button" className="settings-btn" aria-label="Settings" title="Settings" onClick={() => account(() => setSettings(true))}>
             <Icon name="settings" />
             <span className="max-lg:hidden">Settings</span>
+          </button>
+        )}
+        {!current && view !== "Home" && (
+          <button type="button" className="mast-primary mobile" aria-label={primaryLabel} title={primaryLabel} onClick={() => { toggle(false); primaryAction(); }}>
+            <span aria-hidden>{app === "drive" ? "↑" : "＋"}</span>
           </button>
         )}
         {current && phone ? (
@@ -1373,7 +1426,8 @@ export default function Suite(props: Props) {
         </>
       ) : (
         <div className="workspace">
-          {menu && <button type="button" className="rail-scrim" aria-label="Close menu" onClick={() => toggle(false)} />}
+          {menu && view !== "Home" && <button type="button" className="rail-scrim" aria-label="Close menu" onClick={() => toggle(false)} />}
+          {view !== "Home" && (
           <aside className={"rail " + (menu ? "expanded" : "")}>
             <button type="button" className="rail-close mobile" aria-label="Close menu" onClick={() => toggle(false)}>
               <Icon name="x" />
@@ -1489,9 +1543,10 @@ export default function Suite(props: Props) {
               <button onClick={() => account(onLogout)}>Sign out</button>
             </div>
           </aside>
-          <section className="library">
+          )}
+          <section className={"library" + (view === "Home" ? " library--home" : "")}>
             {view === "Home" ? (
-              <HomeDashboard me={me} items={items} onOpenItem={openHomeItem} />
+              <HomeDashboard me={me} items={items} onOpenItem={openHomeItem} search={search} />
             ) : (
               <>
                 <div className="crumb">
@@ -1592,10 +1647,13 @@ export default function Suite(props: Props) {
                             t === "folder"
                               ? `${items.filter((v) => v.data.parent === i.id && !v.data.driveTrash).length} items`
                               : app === "docs" || t === "docs"
-                                ? `${docWords(d)} words · ${excerpt(docText(d), 72) || "Empty document"}`
+                                ? `${docWords(d)} words · ${privateMode ? "Document" : excerpt(docText(d), 72) || "Empty document"}`
                                 : t === "sheets"
                                   ? `Spreadsheet · ${linksFor.length ? `used in ${linksFor[0].name}` : "in Drive"}`
-                                  : `${appLabel(i.source)}${linksFor[0] ? " · " + linkLabel(linksFor[0].name) : ""}`;
+                                  : linksFor[0]
+                                    ? `${appLabel(linksFor[0].app)} · ${linkLabel(linksFor[0].name)}`
+                                    : `${appLabel(i.source)} file`;
+                          const sizeOf = d.size ? formatBytes(d.size) : kind === "image" || t === "docs" || t === "sheets" ? fmtBytes(itemBytes(i)) : "";
                           const on = checked.has(i.id);
                           const middle = app === "docs" ? (t === "docs" ? String(docWords(d)) : "—") : app === "sheets" ? (t === "sheets" ? "1+" : "—") : appLabel(t === "docs" || t === "sheets" ? t : i.source);
                           const linkOpen = (e: React.MouseEvent) => {
@@ -1627,19 +1685,27 @@ export default function Suite(props: Props) {
                                 {t === "docs" || t === "sheets" ? (
                                   <a href={"/" + t + "/#" + i.id} onClick={linkOpen} className="listing-main">
                                     <span className="row-thumb">
-                                      {kind === "image" ? <ImageThumb item={i} /> : <FileGlyph kind={kind} size={20} tile />}
+                                      {kind === "image" && !privateMode ? <ImageThumb item={i} /> : <FileGlyph kind={kind} size={20} tile />}
                                     </span>
                                     <span className="row-text">
                                       <b>{d.name || "Untitled"}</b>
-                                      <small>{sub}</small>
+                                      <small>
+                                        {sub}
+                                        <span className="row-sub-mobile"> · {fmtWhen(d.updated ?? d.created)}</span>
+                                      </small>
                                     </span>
                                   </a>
                                 ) : (
                                   <button type="button" className="listing-main" onClick={() => (t === "folder" && !d.driveTrash ? home(i.id) : pick(i.id))}>
-                                    <span className="row-thumb">{kind === "image" ? <ImageThumb item={i} /> : <FileGlyph kind={kind} size={20} tile />}</span>
+                                    <span className="row-thumb">{kind === "image" && !privateMode ? <ImageThumb item={i} /> : <FileGlyph kind={kind} size={20} tile />}</span>
                                     <span className="row-text">
                                       <b>{d.name || "Untitled"}</b>
-                                      <small>{sub}</small>
+                                      <small>
+                                        {sub}
+                                        <span className="row-sub-mobile">
+                                          {sizeOf ? ` · ${sizeOf}` : ""} · {fmtWhen(d.updated ?? d.created)}
+                                        </span>
+                                      </small>
                                     </span>
                                   </button>
                                 )}
@@ -1700,7 +1766,7 @@ export default function Suite(props: Props) {
                                 ? `${docWords(d)} words · ${fmtWhen(d.updated ?? d.created)}`
                                 : t === "sheets"
                                   ? `Spreadsheet · ${fmtWhen(d.updated ?? d.created)}`
-                                  : `${appLabel(i.source)}${linksFor[0] ? " · " + linkLabel(linksFor[0].name) : ""} · ${fmtWhen(d.updated ?? d.created)}`;
+                                  : `${linksFor[0] ? `${appLabel(linksFor[0].app)} · ${linkLabel(linksFor[0].name)}` : `${appLabel(i.source)} file`} · ${fmtWhen(d.updated ?? d.created)}`;
                           return (
                             <div key={i.id} className={`file-card${on ? " is-checked" : ""}`} tabIndex={0} onKeyDown={(e) => e.key === " " && e.target === e.currentTarget && (e.preventDefault(), pick(i.id))}>
                               <label className="check-wrap card-check">
@@ -1713,12 +1779,14 @@ export default function Suite(props: Props) {
                                 onClick={() => (t === "docs" || t === "sheets" ? (t === app ? act(() => edit(i)) : void handOffTo(t, "/" + t + "/#" + i.id)) : t === "folder" ? home(i.id) : pick(i.id))}
                               >
                                 <span className="card-preview">
-                                  {kind === "image" ? (
+                                  {kind === "image" && !privateMode ? (
                                     <ImageThumb item={i} className="card-thumb-img" />
-                                  ) : t === "sheets" ? (
+                                  ) : t === "sheets" && !privateMode ? (
                                     <SheetThumb data={d} version={i.version} />
-                                  ) : t === "docs" ? (
+                                  ) : t === "docs" && !privateMode ? (
                                     <span className="card-doc-preview">{excerpt(docText(d), 130) || "Empty document"}</span>
+                                  ) : privateMode ? (
+                                    <span className="card-concealed">Hidden in Private mode</span>
                                   ) : (
                                     <FileGlyph kind={kind} size={34} tile />
                                   )}
@@ -1781,11 +1849,6 @@ export default function Suite(props: Props) {
               </>
             )}
           </section>
-          {!current && view !== "Home" && (
-            <button type="button" className="fab" onClick={primaryAction} aria-label={primaryLabel}>
-              <span aria-hidden>＋</span> {primaryLabel}
-            </button>
-          )}
           {checked.size > 0 && (
             <div className="bulk-bar" role="region" aria-label="Bulk actions">
               <b>{checked.size} selected</b>
@@ -2123,7 +2186,7 @@ function FileDialog({
   const kind = kindOf(item);
   const trash = !!d.driveTrash;
   const isImg = kind === "image";
-  const imageUrl = useImageUrl(isImg ? item : undefined);
+  const image = useAttachmentImage(isImg && !trash ? item : undefined);
   const [more, setMore] = useState(false);
   const [folderIcon, setFolderIcon] = useState(d.icon ?? "");
   const [folderColor, setFolderColor] = useState(d.color ?? "");
@@ -2185,7 +2248,7 @@ function FileDialog({
           <p className="fd-trash-note">This item is in Trash. Restore it to open, share or move it again.</p>
         ) : (
           <div className="fd-preview">
-            <FilePreview item={item} imageUrl={imageUrl} onOpenApp={canOpenIn ? () => (isFile(item) ? onOpenAsCopy() : onSwitchDoc(canOpenIn as "docs" | "sheets", item.id)) : undefined} />
+            <FilePreview item={item} image={isImg ? image : undefined} onDownload={isFile(item) ? onDownload : undefined} onOpenApp={canOpenIn ? () => (isFile(item) ? onOpenAsCopy() : onSwitchDoc(canOpenIn as "docs" | "sheets", item.id)) : undefined} />
           </div>
         )}
         {!trash && usedIn.length > 0 && (
@@ -2307,5 +2370,16 @@ function FileDialog({
         </div>
       </div>
     </Modal>
+  );
+}
+
+
+/** The prefill pixel mark, used on Home's own header. */
+function PrefillMark() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden className="prefill-mark">
+      <rect width="8" height="8" fill="currentColor" />
+      <path fill="var(--color-paper, #f7f6f2)" d="M1 1h4v1H1zM1 2h1v5H1zM5 2h1v2H5zM2 4h3v1H2zM6 6h1v1H6z" />
+    </svg>
   );
 }
