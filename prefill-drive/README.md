@@ -2,21 +2,7 @@
 
 Manage encrypted files, folders and attachments across Prefill.
 
-The product source lives in `src/`. The web client shares sign-in, the encryption vault, the theme and the file model with [prefill-notes](https://github.com/sahil0x01/prefill-notes). Drive uses a separate instance of the encrypted records API. Docs and Sheets use that same Drive service.
-
-## Development
-
-Use Node 24+, pnpm 12, Git and tar on macOS or Linux.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm dev
-pnpm test
-pnpm build
-```
-
-Open [/drive/](http://localhost:5184/drive/). The dev proxy expects Accounts on port 8090, Drive on 8084 and Notes on 8080. Journal, Tasks, Notes, Docs and Sheets use their dev servers on 5182, 5183, 5181, 5185 and 5186; run them all to switch apps without leaving the single origin.
-
-`platform.mjs` extracts the pinned shared web source from a sibling checkout or fetches the commit from GitHub on first use. Product files in `src/` replace the corresponding suite modules at build time. Edit those files directly. The generated `.platform/` directory is disposable. The production output is `dist/`, served under `/drive/` with the API proxied separately.
-
-The combined suite deployment uses the snapshot in `prefill-notes/apps/notes-web/src/suite/`. Update that snapshot when releasing changes to this product.
+The active Drive client lives in the [shared suite](../prefill-notes/apps/notes-web/src/suite).
+Run the [workspace preview](../README.md) and open [/drive/](http://127.0.0.1:19405/drive/).
+Drive owns the encrypted storage used by all three editors. No source snapshot
+or sibling checkout is required.

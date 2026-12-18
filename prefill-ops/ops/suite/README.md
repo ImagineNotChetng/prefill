@@ -10,36 +10,35 @@ Select a range starting in the key column to sort or filter into a new linked sh
 
 ## Local verification
 
-Use sibling checkouts of prefill-accounts, prefill-notes, prefill-journal, prefill-tasks and prefill-ops. Run the following from the products directory after installing the web workspaces with their pinned pnpm versions. Use an empty local PostgreSQL database. The test launcher disables verification and runs only on loopback. It never needs production credentials.
+From the monorepo root, use Node 24+, pnpm 12.21, stable Rust and Docker.
+The preview database binds to 127.0.0.1:55493. Its random password stays in
+the ignored .preview directory. The browser fixture uses ports 19400–19406.
 
 ```sh
-export TEST_DATABASE_URL=postgres://localhost/prefill_suite_test
-for app in accounts notes journal tasks
-do
-  (cd "prefill-$app" && cargo build && cargo test)
-done
-for app in notes journal tasks
-do
-  (cd "prefill-$app" && pnpm --filter "@prefill/$app-web" build && pnpm --filter "@prefill/$app-web" test)
-done
-TEST_BUCKET=1 node prefill-ops/ops/suite/local.mjs
+pnpm install --frozen-lockfile
+pnpm preview:db
+pnpm build:api
+pnpm build
+pnpm test
+source .preview/postgres.env
+TEST_DATABASE_URL="postgres://postgres:$POSTGRES_PASSWORD@127.0.0.1:55493/prefill_preview" pnpm test:api
+TEST_BUCKET=1 pnpm preview
 ```
 
-Open [Drive](http://127.0.0.1:18405/drive/signup) or run the smoke test in another terminal. Use a fresh launcher for each run because the in-memory bucket deliberately interrupts the second part once. Stop it with Ctrl-C. The fixture is for disposable data and does not validate provider signatures.
+Open [Drive](http://127.0.0.1:19405/drive/signup) or run `pnpm test:browser`
+in another terminal. The smoke test needs Playwright and Chromium. Set
+PLAYWRIGHT_MODULE and CHROMIUM_BIN to their installed paths if necessary.
+The mock bucket interrupts each multipart upload once to exercise recovery.
+Its contents disappear on restart. Omit TEST_BUCKET for ordinary inline storage.
 
-```sh
-TEST_BUCKET=1 node prefill-ops/ops/suite/smoke.cjs
-```
+## Release checks
 
-The browser test uses Playwright. Set PLAYWRIGHT_MODULE to its installed directory and CHROMIUM_BIN to a Chromium binary if necessary. Omit TEST_BUCKET from the launcher to test inline storage. The launcher uses 18400 through 18406 and creates suiteqa_ schemas. Restarting clears the bucket. Use a fresh database for a fresh run.
+Use the [combined deployment notes](../../../deploy/README.md). The following
+storage checks also apply to the shared API.
 
-## Release steps
-
-1. Provision the prefill_drive schema and login. Set DRIVE_DATABASE_URL for the Notes compose stack. Use the Accounts README's APPS entry for the six routes. Only Drive gets an internal service URL among the new apps. Keep the existing price IDs and storage limits.
-2. Run migrations through the application binaries. Deploy the storage APIs before Accounts. Old bulk deletion endpoints are removed. Restart the Accounts job only after all storage inventories are reachable. Do not roll back to an Accounts binary that still requests bulk purges.
-3. The Drive API uses the existing S3-compatible settings and a drive/ key prefix. Allow the app origin to GET, PUT and HEAD and expose ETag. Configure cleanup for abandoned multipart transfers and disable bucket versioning. Test a file larger than 8 MiB against the actual provider, including retry, download and permanent removal. The current file ceiling is 100 MiB with object storage and 25 MiB inline.
-4. Deploy the web builds, import the updated prefill_notes Caddy snippet and deploy the home Worker. Keep /notes/assets available because the four paths share a build. Verify the path proxies for /drive, /docs and /sheets and account email return URLs. Keep /internal routes private.
-5. Include prefill_drive in the database recovery job. The Notes backup script accepts DATABASE_SCHEMA=prefill_drive and a separate destination. Keep an independent current encrypted object copy with a matching database dump. Verify account recovery and deletion handling in a restore rehearsal before launch. The local fixture never configures an off-site backup, DNS, Polar or outbound mail.
+1. The Drive API uses the existing S3-compatible settings and a drive/ key prefix. Allow the app origin to GET, PUT and HEAD and expose ETag. Configure cleanup for abandoned multipart transfers and disable bucket versioning. Test a file larger than 8 MiB against the actual provider, including retry, download and permanent removal. The current file ceiling is 100 MiB with object storage and 25 MiB inline.
+2. Review all six app routes in the generated edge configuration. Keep /notes/assets available because the four paths share a build. Verify the path proxies for /drive, /docs and /sheets and account email return URLs. Keep /internal routes private.
+3. Include prefill_drive in the database recovery job. The Notes backup script accepts DATABASE_SCHEMA=prefill_drive and a separate destination. Keep an independent current encrypted object copy with a matching database dump. Verify account recovery and deletion handling in a restore rehearsal before launch. The local fixture never configures an off-site backup, DNS, Polar or outbound mail.
 
 ## View-only sharing
 
