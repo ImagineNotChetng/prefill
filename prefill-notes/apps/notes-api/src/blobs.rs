@@ -30,8 +30,8 @@ const PENDING_MINUTES: i32 = 60;
 
 const NOT_CONFIGURED: ApiError = ApiError(StatusCode::SERVICE_UNAVAILABLE, "storage_unavailable");
 
-fn key(user: Uuid, id: Uuid) -> String {
-    if std::env::var("APP_ID").as_deref()==Ok("drive") {
+fn key(state: &AppState, user: Uuid, id: Uuid) -> String {
+    if state.accounts.app() == "drive" {
         return format!("drive/{user}/{id}");
     }
     format!("{user}/{id}")
@@ -114,7 +114,7 @@ pub async fn reserve(State(state): State<AppState>, headers: HeaderMap, Json(req
     if delta < 0 {
         members::give_back(&state, user.id, -delta).await;
     }
-    Ok(Json(UrlOut { url: store.upload_url(&key(user.id, req.id), req.size as u64) }))
+    Ok(Json(UrlOut { url: store.upload_url(&key(&state, user.id, req.id), req.size as u64) }))
 }
 
 const PART: i64 = 8 * 1024 * 1024;
@@ -144,7 +144,7 @@ pub async fn parts(
             .await
             .map_err(auth::db_error)?
             .ok_or(ApiError(StatusCode::NOT_FOUND, "upload_missing"))?;
-    let key = key(user.id, id);
+    let key = key(&state, user.id, id);
     if committed {
         return Ok(Json(Vec::new()));
     }
@@ -188,9 +188,9 @@ async fn discard(store: &ObjectStore, state: &AppState, user: Uuid, id: Uuid) ->
     .await
     .map_err(auth::db_error)?;
     if let Some(upload) = upload {
-        store.abort(&key(user, id), &upload).await.map_err(storage_error)?;
+        store.abort(&key(&state, user, id), &upload).await.map_err(storage_error)?;
     }
-    store.delete(&key(user, id)).await.map_err(storage_error)
+    store.delete(&key(&state, user, id)).await.map_err(storage_error)
 }
 
 /// Confirm an upload: the object must be there at exactly the size that was reserved.
@@ -209,7 +209,7 @@ pub async fn commit(State(state): State<AppState>, headers: HeaderMap, Path(id):
     if committed {
         return Ok(Json(Done { ok: true }));
     }
-    match store.size(&key(user.id, id)).await.map_err(storage_error)? {
+    match store.size(&key(&state, user.id, id)).await.map_err(storage_error)? {
         Some(n) if n as i64 == size => {}
         _ => return Err(ApiError(StatusCode::BAD_REQUEST, "upload_incomplete")),
     }
@@ -233,7 +233,7 @@ pub async fn download(State(state): State<AppState>, headers: HeaderMap, Path(id
         .await
         .map_err(auth::db_error)?;
     match found {
-        Some(true) => Ok(Json(UrlOut { url: store.download_url(&key(user.id, id)) })),
+        Some(true) => Ok(Json(UrlOut { url: store.download_url(&key(&state, user.id, id)) })),
         _ => Err(ApiError(StatusCode::NOT_FOUND, "not_found")),
     }
 }
@@ -294,10 +294,10 @@ pub async fn reap_pending(state: &AppState, store: &ObjectStore) -> anyhow::Resu
     let mut n = 0;
     for (user, id, upload) in stale {
         if let Some(upload)=upload {
-            if store.abort(&key(user,id),&upload).await.is_err(){continue}
+            if store.abort(&key(&state, user,id),&upload).await.is_err(){continue}
         }
         // One object that won't go must not hold up the rest; it is tried again next time.
-        if let Err(e) = store.delete(&key(user, id)).await {
+        if let Err(e) = store.delete(&key(&state, user, id)).await {
             tracing::warn!(error = %e, "could not remove an unfinished upload, will retry");
             continue;
         }
@@ -396,7 +396,7 @@ pub async fn evict(
     sqlx::query("UPDATE records SET deleted=true,ciphertext=''::bytea,version=version+1,seq=nextval('record_seq'),updated_at=now() WHERE user_id=$1 AND id=$2 AND NOT deleted")
         .bind(user).bind(id).execute(&mut *tx).await.map_err(auth::db_error)?;
     if req.item.external {
-        store(&state)?.delete(&key(user, id)).await.map_err(storage_error)?;
+        store(&state)?.delete(&key(&state, user, id)).await.map_err(storage_error)?;
     }
     tx.commit().await.map_err(auth::db_error)?;
     Ok(Json(Done { ok: true }))

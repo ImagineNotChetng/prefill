@@ -49,8 +49,8 @@ pub struct Billing {
 
 impl Billing {
     /// None when Polar isn't configured. Half a configuration is an error, so a typo fails at boot.
-    pub fn from_env() -> anyhow::Result<Option<Self>> {
-        let get = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    pub fn from_config(config: &prefill_service_config::Config) -> anyhow::Result<Option<Self>> {
+        let get = |k: &str| config.var(k).ok().filter(|v| !v.is_empty());
         let (Some(token), Some(webhook_secret)) = (get("POLAR_ACCESS_TOKEN"), get("POLAR_WEBHOOK_SECRET")) else {
             anyhow::ensure!(
                 get("POLAR_ACCESS_TOKEN").is_none() && get("POLAR_WEBHOOK_SECRET").is_none(),

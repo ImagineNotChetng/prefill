@@ -41,14 +41,14 @@ pub struct Push {
 }
 
 impl Push {
-    pub fn from_env() -> anyhow::Result<Option<Self>> {
-        let Some(raw) = std::env::var("VAPID_PRIVATE_KEY").ok().filter(|v| !v.is_empty()) else {
+    pub fn from_config(config: &prefill_service_config::Config) -> anyhow::Result<Option<Self>> {
+        let Some(raw) = config.var("VAPID_PRIVATE_KEY").ok().filter(|v| !v.is_empty()) else {
             tracing::warn!("VAPID_PRIVATE_KEY is not set: reminders are stored but no pushes are sent");
             return Ok(None);
         };
         let bytes = URL_SAFE_NO_PAD.decode(raw.trim())?;
         let key = SigningKey::from_slice(&bytes)?;
-        let subject = std::env::var("VAPID_SUBJECT").unwrap_or_else(|_| "mailto:support@prefill.here".into());
+        let subject = config.var("VAPID_SUBJECT").unwrap_or_else(|_| "mailto:support@prefill.here".into());
         let http = reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?;
         Ok(Some(Self::new(key, subject, http)))
     }
@@ -416,7 +416,7 @@ async fn push_user(state: &AppState, push: &Push, user: Uuid) -> anyhow::Result<
 }
 
 pub fn spawn_sender(state: AppState) {
-    tokio::spawn(async move {
+    prefill_service_config::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(30));
         loop {
             tick.tick().await;

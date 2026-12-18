@@ -60,8 +60,8 @@ pub fn parse_apps(text: &str) -> anyhow::Result<Vec<App>> {
     Ok(apps)
 }
 
-pub fn apps_from_env() -> anyhow::Result<Vec<App>> {
-    parse_apps(&std::env::var("APPS").unwrap_or_default())
+pub fn apps_from_config(config: &prefill_service_config::Config) -> anyhow::Result<Vec<App>> {
+    parse_apps(&config.var("APPS").unwrap_or_default())
 }
 
 /// The product a request came from, so emails and billing redirects link back to the app the

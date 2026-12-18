@@ -142,7 +142,7 @@ pub async fn internal_purge(State(state): State<AppState>, headers: HeaderMap, J
 
 /// Run the recount every hour.
 pub fn spawn_reconciler(state: AppState) {
-    tokio::spawn(async move {
+    prefill_service_config::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(60 * 60));
         loop {
             tick.tick().await;

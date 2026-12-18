@@ -76,8 +76,8 @@ fn presign_query(
 }
 
 impl ObjectStore {
-    pub fn from_env() -> anyhow::Result<Option<Self>> {
-        let get = |k: &str| std::env::var(k).unwrap_or_default();
+    pub fn from_config(config: &prefill_service_config::Config) -> anyhow::Result<Option<Self>> {
+        let get = |k: &str| config.var(k).unwrap_or_default();
         let (bucket, access_key, secret_key) = (get("R2_BUCKET"), get("R2_ACCESS_KEY_ID"), get("R2_SECRET_ACCESS_KEY"));
         let endpoint = match (get("R2_ENDPOINT"), get("R2_ACCOUNT_ID")) {
             (e, _) if !e.is_empty() => e,

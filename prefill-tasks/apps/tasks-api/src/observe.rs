@@ -21,12 +21,12 @@ const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 
 /// Start the reporter. Keep the returned guard alive for the life of the process: dropping it
 /// flushes what is queued. `None` when no DSN is configured.
-pub fn init() -> Option<sentry::ClientInitGuard> {
-    let dsn = std::env::var("SENTRY_DSN").ok().filter(|v| !v.trim().is_empty())?;
+pub fn init(config: &prefill_service_config::Config, service: &str) -> Option<sentry::ClientInitGuard> {
+    let dsn = config.var("SENTRY_DSN").ok().filter(|v| !v.trim().is_empty())?;
     let mut options = sentry::ClientOptions::default();
-    options.release = Some(Cow::Borrowed(concat!("tasks-api@", env!("CARGO_PKG_VERSION"))));
+    options.release = Some(Cow::Owned(format!("{service}-api@{}", env!("CARGO_PKG_VERSION"))));
     options.environment = Some(
-        std::env::var("SENTRY_ENVIRONMENT")
+        config.var("SENTRY_ENVIRONMENT")
             .ok()
             .filter(|v| !v.is_empty())
             .map_or(Cow::Borrowed("production"), Cow::Owned),
@@ -74,7 +74,8 @@ pub async fn request(req: Request, next: Next) -> Response {
     let route = route_of(req.uri().path());
     let method = req.method().clone();
 
-    let hub = Arc::new(Hub::new_from_top(Hub::current()));
+    let service_hub = req.extensions().get::<Arc<Hub>>().cloned().unwrap_or_else(Hub::current);
+    let hub = Arc::new(Hub::new_from_top(service_hub));
     hub.configure_scope(|s| {
         s.set_tag("request_id", &id);
         s.set_tag("route", format!("{method} {route}"));

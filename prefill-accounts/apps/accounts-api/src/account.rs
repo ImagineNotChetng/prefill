@@ -287,7 +287,7 @@ pub async fn start_email_change(
     let link = format!("{}/confirm-email#token={token}", crate::internal::app_url(&state, &headers));
     let (subject, body) = crate::mail::email_change_email(&link);
     let (mail, to) = (state.mail.clone(), new.clone());
-    tokio::spawn(async move {
+    prefill_service_config::spawn(async move {
         if let Err(e) = mail.send(&to, subject, body).await {
             tracing::error!(error = ?e, "sending email-change confirmation failed");
         }

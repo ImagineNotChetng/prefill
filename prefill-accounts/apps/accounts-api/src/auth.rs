@@ -503,7 +503,7 @@ async fn send_verification(state: &AppState, app_url: &str, user_id: Uuid, email
     let link = format!("{app_url}/verify#token={token}");
     let (subject, body) = verification_email(&link);
     let (mail, to) = (state.mail.clone(), email.to_owned());
-    tokio::spawn(async move {
+    prefill_service_config::spawn(async move {
         if let Err(e) = mail.send(&to, subject, body).await {
             tracing::error!(error = ?e, "sending verification email failed");
         }
@@ -620,7 +620,7 @@ pub(crate) fn parse_wrapped(text: &str) -> Option<Vec<u8>> {
 pub(crate) fn notify(state: &AppState, email: &str, what: &str) {
     let (subject, body) = crate::mail::security_notice_email(what);
     let (mail, to) = (state.mail.clone(), email.to_owned());
-    tokio::spawn(async move {
+    prefill_service_config::spawn(async move {
         if let Err(e) = mail.send(&to, subject, body).await {
             tracing::error!(error = ?e, "sending security notice failed");
         }
