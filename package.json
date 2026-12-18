@@ -1,0 +1,11 @@
+{
+  "name": "prefill-suite",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "test": "pnpm --filter @prefill/notes-web --filter @prefill/journal-web --filter @prefill/tasks-web test",
+    "preview": "node prefill-ops/ops/suite/local.mjs"
+  }
+}

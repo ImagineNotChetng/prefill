@@ -1,0 +1,9 @@
+packages:
+  - "prefill-notes/apps/notes-web"
+  - "prefill-notes/apps/landing-web"
+  - "prefill-journal/apps/journal-web"
+  - "prefill-journal/apps/landing-web"
+  - "prefill-tasks/apps/tasks-web"
+  - "prefill-tasks/apps/landing-web"
+allowBuilds:
+  esbuild: false

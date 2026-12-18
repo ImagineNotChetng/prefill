@@ -1,5 +1,5 @@
 {
-  "name": "@prefill/landing-web",
+  "name": "@prefill/journal-landing-web",
   "private": true,
   "type": "module",
   "scripts": {
