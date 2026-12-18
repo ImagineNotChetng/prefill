@@ -1,25 +1,40 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 (async () => {
+  const stage = process.env.STAGE_STORAGE === "1";
+  if (!stage && process.env.TEST_BUCKET !== "1") throw Error("Use the local bucket fixture or local Docker staging");
+  const origin = stage ? "http://127.0.0.1:19505" : "http://127.0.0.1:19405";
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN });
-  const p = await browser.newPage();
-  await p.addInitScript(() => Object.defineProperty(window, "showDirectoryPicker", { value: undefined }));
-  if (process.env.TEST_BUCKET !== "1") throw Error("Run this smoke test with TEST_BUCKET=1");
-  p.setDefaultTimeout(7000);
-  p.on("pageerror", (e) => {
-    console.log("ERROR", e.message);
-    process.exitCode = 1;
-  });
-  p.on("response", (r) => {
-    if (r.status() >= 400) console.log(r.status(), r.url().split("?")[0]);
-  });
+  let context = await browser.newContext({ acceptDownloads: true });
+  let p = await context.newPage();
+  const parts = [];
+  const configure = async () => {
+    await p.addInitScript(() => Object.defineProperty(window, "showDirectoryPicker", { value: undefined }));
+    p.setDefaultTimeout(30000);
+    p.on("pageerror", (e) => {
+      console.log("ERROR", e.message);
+      process.exitCode = 1;
+    });
+    p.on("response", (r) => {
+      if (r.status() >= 400) console.log(r.status(), r.url().split("?")[0]);
+    });
+    p.on("response", (r) => {
+      const url = new URL(r.url());
+      const params = [...url.searchParams.keys()].map(k => k.toLowerCase());
+      if (r.request().method() === "PUT" && params.includes("partnumber") && params.includes("uploadid") && params.includes("x-amz-signature"))
+        parts.push({ status: r.status(), number: url.searchParams.get("partNumber") });
+    });
+  };
+  await configure();
   const click = (s) =>
     ["Attachments", "My files", "Trash"].includes(s)
       ? p.locator("nav button").filter({ hasText: s }).click()
       : p.getByText(s, { exact: true }).first().click();
   try {
-    await p.goto("http://127.0.0.1:19405/drive/signup");
-    await p.fill("[name=email]", "local" + Date.now() + "@example.org");
-    for (const f of ["new-password", "confirm-password"]) await p.fill("[name=" + f + "]", "example-qa-test-2026");
+    const email = "local" + Date.now() + "@example.org";
+    const password = "example-qa-test-2026";
+    await p.goto(origin + "/drive/signup");
+    await p.fill("[name=email]", email);
+    for (const f of ["new-password", "confirm-password"]) await p.fill("[name=" + f + "]", password);
     await click("Continue");
     await p.check("[type=checkbox]");
     await click("Create account");
@@ -27,7 +42,48 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     await p.setInputFiles("[type=file]", { name: "Data.txt", mimeType: "text/plain", buffer: Buffer.from("test file") });
     await p.waitForSelector('.listing button:has-text("Data.txt")');
     if (process.env.SCREENSHOT_DIR) await p.screenshot({ path: process.env.SCREENSHOT_DIR + "/drive-page.png" });
-    if (process.env.TEST_BUCKET === "1") {
+    if (stage) {
+      const payload = require("node:crypto").randomBytes(9 * 1024 * 1024);
+      await p.setInputFiles("[type=file]", {
+        name: "Big.bin", mimeType: "application/octet-stream", buffer: payload,
+      });
+      await p.waitForSelector('.listing button:has-text("Big.bin")');
+      if (new Set(parts.filter(x => x.status >= 200 && x.status < 300).map(x => x.number)).size < 2)
+        throw Error("Expected at least two successful signed multipart PUTs");
+      const verifyDownload = async () => {
+        await p.click('.listing button:has-text("Big.bin")');
+        const [save] = await Promise.all([p.waitForEvent("download"), click("Download")]);
+        const bytes = require("node:fs").readFileSync(await save.path());
+        if (!bytes.equals(payload)) throw Error("Multipart download differs from original");
+        await click("Close ×");
+      };
+      await p.reload();
+      await p.fill("[name=password]", password);
+      await click("Unlock");
+      await p.waitForSelector('.listing button:has-text("Big.bin")');
+      await verifyDownload();
+      await context.close();
+      context = await browser.newContext({ acceptDownloads: true });
+      p = await context.newPage();
+      await configure();
+      await p.goto(origin + "/drive/login");
+      await p.fill("[name=email]", email);
+      await p.fill("[name=password]", password);
+      await click("Sign in");
+      await p.waitForSelector('.listing button:has-text("Big.bin")');
+      await verifyDownload();
+      await p.click('.listing button:has-text("Big.bin")');
+      await p.click(".fd-more-btn");
+      await click("Delete everywhere…");
+      await click("Move to Trash");
+      await click("Trash");
+      await p.click('button:has-text("Big.bin")');
+      await click("Delete permanently");
+      await p.locator(".dialog-actions").getByRole("button", { name: "Delete permanently", exact: true }).click();
+      await p.locator('.listing button:has-text("Big.bin")').waitFor({ state: "detached" });
+      await click("My files");
+      console.log("Signed multipart upload, exact downloads after reload and fresh sign-in, and deletion verified");
+    } else {
       await p.setInputFiles("[type=file]", {
         name: "Big.bin",
         mimeType: "application/octet-stream",

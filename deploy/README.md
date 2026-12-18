@@ -53,3 +53,29 @@ existing trusted proxy settings behind the shared edge only.
    stop the replacement before restoring the old stack. Verify schema
    compatibility before restarting any previous binary. Never overwrite
    post-cutover writes with a stale backup.
+
+## Local Docker rehearsal
+
+Run from the repository root with Docker Compose, Node, pnpm, AWS CLI and
+Playwright with Chromium installed. Set PLAYWRIGHT_MODULE and CHROMIUM_BIN
+if the browser tools are outside the default search paths. The local overlay
+uses a dedicated network, a separate Postgres cluster with five roles, RustFS
+and Mailpit. Only ports 19505–19507 on loopback are published.
+
+```sh
+pnpm install --frozen-lockfile
+sh scripts/stage.sh build
+sh scripts/stage.sh up
+sh scripts/stage.sh test
+sh scripts/stage.sh mail
+sh scripts/stage.sh stop
+```
+
+The browser test creates disposable records and permanently deletes only its
+own test upload. The API test signs local subscription events and checks the
+reminder worker with no recipients. The mail step restarts the API and edge
+with verification required, captures SMTP locally and exercises recovery.
+Run the up step again to return to browser test mode. The stop step leaves
+test data and configuration in place. Keep the ignored .preview directory
+private and use only synthetic accounts. Never point this overlay at live
+databases, payment credentials or storage.
