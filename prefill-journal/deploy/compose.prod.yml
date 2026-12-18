@@ -1,0 +1,79 @@
+# Production stack for prefill.here/journal/ on the prefill VPS.
+#
+# Runs the Journal app and the Journal API. Both join the code stack's network
+# (prefill-code-prod_default), where:
+#   - the shared Caddy routes prefill.here/journal/* to them (prefix stripped) (deploy/shared-caddy.Caddyfile)
+#   - the shared Postgres is `postgres`; Journal's tables live in schema prefill_journal
+#   - the shared prefill account service is `accounts-api` (from the prefill-accounts repo), which
+#     owns sign-in, plans, billing and storage usage for every prefill app
+#
+# Usage, from /opt/prefill-journal (.env holds DATABASE_URL and INTERNAL_TOKEN, mode 600;
+# --env-file lets the build read VITE_SENTRY_DSN and TRACKER_ORIGIN from it too):
+#   docker compose --env-file .env -f deploy/compose.prod.yml up -d --build
+name: prefill-journal-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # Service names must be unique on the shared network, hence the journal- prefix.
+  journal-web:
+    build:
+      context: ..
+      dockerfile: apps/landing-web/Dockerfile
+    image: prefill-journal-web:local
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      shared:
+        aliases: [journal-web]
+    security_opt:
+      - no-new-privileges:true
+
+  journal-app:
+    build:
+      context: ..
+      dockerfile: apps/journal-web/Dockerfile
+      args:
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    environment:
+      # the tracker's origin, e.g. https://bugs.example.com, so the page may send reports there
+      TRACKER_ORIGIN: ${TRACKER_ORIGIN:-}
+    image: prefill-journal-app:local
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      shared:
+        aliases: [journal-app]
+    security_opt:
+      - no-new-privileges:true
+
+  journal-api:
+    build:
+      context: ..
+      dockerfile: apps/journal-api/Dockerfile
+    image: prefill-journal-api:local
+    restart: unless-stopped
+    logging: *logging
+    env_file: ../.env
+    environment:
+      BIND_ADDR: 0.0.0.0:8080
+      TRUST_PROXY: "true"
+      APP_ID: journal
+      ACCOUNTS_URL: ${ACCOUNTS_URL:-http://accounts-api:8090}
+      LOG_FORMAT: json
+    networks:
+      shared:
+        aliases: [journal-api]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  shared:
+    external: true
+    name: ${SHARED_NETWORK:-prefill-code-prod_default}
