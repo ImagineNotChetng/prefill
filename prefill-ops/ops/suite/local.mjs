@@ -1,45 +1,52 @@
 // Run against a dedicated local test DB with built web and API binaries.
 import { createServer, request } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const db = new URL(process.env.TEST_DATABASE_URL);
+const db = new URL("postgres://postgres@127.0.0.1:55493/prefill_preview");
+db.password = (await readFile(root + ".preview/postgres.env", "utf8")).match(/^POSTGRES_PASSWORD=(.+)$/m)[1];
 if (!["127.0.0.1", "localhost"].includes(db.hostname)) throw Error("Use a disposable local database");
-const ports = { accounts: 18400, notes: 18401, journal: 18402, tasks: 18403, drive: 18404 };
+const ports = { accounts: 19400, notes: 19401, journal: 19402, tasks: 19403, drive: 19404 };
 const apps = ["notes", "journal", "tasks", "drive", "docs", "sheets"];
-const base = "http://127.0.0.1:18405";
+const base = "http://127.0.0.1:19405";
 const env = {
   DATABASE_URL: db.href,
   AUTH_SECRET: randomBytes(32).toString("hex"),
   INTERNAL_TOKEN: randomBytes(32).toString("hex"),
-  ACCOUNTS_URL: "http://127.0.0.1:18400",
+  ACCOUNTS_URL: "http://127.0.0.1:19400",
   REQUIRE_EMAIL_VERIFICATION: "false",
   COOKIE_SECURE: "false",
   APPS: apps.map((a) => a + "=" + base + "/" + a + (ports[a] ? "|http://127.0.0.1:" + ports[a] : "")).join(","),
 };
 if (process.env.TEST_BUCKET === "1") Object.assign(env, (await import("./bucket.mjs")).startBucket());
-const children = [];
-function stop() {
-  for (const child of children) child.kill();
-  process.exit();
+const dir = await mkdtemp(root + ".preview/services-");
+const files = [];
+for (const app of ["accounts", "notes", "drive", "journal", "tasks"]) {
+  const config = { ...env, BIND_ADDR: "127.0.0.1:" + ports[app], APP_ID: app, DATABASE_SCHEMA: "suiteqa_" + app };
+  const file = dir + "/" + app + ".env";
+  await writeFile(file, Object.entries(config).map(([key, value]) => key + "=" + value).join("\n") + "\n", {mode: 0o600});
+  files.push(file);
 }
-process.on("SIGTERM", stop);
-process.on("SIGINT", stop);
-for (const [app, port] of Object.entries(ports)) {
-  const binary = app === "drive" ? "notes" : app;
-  const child = spawn(root + "prefill-" + binary + "/target/debug/" + binary + "-api", [], {
-    cwd: "/tmp",
-    stdio: "inherit",
-    env: { ...env, BIND_ADDR: "127.0.0.1:" + port, APP_ID: app, DATABASE_SCHEMA: "suiteqa_" + app },
-  });
-  children.push(child);
-  child.on("exit", stop);
-}
+const child = spawn(root + "target/debug/prefill-api", files, { cwd: dir, stdio: "inherit", env: {} });
+for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => child.kill());
+child.on("error", (err) => console.error(err.message));
+child.on("close", async (code) => {
+  await rm(dir, {recursive: true, force: true});
+  process.exit(code ?? 1);
+});
 createServer(async (req, res) => {
   const [, app, ...tail] = new URL(req.url, base).pathname.split("/");
   if (!apps.includes(app)) {
+    res.writeHead(404);
+    return res.end();
+  }
+  if (!tail.length) {
+    res.writeHead(308, { Location: "/" + app + "/" });
+    return res.end();
+  }
+  if (tail[0] === "internal" || tail[0] === "bugs") {
     res.writeHead(404);
     return res.end();
   }
@@ -65,7 +72,7 @@ createServer(async (req, res) => {
     req.pipe(proxy);
     return;
   }
-  const web = ["drive", "docs", "sheets"].includes(app) ? "notes" : app;
+  const web = app;
   const path = tail.join("/");
   const file = path.includes(".") ? path : "index.html";
   const type = {
@@ -76,14 +83,17 @@ createServer(async (req, res) => {
     svg: "image/svg+xml",
     woff2: "font/woff2",
     png: "image/png",
+    ico: "image/x-icon",
+    json: "application/json",
+    webp: "image/webp",
     webmanifest: "application/manifest+json",
   }[file.split(".").at(-1)];
   try {
-    const data = await readFile(root + "prefill-" + web + "/apps/" + web + "-web/dist/" + file);
+    const data = await readFile(root + "dist/" + web + "/" + file);
     res.writeHead(200, { "Content-Type": type || "application/octet-stream" });
     res.end(data);
   } catch {
     res.writeHead(404);
     res.end();
   }
-}).listen(18405, "127.0.0.1", () => console.log(base + "/drive/"));
+}).listen(19405, "127.0.0.1", () => console.log(base + "/drive/"));

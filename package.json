@@ -5,7 +5,12 @@
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "build": "node scripts/build-web.mjs",
-    "test": "pnpm --filter @prefill/notes-web --filter @prefill/journal-web --filter @prefill/tasks-web test",
-    "preview": "node prefill-ops/ops/suite/local.mjs"
+    "test": "pnpm --filter @prefill/notes-web --filter @prefill/journal-web --filter @prefill/tasks-web test && node --test prefill-ops/ops/suite/theme.test.mjs",
+    "preview": "node prefill-ops/ops/suite/local.mjs",
+    "build:api": "cargo build --locked -p prefill-api",
+    "test:api": "cargo test --locked --workspace",
+    "test:browser": "TEST_BUCKET=1 node prefill-ops/ops/suite/smoke.cjs",
+    "preview:db": "node scripts/preview-db.mjs",
+    "dev": "pnpm preview:db && pnpm build:api && pnpm build && pnpm preview"
   }
 }

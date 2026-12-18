@@ -3,10 +3,10 @@
 import { createServer } from "node:http";
 const objects = new Map(),
   pending = new Map();
-let interrupt = true;
+const interrupted = new Set();
 export function startBucket() {
   createServer(async (req, res) => {
-    res.setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:18405");
+    res.setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:19405");
     res.setHeader("Access-Control-Allow-Methods", "PUT, GET, HEAD, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "*");
     res.setHeader("Access-Control-Expose-Headers", "ETag");
@@ -26,8 +26,8 @@ export function startBucket() {
     }
     if (req.method === "PUT") {
       const n = Number(q.get("partNumber"));
-      if (n === 2 && interrupt) {
-        interrupt = false;
+      if (n === 2 && !interrupted.has(key)) {
+        interrupted.add(key);
         res.statusCode = 503;
         return res.end();
       }
@@ -48,6 +48,6 @@ export function startBucket() {
     }
     res.setHeader("Content-Length", value.length);
     res.end(value);
-  }).listen(18406, "127.0.0.1");
-  return { R2_ENDPOINT: "http://127.0.0.1:18406", R2_BUCKET: "test", R2_ACCESS_KEY_ID: "test", R2_SECRET_ACCESS_KEY: "test" };
+  }).listen(19406, "127.0.0.1");
+  return { R2_ENDPOINT: "http://127.0.0.1:19406", R2_BUCKET: "test", R2_ACCESS_KEY_ID: "test", R2_SECRET_ACCESS_KEY: "test" };
 }

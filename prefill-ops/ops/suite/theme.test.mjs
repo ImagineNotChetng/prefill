@@ -1,5 +1,16 @@
+import { registerHooks } from "node:module";
 import test from "node:test";
 import assert from "node:assert/strict";
+
+// Resolve the same sibling module as Vite, once for each simulated tab.
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === "./base" && context.parentURL?.includes("/theme.ts?")) {
+      return next("./base.ts" + new URL(context.parentURL).search, context);
+    }
+    return next(specifier, context);
+  },
+});
 
 test("all six apps agree on legacy settings, live changes, Auto and restored tabs", async () => {
   const saved = new Map([["prefill-journal-theme", "paper"], ["prefill-notes-theme", "nord"]]);
@@ -14,7 +25,8 @@ test("all six apps agree on legacy settings, live changes, Auto and restored tab
   for (const app of ["journal", "drive", "tasks", "notes", "docs", "sheets"]) {
     const project = ["journal", "tasks"].includes(app) ? app : "notes";
     const win = globalThis.window = new EventTarget();
-    const doc = globalThis.document = { documentElement: { dataset: {} } };
+    globalThis.location = { pathname: "/" + app + "/" };
+    const doc = globalThis.document = { querySelector: () => null, documentElement: { dataset: {} } };
     const theme = await import(`../../../prefill-${project}/apps/${project}-web/src/theme.ts?${app}`);
     theme.applyTheme();
     assert.equal(doc.documentElement.dataset.theme, "nord");
