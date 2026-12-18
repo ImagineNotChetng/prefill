@@ -5,7 +5,7 @@ Notes, Journal, Tasks, Drive, Docs, Sheets, Accounts, and Ruy.
 
 [![Watch the one-minute Prefill tour](prefill-home/public/media/unified-hero-poster.jpg)](.github/media/prefill-16x9.mp4?raw=true)
 
-[▶ Watch the one-minute tour in 1080p](.github/media/prefill-16x9.mp4?raw=true)
+https://github.com/user-attachments/assets/c80888f9-e23d-40de-a673-c6b1af5023f8
 
 ## Requirements
 
