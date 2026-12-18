@@ -22,8 +22,8 @@
   const railItems = [...document.querySelectorAll('.rail [data-app]')];
   const chapters = [...document.querySelectorAll('.chapter')];
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const HOME_RETURN = 34.633; // after Sheets the take returns Home and ends on the closing card
-  const TOUR_LENGTH = 41.833;
+  const HOME_RETURN = 57; // Closing card
+  const TOUR_LENGTH = 60;
 
   if (video) {
     const clock = document.getElementById('tour-clock');
@@ -89,7 +89,7 @@
     };
 
     // Cloudflare's static asset responses (and wrangler dev) return the whole MP4 without
-    // Range support, so the browser cannot seek the streaming source. Fetch the 4 MB file
+    // Range support, so the browser cannot seek the streaming source. Fetch the file
     // once in the background; on a chapter jump, swap to a Blob URL (instantly seekable).
     const sourceEl = video.querySelector('source');
     const sourceUrl = sourceEl ? sourceEl.src : video.currentSrc;

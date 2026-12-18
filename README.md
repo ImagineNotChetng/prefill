@@ -3,11 +3,9 @@
 Prefill is a suite of productivity apps and a local coding agent in one workspace:
 Notes, Journal, Tasks, Drive, Docs, Sheets, Accounts, and Ruy.
 
+[![Watch the one-minute Prefill tour](prefill-home/public/media/unified-hero-poster.jpg)](.github/media/prefill-16x9.mp4?raw=true)
 
-
-https://github.com/user-attachments/assets/6559f56e-c595-4b43-a273-0bfd66cccf69
-
-
+[▶ Watch the one-minute tour in 1080p](.github/media/prefill-16x9.mp4?raw=true)
 
 ## Requirements
 
