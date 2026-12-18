@@ -1,65 +1,51 @@
 # Prefill
 
-Prefill is a suite of productivity apps and a local coding agent in one workspace:
-Notes, Journal, Tasks, Drive, Docs, Sheets, Accounts, and Ruy.
+Prefill brings notes, a journal, tasks, files, documents and spreadsheets together under one account. The six apps encrypt your work on your device and share a storage pool. This repository also includes **Ruy**, a local coding agent for the terminal.
+
+[Open Prefill](https://prefill.here/) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md) · [Good first issues](https://github.com/sahil0x01/prefill/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
 
 [![Watch the one-minute Prefill tour](prefill-home/public/media/unified-hero-poster.jpg)](.github/media/prefill-16x9.mp4?raw=true)
 
 https://github.com/user-attachments/assets/c80888f9-e23d-40de-a673-c6b1af5023f8
 
-## Requirements
+## Explore the apps
 
-- Rust stable
-- Node 24+ and pnpm 12.21.0
-- Docker Desktop (for the local suite)
+| App | Highlights from the [one-minute tour](https://prefill.here/#tour) |
+| --- | --- |
+| [Notes](https://prefill.here/notes/) | **0:03** Check off a launch list and connect ideas on a drawing canvas. |
+| [Journal](https://prefill.here/journal/) | **0:12** Sketch on a page, move a photo and revisit the month. |
+| [Tasks](https://prefill.here/tasks/) | **0:24** Schedule a task in a sentence, move a Kanban card and check the calendar. |
+| [Drive](https://prefill.here/drive/) | **0:36** Preview a CSV and choose who can open a shared file. |
+| [Docs](https://prefill.here/docs/) | **0:42** Write a brief with a live table from Sheets. |
+| [Sheets](https://prefill.here/sheets/) | **0:48** Edit a budget, select a range and turn a chart into a heatmap. |
 
-## Quick start
+## Run locally
+
+Install stable Rust, Node.js 24 or later, pnpm 12.21.0 and Docker with a running daemon.
 
 ```sh
+git clone https://github.com/sahil0x01/prefill.git
+cd prefill
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-This builds the API and web apps, starts a Postgres 17 container, and serves the
-suite at [http://127.0.0.1:19405/drive/signup](http://127.0.0.1:19405/drive/signup).
-The preview uses disposable local data and never loads product environment files.
+Open [local signup](http://127.0.0.1:19405/drive/signup) and create a test account. The first run builds the Rust API and web clients and starts PostgreSQL 17 in Docker. The preview uses a separate local database and generates its own service configuration.
 
-Stop the server with Ctrl-C. Stop the database container with:
+Press Ctrl-C to stop the server. Run `docker stop prefill-monorepo-preview-19405` to stop the database. The next run reuses its data.
 
-```sh
-docker stop prefill-monorepo-preview-19405
-```
+## How the pieces fit
 
-## Commands
+- [Accounts](prefill-accounts/) handles sign-in, sessions and account storage. The [unified API](prefill-api/src/main.rs) runs the app services together.
+- [Notes](prefill-notes/apps/notes-web/src/), [Journal](prefill-journal/apps/journal-web/src/) and [Tasks](prefill-tasks/apps/tasks-web/src/) have separate web clients.
+- [Drive, Docs and Sheets](prefill-notes/apps/notes-web/src/suite/) share the Notes web build. Drive runs a separate instance of the Notes API. Docs and Sheets save encrypted records there. See the [shared editor code](prefill-notes/apps/notes-web/src/suite/storage.ts).
+- [Ruy](prefill-ruy/) runs separately. Try `cargo run -p ruy -- --help` from the repository root.
+- The [landing page](prefill-home/) and [Learn](prefill-learn/) have their own npm projects. See [deployment notes](deploy/README.md) for the production setup.
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm dev` | Build and start the local suite preview |
-| `pnpm test` | Run web and suite tests |
-| `pnpm test:api` | Run Rust workspace tests |
-| `pnpm test:browser` | Run browser checks |
-| `pnpm build` | Build static web apps into `dist/` |
-| `pnpm build:api` | Build the unified API |
-| `pnpm preview` | Run the local suite preview |
-| `cargo run -p ruy` | Start the Ruy coding agent |
-| `cargo run -p ruy -- eval run --suite dev` | Run Ruy's dev eval suite |
-| `python3 prefill-ruy/evals/smoke/run.py` | Run Ruy's offline e2e checks |
+## Contribute
 
-## Products
+Pick a [frontend issue](https://github.com/sahil0x01/prefill/issues?q=is%3Aopen%20is%3Aissue%20label%3Afrontend) or a [backend issue](https://github.com/sahil0x01/prefill/issues?q=is%3Aopen%20is%3Aissue%20label%3Abackend). Each starter issue points to a source file and describes how to check your change. The [contributor guide](CONTRIBUTING.md) covers setup, focused tests and pull requests.
 
-| Path | Description |
-| --- | --- |
-| `prefill-api` | Unified Rust API for Accounts, Notes, Drive, Journal and Tasks |
-| `prefill-accounts` | Accounts API service |
-| `prefill-notes` | Notes app/API; its shared suite also hosts Drive, Docs and Sheets |
-| `prefill-journal` | Journal app and API |
-| `prefill-tasks` | Tasks app and API |
-| `prefill-drive` | Drive API and product notes |
-| `prefill-docs`, `prefill-sheets` | Docs and Sheets product notes; clients live in the shared suite |
-| `prefill-home`, `prefill-learn` | Home and Learn sites (own npm/Worker setup) |
-| `prefill-ops` | Operations, backups, local suite and browser checks |
-| `prefill-ruy` | Ruy terminal coding agent (`ruy`) and its evals |
+## License
 
-## Docs
-
-- [Deployment notes](deploy/README.md)
+The code is licensed under [MIT](LICENSE). Written material in `prefill-learn/src/content/` is licensed under [CC BY 4.0](prefill-learn/LICENSE-CONTENT).
