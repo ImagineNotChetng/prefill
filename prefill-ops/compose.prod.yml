@@ -1,0 +1,88 @@
+# Errors (Bugsink), visitor analytics (Umami) and logs (Dozzle) for every prefill product.
+#
+# Bugsink and Umami join the code stack's network (prefill-code-prod_default), where the shared
+# Caddy and the shared Postgres (`postgres`) are. Each has its own database and login there.
+# Dozzle stays off that network and is only reachable through an SSH tunnel.
+#
+# Usage, from /opt/prefill-ops (see README.md):
+#   sh ops/setup.sh
+#   docker compose --env-file .env -f compose.prod.yml up -d
+name: prefill-ops-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # Error tracker. The apps' `/bugs/*` route and the errors site both point at `bugsink:8000`.
+  # Do not also turn on the `errors` profile of prefill-code: that would be a second `bugsink`.
+  bugsink:
+    image: bugsink/bugsink:2.7.1
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      SECRET_KEY: ${BUGSINK_SECRET_KEY:?run ops/setup.sh}
+      DATABASE_URL: postgresql://bugsink:${BUGSINK_DB_PASSWORD:?run ops/setup.sh}@postgres:5432/bugsink
+      BASE_URL: https://${ERRORS_ADDRESS:-errors.prefill.here}
+      PORT: "8000"
+      BEHIND_HTTPS_PROXY: "True"
+      # Only the admin adds people; no one can sign themselves up.
+      USER_REGISTRATION: CB_ADMINS
+      TEAM_CREATION: CB_ADMINS
+      PHONEHOME: "False"
+      # Alert emails about new and recurring errors (off while EMAIL_HOST is empty). Port 587, TLS.
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${ALERTS_FROM:-Bugsink <bugsink@example.org>}
+    networks:
+      shared:
+        # The second name is for the APIs: Bugsink only answers to its own address, so inside
+        # the network they report to `http://<key>@errors.prefill.here:8000/<id>`.
+        aliases: [bugsink, "${ERRORS_ADDRESS:-errors.prefill.here}"]
+
+  # Visitor analytics for the public pages. No cookies.
+  umami:
+    image: ghcr.io/umami-software/umami:3.5.1
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?run ops/setup.sh}@postgres:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?run ops/setup.sh}
+      DISABLE_TELEMETRY: "1"
+      DISABLE_UPDATES: "1"
+    # On the server itself only, for the first sign-in (through an SSH tunnel) and ops/add-sites.sh.
+    ports:
+      - "127.0.0.1:${UMAMI_LOCAL_PORT:-3001}:3000"
+    networks:
+      shared:
+        aliases: [umami]
+
+  # Live container logs. Reading the Docker socket is as powerful as root on the server, so it is
+  # never published: only `127.0.0.1`, reached with `ssh -L 8888:127.0.0.1:8888`.
+  dozzle:
+    image: amir20/dozzle:v11.6.2
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DOZZLE_NO_ANALYTICS: "true"
+    ports:
+      - "127.0.0.1:${DOZZLE_LOCAL_PORT:-8888}:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+networks:
+  shared:
+    external: true
+    name: ${SHARED_NETWORK:-prefill-code-prod_default}
