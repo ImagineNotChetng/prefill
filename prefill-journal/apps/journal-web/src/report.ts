@@ -9,7 +9,7 @@
  */
 import type * as SentryNS from "@sentry/browser";
 
-const DSN = (import.meta.env?.VITE_SENTRY_DSN as string | undefined)?.trim() ?? "";
+const DSN = (import.meta.env?.VITE_JOURNAL_SENTRY_DSN as string | undefined ?? import.meta.env?.VITE_SENTRY_DSN as string | undefined)?.trim() ?? "";
 const ENV = (import.meta.env?.VITE_SENTRY_ENVIRONMENT as string | undefined) || (import.meta.env?.PROD ? "production" : "development");
 
 type Sentry = typeof SentryNS;

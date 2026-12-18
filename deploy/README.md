@@ -6,32 +6,44 @@ no automatic push or deployment on commit.
 
 ## Configuration
 
-Build from the repository root with a frozen pnpm install and `pnpm build`.
-Set `NOTES_VITE_SENTRY_DSN`, `JOURNAL_VITE_SENTRY_DSN` and
-`TASKS_VITE_SENTRY_DSN` separately when reporting is enabled. The Notes build
-also serves Drive, Docs and Sheets. Configure the existing tracker origin on
-the web container. The landing listeners are 8201, 8202 and 8203 respectively.
+Build from the repository root with `pnpm install --frozen-lockfile` and
+`pnpm build`. The single React entry in `dist/app` loads the requested
+product. The web container serves it on port 8101. Use the root `deploy/web.Dockerfile` and `deploy/api.Dockerfile` for the suite. The historical per-product Dockerfiles assume separate checkouts and lack the shared workspace files. Keep all six product
+prefixes, including `/notes/assets/` for shared bundles. Product icons,
+manifests and service workers retain their original URLs. The three
+standalone marketing pages still use ports 8201–8203. Set
+`NOTES_VITE_SENTRY_DSN`, `JOURNAL_VITE_SENTRY_DSN` and
+`TASKS_VITE_SENTRY_DSN` separately when reporting is enabled. Configure
+the existing tracker origin on the web container.
 
 Set `PREFILL_CONFIG_DIR` to a directory outside the checkout readable by UID
-10001. Supply five explicit dotenv files with literal values, including the
-settings previously supplied by Compose. Keep database roles, object prefixes,
-schema names, app identities, billing, mail, push, cookies and storage limits
-unchanged. Each file needs its own DATABASE_URL. Drive uses the resolved Drive
-connection string as DATABASE_URL. Never reuse preview settings.
+10001. Preserve all five service files, database URLs, roles, schema names,
+object prefixes, encryption settings, authentication secrets, app IDs,
+billing, mail, push and proxy settings. Never reuse preview settings.
 
-| File | BIND_ADDR | APP_ID | DATABASE_SCHEMA |
+| File | APP_ID | Existing default schema | API mount |
 | --- | --- | --- | --- |
-| accounts.env | 0.0.0.0:8090 | omit | prefill_accounts |
-| notes.env | 0.0.0.0:8080 | notes | prefill_notes |
-| drive.env | 0.0.0.0:8084 | drive | prefill_drive |
-| journal.env | 0.0.0.0:8082 | journal | prefill_journal |
-| tasks.env | 0.0.0.0:8083 | tasks | prefill_tasks |
+| accounts.env | omit | prefill_accounts | /accounts |
+| notes.env | notes | prefill_notes | /notes |
+| drive.env | drive | prefill_drive (explicit) | /drive |
+| journal.env | journal | prefill_journal | /journal |
+| tasks.env | tasks | prefill_tasks | /tasks |
 
-Use the same internal token across services. Set ACCOUNTS_URL to
-`http://127.0.0.1:8090` in each product. In Accounts APPS, preserve all public
-URLs and point internal inventory URLs at the four loopback listeners above.
-Docs and Sheets use Drive and have no independent inventory URL. Keep the
-existing trusted proxy settings behind the shared edge only.
+The suite binds once, using `PREFILL_BIND_ADDR` or the Accounts
+`BIND_ADDR` (default `127.0.0.1:8090`). In Docker use `0.0.0.0:8090` on
+the private network with no host port published. Old product bind settings
+are ignored by the combined binary. Leave them intact for rollback.
+The edge sends sign-in, account and billing requests to `/accounts/api/…`
+and adds the product header. Docs and Sheets use `/drive/api/…`. Other
+product API paths keep their prefix. Internal endpoints are loopback-only
+and require the existing shared token.
+
+In Accounts `APPS`, preserve all public URLs and the four existing inventory
+registrations for Notes, Drive, Journal and Tasks. For example, the Notes
+entry can remain `notes=https://prefill.here/notes|http://127.0.0.1:8080`.
+The combined API rewrites registered internal addresses and product
+`ACCOUNTS_URL` values in memory to its own listener. Docs and Sheets have
+no independent inventory URL. No records, objects or schemas need to move.
 
 ## Checks before cutover
 
@@ -49,7 +61,7 @@ existing trusted proxy settings behind the shared edge only.
 4. Avoid running two copies of cleanup, reminders or billing workers on the
    same data. At an approved cutover, drain traffic and stop old workers
    before starting the replacement. Verify all routes before reopening.
-   Retain the previous images, settings and proxy config. If checks fail,
+   Keep the previous hashed JavaScript and CSS bundles available at their original URLs for open tabs during the rollout. Retain the previous images, settings and proxy config. If checks fail,
    stop the replacement before restoring the old stack. Verify schema
    compatibility before restarting any previous binary. Never overwrite
    post-cutover writes with a stale backup.

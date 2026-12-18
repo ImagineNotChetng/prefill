@@ -6,7 +6,7 @@ const BASE = new URL("./", self.location.href).pathname; // e.g. "/notes/" — s
 const VERSION = "v1";
 const ASSETS = `prefill-notes-assets-${VERSION}`;
 const SHELL = `prefill-notes-shell-${VERSION}`;
-const SHELL_KEY = "/__app-shell";
+const SHELL_KEY = BASE + "__app-shell";
 const STATIC = ["manifest.webmanifest", "favicon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"].map((f) => BASE + f);
 
 self.addEventListener("install", (e) => {
@@ -45,7 +45,7 @@ self.addEventListener("fetch", (e) => {
           }
           return res;
         })
-        .catch(() => caches.match(SHELL_KEY).then((r) => r || Response.error())),
+        .catch(() => caches.open(SHELL).then((c) => c.match(SHELL_KEY)).then((r) => r || Response.error())),
     );
     return;
   }

@@ -8,23 +8,23 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const db = new URL("postgres://postgres@127.0.0.1:55493/prefill_preview");
 db.password = (await readFile(root + ".preview/postgres.env", "utf8")).match(/^POSTGRES_PASSWORD=(.+)$/m)[1];
 if (!["127.0.0.1", "localhost"].includes(db.hostname)) throw Error("Use a disposable local database");
-const ports = { accounts: 19400, notes: 19401, journal: 19402, tasks: 19403, drive: 19404 };
+const port = 19400;
+const modules = ["accounts", "notes", "drive", "journal", "tasks"];
 const apps = ["notes", "journal", "tasks", "drive", "docs", "sheets"];
 const base = "http://127.0.0.1:19405";
 const env = {
   DATABASE_URL: db.href,
   AUTH_SECRET: randomBytes(32).toString("hex"),
   INTERNAL_TOKEN: randomBytes(32).toString("hex"),
-  ACCOUNTS_URL: "http://127.0.0.1:19400",
   REQUIRE_EMAIL_VERIFICATION: "false",
   COOKIE_SECURE: "false",
-  APPS: apps.map((a) => a + "=" + base + "/" + a + (ports[a] ? "|http://127.0.0.1:" + ports[a] : "")).join(","),
+  APPS: apps.map((a) => a + "=" + base + "/" + a + (modules.includes(a) ? "|http://127.0.0.1:" + port + "/" + a : "")).join(","),
 };
 if (process.env.TEST_BUCKET === "1") Object.assign(env, (await import("./bucket.mjs")).startBucket());
 const dir = await mkdtemp(root + ".preview/services-");
 const files = [];
-for (const app of ["accounts", "notes", "drive", "journal", "tasks"]) {
-  const config = { ...env, BIND_ADDR: "127.0.0.1:" + ports[app], APP_ID: app, DATABASE_SCHEMA: "suiteqa_" + app };
+for (const app of modules) {
+  const config = { ...env, ...(app === "accounts" ? { BIND_ADDR: "127.0.0.1:" + port } : {}), APP_ID: app, DATABASE_SCHEMA: "suiteqa_" + app };
   const file = dir + "/" + app + ".env";
   await writeFile(file, Object.entries(config).map(([key, value]) => key + "=" + value).join("\n") + "\n", {mode: 0o600});
   files.push(file);
@@ -37,7 +37,8 @@ child.on("close", async (code) => {
   process.exit(code ?? 1);
 });
 createServer(async (req, res) => {
-  const [, app, ...tail] = new URL(req.url, base).pathname.split("/");
+  const url = new URL(req.url, base);
+  const [, app, ...tail] = url.pathname.split("/");
   if (!apps.includes(app)) {
     res.writeHead(404);
     return res.end();
@@ -51,12 +52,12 @@ createServer(async (req, res) => {
     return res.end();
   }
   if (tail[0] === "api") {
-    const port = ["auth", "account", "billing"].includes(tail[1]) ? ports.accounts : ports[app] || ports.drive;
+    const service = ["auth", "account", "billing"].includes(tail[1]) ? "accounts" : modules.includes(app) ? app : "drive";
     const proxy = request(
       {
         hostname: "127.0.0.1",
         port,
-        path: req.url.slice(app.length + 1),
+        path: "/" + service + "/" + tail.join("/") + url.search,
         method: req.method,
         headers: { ...req.headers, "x-prefill-app": app },
       },
@@ -72,9 +73,8 @@ createServer(async (req, res) => {
     req.pipe(proxy);
     return;
   }
-  const web = app;
-  const path = tail.join("/");
-  const file = path.includes(".") ? path : "index.html";
+  const asset = app === "notes" && tail[0] === "assets";
+  const file = asset ? tail.join("/") : tail.at(-1).includes(".") ? url.pathname.slice(1) : "index.html";
   const type = {
     html: "text/html",
     js: "text/javascript",
@@ -89,7 +89,7 @@ createServer(async (req, res) => {
     webmanifest: "application/manifest+json",
   }[file.split(".").at(-1)];
   try {
-    const data = await readFile(root + "dist/" + web + "/" + file);
+    const data = await readFile(root + "dist/app/" + file);
     res.writeHead(200, { "Content-Type": type || "application/octet-stream" });
     res.end(data);
   } catch {

@@ -81,9 +81,11 @@ export function installLongPress() {
 /** Installable and opens offline. Only in a production build: the dev server's modules aren't cacheable. */
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
-  addEventListener("load", () => {
+  const register = () => {
     navigator.serviceWorker.register(`${BASE}sw.js`, { scope: BASE }).catch(() => {
       /* private mode or blocked: the app works the same without it */
     });
-  });
+  };
+  if (document.readyState === "complete") register();
+  else addEventListener("load", register, { once: true });
 }

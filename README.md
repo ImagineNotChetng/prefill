@@ -30,15 +30,14 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [local signup](http://127.0.0.1:19405/drive/signup) and create a test account. The first run builds the Rust API and web clients and starts PostgreSQL 17 in Docker. The preview uses a separate local database and generates its own service configuration.
+Open [local signup](http://127.0.0.1:19405/drive/signup) and create a test account. The first run builds the Rust API and React app and starts PostgreSQL 17 in Docker. The preview uses a separate local database and generates its own service configuration.
 
 Press Ctrl-C to stop the server. Run `docker stop prefill-monorepo-preview-19405` to stop the database. The next run reuses its data.
 
 ## How the pieces fit
 
-- [Accounts](prefill-accounts/) handles sign-in, sessions and account storage. The [unified API](prefill-api/src/main.rs) runs the app services together.
-- [Notes](prefill-notes/apps/notes-web/src/), [Journal](prefill-journal/apps/journal-web/src/) and [Tasks](prefill-tasks/apps/tasks-web/src/) have separate web clients.
-- [Drive, Docs and Sheets](prefill-notes/apps/notes-web/src/suite/) share the Notes web build. Drive runs a separate instance of the Notes API. Docs and Sheets save encrypted records there. See the [shared editor code](prefill-notes/apps/notes-web/src/suite/storage.ts).
+- [One React app](prefill-web/src/main.tsx) loads the module for the current product URL. [Notes](prefill-notes/apps/notes-web/src/), [Journal](prefill-journal/apps/journal-web/src/) and [Tasks](prefill-tasks/apps/tasks-web/src/) keep their own editors, offline storage and tests. [Drive, Docs and Sheets](prefill-notes/apps/notes-web/src/suite/) share file and editor components.
+- [One Rust API](prefill-api/src/main.rs) serves Accounts, Notes, Drive, Journal and Tasks on one listener. [Accounts](prefill-accounts/) manages sign-in, sessions and storage limits. Drive reuses the Notes storage code with its own schema. Docs and Sheets keep their encrypted records in Drive.
 - [Ruy](prefill-ruy/) runs separately. Try `cargo run -p ruy -- --help` from the repository root.
 - The [landing page](prefill-home/) and [Learn](prefill-learn/) have their own npm projects. See [deployment notes](deploy/README.md) for the production setup.
 

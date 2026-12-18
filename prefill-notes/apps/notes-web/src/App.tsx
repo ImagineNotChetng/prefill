@@ -8,10 +8,7 @@ import { Login } from "./screens/Login";
 import { Loading } from "./ui";
 import { Recover } from "./screens/Recover";
 import { Security } from "./screens/Security";
-import { Shell as Notes } from "./screens/Shell";
-import { lazy, Suspense } from "react";
-import { APP_ID } from "./base";
-const Shell = APP_ID === "notes" ? Notes : lazy(()=>import("./suite/Suite"));
+import { lazy, Suspense, type ComponentType } from "react";
 const ShareView = lazy(() => import("./suite/ShareView").then((m) => ({ default: m.ShareView })));
 import { Signup } from "./screens/Signup";
 import { Unlock } from "./screens/Unlock";
@@ -30,7 +27,14 @@ type Page = "login" | "signup" | "recover";
 
 const pageFromPath = (): Page => (routePath() === "/signup" ? "signup" : routePath() === "/recover" ? "recover" : "login");
 
-export function App() {
+export type ShellProps = {
+  me: Me;
+  onLogout: () => void;
+  onOpenSecurity: (section?: string) => void;
+  onUsage: (bytes: number) => void;
+};
+
+export function App({ Shell }: { Shell: ComponentType<ShellProps> }) {
   // The emailed link works without a session, so it is handled before any account state.
   const route = routePath();
   if (route === "/terms") return <Legal which="terms" />;
@@ -44,10 +48,10 @@ export function App() {
         <ShareView token={share[1]} />
       </Suspense>
     );
-  return <Main />;
+  return <Main Shell={Shell} />;
 }
 
-function Main() {
+function Main({ Shell }: { Shell: ComponentType<ShellProps> }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [page, setPage] = useState<Page>(pageFromPath);
   // Coming back from the payment page: show the account, and wait a moment for the plan to change.

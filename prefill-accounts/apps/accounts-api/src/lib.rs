@@ -267,14 +267,27 @@ pub async fn run_with_ready(
     config: Config,
     ready: Option<std::sync::Arc<tokio::sync::Barrier>>,
 ) -> anyhow::Result<()> {
+    let bind: SocketAddr = config.var("BIND_ADDR")
+        .unwrap_or_else(|_| "127.0.0.1:8090".into()).parse()?;
+    let listener = tokio::net::TcpListener::bind(bind).await?;
+    let app = prepare(config, ready).await?;
+    tracing::info!(%bind, "service listening");
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(async { let _ = tokio::signal::ctrl_c().await; })
+        .await?;
+    Ok(())
+}
+
+/// Initialize this service's database, routes and background jobs.
+pub async fn prepare(
+    config: Config,
+    ready: Option<std::sync::Arc<tokio::sync::Barrier>>,
+) -> anyhow::Result<Router> {
     let secret = config.var("AUTH_SECRET").unwrap_or_default();
     anyhow::ensure!(
         secret.len() >= 32,
         "AUTH_SECRET must be set to at least 32 random characters (e.g. `openssl rand -base64 32`)"
     );
-    let bind: SocketAddr = config.var("BIND_ADDR")
-        .unwrap_or_else(|_| "127.0.0.1:8090".into())
-        .parse()?;
     let trust_proxy = env_flag(&config, "TRUST_PROXY", false);
     // Secure cookies are the default; turn off only for plain-http local dev.
     let cookie_secure = env_flag(&config, "COOKIE_SECURE", true);
@@ -318,7 +331,6 @@ pub async fn run_with_ready(
         http: reqwest::Client::builder().timeout(Duration::from_secs(20)).build()?,
         billing: billing::Billing::from_config(&config)?.map(Arc::new),
     };
-    let listener = tokio::net::TcpListener::bind(bind).await?;
     if let Some(barrier) = ready {
         barrier.wait().await;
     }
@@ -367,13 +379,7 @@ pub async fn run_with_ready(
             }
         });
     }
-    tracing::info!(%bind, "accounts-api listening");
-    axum::serve(listener, router(state).layer(axum::Extension(sentry::Hub::current())).into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
-        .await?;
-    Ok(())
+    Ok(router(state).layer(axum::Extension(sentry::Hub::current())))
 }
 
 #[cfg(test)]

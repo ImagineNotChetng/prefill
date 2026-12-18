@@ -10,6 +10,8 @@ Use a test account and invented data. Keep recovery keys, session cookies, servi
 
 ## Find the code
 
+The [React entry point](prefill-web/src/main.tsx) chooses a lazy product module using the URL. The release build produces one app in `dist/app`. Product packages still own their tests. Switching products loads the same entry at the new URL and keeps the existing encrypted handoff between pages. The [Rust entry point](prefill-api/src/main.rs) composes the product routers on one listener. Keep existing URLs and storage identities stable when moving code.
+
 | Area | Interface | Service or supporting code |
 | --- | --- | --- |
 | Notes | [Screens](prefill-notes/apps/notes-web/src/screens/) | [Notes API](prefill-notes/apps/notes-api/src/) |
@@ -31,10 +33,11 @@ Run the checks that exercise your change from the repository root. Mention any c
 
 | Scope | Command |
 | --- | --- |
-| One client | `pnpm --filter @prefill/notes-web test` (also covers Drive, Docs and Sheets) |
+| Notes and editors | `pnpm --filter @prefill/notes-web test` (also covers Drive, Docs and Sheets) |
 | Journal or Tasks | `pnpm --filter @prefill/journal-web test` or `pnpm --filter @prefill/tasks-web test` |
 | All web tests and theme checks | `pnpm test` |
 | Web build | `pnpm build` |
+| Product startup and offline reloads | `pnpm test:web` after building, with Playwright and Chromium |
 | One Rust package | `cargo test --locked -p tasks-api` (substitute `accounts-api`, `notes-api`, `journal-api` or `ruy`) |
 | Unified API build | `pnpm build:api` |
 | Workspace Rust tests | `pnpm test:api` |
@@ -66,3 +69,7 @@ The preview serves built files. Rebuild after edits with `pnpm build` or `pnpm b
 2. Describe what changed for the user. Link the issue with `Closes #123` if the change resolves it.
 3. List commands and results. For UI changes, include a screenshot or short recording with sample data and check keyboard access and a narrow viewport.
 4. Call out changes to stored data, sync, permissions or exports so reviewers can check compatibility.
+
+## Upgrade checks
+
+When changing routing, encrypted storage or product startup, run the [cross-version browser test](prefill-ops/ops/suite/upgrade.md) with synthetic data. The [deployment guide](deploy/README.md) covers the isolated Docker rehearsal and rollback.

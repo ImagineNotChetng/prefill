@@ -10,7 +10,7 @@
 import type * as SentryNS from "@sentry/browser";
 
 // Spreadsheet engine exceptions can contain formulas or cell text.
-const DSN = typeof location !== "undefined" && location.pathname.split("/")[1] === "sheets" ? "" : (import.meta.env?.VITE_SENTRY_DSN as string | undefined)?.trim() ?? "";
+const DSN = typeof location !== "undefined" && location.pathname.split("/")[1] === "sheets" ? "" : (import.meta.env?.VITE_NOTES_SENTRY_DSN as string | undefined ?? import.meta.env?.VITE_SENTRY_DSN as string | undefined)?.trim() ?? "";
 const ENV = (import.meta.env?.VITE_SENTRY_ENVIRONMENT as string | undefined) || (import.meta.env?.PROD ? "production" : "development");
 
 type Sentry = typeof SentryNS;

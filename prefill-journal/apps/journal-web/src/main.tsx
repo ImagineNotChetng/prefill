@@ -1,27 +1,6 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import "@fontsource-variable/geist";
-import "@fontsource-variable/geist-mono";
-import "@fontsource-variable/newsreader";
-import "./styles.css";
-import { App } from "./App";
-import { applyTheme } from "./theme";
-import { Crashed } from "./Crashed";
-import { report, startReporting } from "./report";
-import { installLongPress, registerServiceWorker } from "./device";
+import { lazy, Suspense } from "react";
+import { report } from "./report";
+import { mount } from "../../../../prefill-web/src/mount";
 
-applyTheme();
-startReporting();
-installLongPress();
-registerServiceWorker();
-
-// React reports render errors here, not to window.onerror.
-createRoot(document.getElementById("root")!, {
-  onUncaughtError: (error) => void report("render", error),
-}).render(
-  <StrictMode>
-    <Crashed>
-      <App />
-    </Crashed>
-  </StrictMode>,
-);
+const Product = lazy(() => import("./Product"));
+mount(<Suspense fallback={null}><Product /></Suspense>, (error) => void report("render", error));

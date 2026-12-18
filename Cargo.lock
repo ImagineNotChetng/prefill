@@ -2563,12 +2563,15 @@ version = "0.1.0"
 dependencies = [
  "accounts-api",
  "anyhow",
+ "axum",
  "journal-api",
  "notes-api",
  "prefill-service-config",
  "sentry",
  "tasks-api",
  "tokio",
+ "tower",
+ "tracing",
  "tracing-subscriber",
 ]
 

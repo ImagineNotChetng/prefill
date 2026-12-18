@@ -2,7 +2,7 @@
 /** This app's id on the prefill origin: its path and its id in the accounts APPS list. */
 export const APP_ID = "tasks";
 
-export const BASE = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+export const BASE = "/tasks/";
 
 /** An app path (like "/login") as a full address on this origin. */
 export const appPath = (path = "/") => `${BASE}${path.replace(/^\/+/, "")}`;

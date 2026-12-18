@@ -6,7 +6,7 @@ const BASE = new URL("./", self.location.href).pathname; // e.g. "/journal/" —
 const VERSION = "v1";
 const ASSETS = `prefill-journal-assets-${VERSION}`;
 const SHELL = `prefill-journal-shell-${VERSION}`;
-const SHELL_KEY = "/__app-shell";
+const SHELL_KEY = BASE + "__app-shell";
 const STATIC = ["manifest.webmanifest", "favicon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"].map((f) => BASE + f);
 
 self.addEventListener("install", (e) => {
@@ -28,7 +28,8 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
+  const sharedAsset = url.pathname.startsWith("/notes/assets/");
+  if (url.origin !== location.origin || (!url.pathname.startsWith(BASE) && !sharedAsset)) return;
   if (url.pathname.startsWith(BASE + "api/") || url.pathname.startsWith(BASE + "bugs/")) return;
 
   // Page loads: always ask the network (the server decides landing page or app), and keep the
@@ -45,13 +46,13 @@ self.addEventListener("fetch", (e) => {
           }
           return res;
         })
-        .catch(() => caches.match(SHELL_KEY).then((r) => r || Response.error())),
+        .catch(() => caches.open(SHELL).then((c) => c.match(SHELL_KEY)).then((r) => r || Response.error())),
     );
     return;
   }
 
   // Hashed build files never change: cache first. Icons and the manifest: cache, refresh behind.
-  const hashed = url.pathname.startsWith(BASE + "assets/");
+  const hashed = sharedAsset || url.pathname.startsWith(BASE + "assets/");
   if (!hashed && !STATIC.includes(url.pathname)) return;
   e.respondWith(
     caches.open(ASSETS).then(async (c) => {

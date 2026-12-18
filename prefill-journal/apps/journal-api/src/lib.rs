@@ -183,14 +183,26 @@ pub async fn run_with_ready(
     config: Config,
     ready: Option<std::sync::Arc<tokio::sync::Barrier>>,
 ) -> anyhow::Result<()> {
+    let bind: SocketAddr = config.var("BIND_ADDR")
+        .unwrap_or_else(|_| "127.0.0.1:8080".into()).parse()?;
+    let listener = tokio::net::TcpListener::bind(bind).await?;
+    let app = prepare(config, ready).await?;
+    tracing::info!(%bind, "service listening");
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(async { let _ = tokio::signal::ctrl_c().await; })
+        .await?;
+    Ok(())
+}
 
+/// Initialize this service's database, routes and background jobs.
+pub async fn prepare(
+    config: Config,
+    ready: Option<std::sync::Arc<tokio::sync::Barrier>>,
+) -> anyhow::Result<Router> {
     let database_url = config.var("DATABASE_URL")
         .ok()
         .filter(|v| !v.is_empty())
         .ok_or_else(|| anyhow::anyhow!("DATABASE_URL is not set; point it at the shared Postgres"))?;
-    let bind: SocketAddr = config.var("BIND_ADDR")
-        .unwrap_or_else(|_| "127.0.0.1:8080".into())
-        .parse()?;
     let trust_proxy = env_flag(&config, "TRUST_PROXY", false);
     // ACCOUNTS_URL, INTERNAL_TOKEN and APP_ID (defaults to `journal`).
     let accounts = prefill_account::Accounts::new(&config.get("ACCOUNTS_URL"), &config.get("INTERNAL_TOKEN"), &config.var("APP_ID").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "journal".into())).map_err(|e| anyhow::anyhow!(e))?;
@@ -208,7 +220,6 @@ pub async fn run_with_ready(
         accounts: Arc::new(accounts),
         store: s3::ObjectStore::from_config(&config)?.map(Arc::new),
     };
-    let listener = tokio::net::TcpListener::bind(bind).await?;
     if let Some(barrier) = ready {
         barrier.wait().await;
     }
@@ -242,13 +253,7 @@ pub async fn run_with_ready(
             }
         });
     }
-    tracing::info!(%bind, "journal-api listening");
-    axum::serve(listener, router(state).layer(axum::Extension(sentry::Hub::current())).into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
-        .await?;
-    Ok(())
+    Ok(router(state).layer(axum::Extension(sentry::Hub::current())))
 }
 
 #[cfg(test)]

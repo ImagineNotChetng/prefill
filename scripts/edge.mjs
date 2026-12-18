@@ -1,22 +1,54 @@
-// Render the existing edge rules with upstreams for the combined containers.
-// Review the output before importing it into the shared proxy.
-import { readFileSync } from "node:fs";
-const upstreams = {
-  "accounts-api:8090": "prefill-api:8090",
-  "notes-api:8080": "prefill-api:8080",
-  "drive-api:8080": "prefill-api:8084",
-  "journal-api:8080": "prefill-api:8082",
-  "tasks-api:8080": "prefill-api:8083",
-  "notes-app:80": "prefill-web:8101",
-  "journal-app:80": "prefill-web:8102",
-  "tasks-app:80": "prefill-web:8103",
+// Keep the existing snippet names and public URLs. Only /api/* may reach
+// the Rust process. Internal requests never pass through this edge.
+const products = {
+  notes: ["notes", "drive", "docs", "sheets"],
+  journal: ["journal"],
+  tasks: ["tasks"],
 };
-for (const app of ["notes", "journal", "tasks"]) {
-  const file = new URL(`../prefill-${app}/deploy/shared-caddy.Caddyfile`, import.meta.url);
-  const rules = readFileSync(file, "utf8");
-  console.log(rules.replace(/reverse_proxy ([\w-]+:\d+)/g, (line, address) => {
-    if (address === "bugsink:8000") return line;
-    if (!upstreams[address]) throw Error("Unmapped upstream " + address);
-    return "reverse_proxy " + upstreams[address];
-  }));
+
+function routes(app) {
+  const service = ["docs", "sheets"].includes(app) ? "drive" : app;
+  const paths = app === "tasks"
+    ? "/api/records /api/records/* /api/blobs /api/blobs/* /api/reminders /api/reminders/* /api/push/* /api/health"
+    : "/api/*";
+  return `
+  redir /${app} /${app}/ 308
+  handle_path /${app}/* {
+    encode zstd gzip
+    @account_${app} path /api/auth/* /api/account /api/account/* /api/billing /api/billing/*
+    handle @account_${app} {
+      rewrite * /accounts{uri}
+      reverse_proxy prefill-api:8090 {
+        header_up X-Prefill-App ${app}
+      }
+    }
+    @product_${app} path ${paths}
+    handle @product_${app} {
+      rewrite * /${service}{uri}
+      reverse_proxy prefill-api:8090
+    }
+    @blocked_${app} path /internal /internal/* /api /api/*
+    handle @blocked_${app} {
+      respond 404
+    }
+    handle_path /bugs/* {
+      reverse_proxy bugsink:8000 {
+        header_up Host {$ERRORS_ADDRESS:errors.prefill.here}
+        header_up -Cookie
+      }
+    }
+    handle {
+      rewrite * /${app}{uri}
+      reverse_proxy prefill-web:8101
+    }
+  }`;
+}
+
+for (const [group, apps] of Object.entries(products)) {
+  console.log(`(prefill_${group}) {${apps.map(routes).join("")}
+}
+
+${group}.prefill.here {
+  ${group === "notes" ? "import prefill_notes\n  handle {\n    redir https://prefill.here/notes/ 308\n  }" : `redir https://prefill.here/${group}/ 308`}
+}`);
 }

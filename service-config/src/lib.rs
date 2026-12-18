@@ -16,6 +16,11 @@ impl Config {
         ))
     }
 
+    /// Override a setting in this service's captured configuration.
+    pub fn set(&mut self, name: &str, value: String) {
+        self.0.insert(name.to_owned(), value);
+    }
+
     pub fn var(&self, name: &str) -> Result<String, VarError> {
         self.0.get(name).cloned().ok_or(VarError::NotPresent)
     }

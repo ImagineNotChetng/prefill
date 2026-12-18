@@ -36,6 +36,7 @@ case "${1:-}" in
     ;;
   test)
     ready
+    node scripts/check-suite.mjs 19505
     node scripts/stage-api.mjs
     STAGE_STORAGE=1 node prefill-ops/ops/suite/smoke.cjs
     ;;
