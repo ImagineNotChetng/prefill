@@ -125,16 +125,12 @@ fn main() -> Result<()> {
         .unzip();
 
     runtime.block_on(async move {
-        // The first Accounts lapse sweep may run immediately. Wait until all
-        // storage migrations have completed and every storage listener is bound.
-        // try_join cancels the wait if any service fails during startup.
+        // The first storage recount calls Accounts, and the first Accounts
+        // sweep may call storage. Bind all five listeners before starting
+        // any background jobs. try_join cancels the wait on a startup error.
         let ready = Arc::new(tokio::sync::Barrier::new(5));
-        let start_accounts = async {
-            ready.wait().await;
-            accounts_api::run(accounts).await
-        };
         tokio::try_join!(
-            start_accounts.bind_hub(hubs[0].clone()),
+            accounts_api::run_with_ready(accounts, Some(ready.clone())).bind_hub(hubs[0].clone()),
             notes_api::run_with_ready(notes, Some(ready.clone())).bind_hub(hubs[1].clone()),
             notes_api::run_with_ready(drive, Some(ready.clone())).bind_hub(hubs[2].clone()),
             journal_api::run_with_ready(journal, Some(ready.clone())).bind_hub(hubs[3].clone()),

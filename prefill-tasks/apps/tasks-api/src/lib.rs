@@ -200,6 +200,10 @@ pub async fn run_with_ready(
         push: reminders::Push::from_config(&config)?.map(Arc::new),
         store: s3::ObjectStore::from_config(&config)?.map(Arc::new),
     };
+    let listener = tokio::net::TcpListener::bind(bind).await?;
+    if let Some(barrier) = ready {
+        barrier.wait().await;
+    }
     reminders::spawn_sender(state.clone());
     if let Some(store) = state.store.clone() {
         let state = state.clone();
@@ -216,10 +220,6 @@ pub async fn run_with_ready(
         });
     }
     usage::spawn_reconciler(state.clone());
-    let listener = tokio::net::TcpListener::bind(bind).await?;
-    if let Some(barrier) = ready {
-        barrier.wait().await;
-    }
     tracing::info!(%bind, "tasks-api listening");
     axum::serve(listener, router(state).layer(axum::Extension(sentry::Hub::current())).into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async {

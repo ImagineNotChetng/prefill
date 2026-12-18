@@ -208,6 +208,10 @@ pub async fn run_with_ready(
         accounts: Arc::new(accounts),
         store: s3::ObjectStore::from_config(&config)?.map(Arc::new),
     };
+    let listener = tokio::net::TcpListener::bind(bind).await?;
+    if let Some(barrier) = ready {
+        barrier.wait().await;
+    }
     if let Some(store) = state.store.clone() {
         let state = state.clone();
         prefill_service_config::spawn(async move {
@@ -237,10 +241,6 @@ pub async fn run_with_ready(
                 }
             }
         });
-    }
-    let listener = tokio::net::TcpListener::bind(bind).await?;
-    if let Some(barrier) = ready {
-        barrier.wait().await;
     }
     tracing::info!(%bind, "journal-api listening");
     axum::serve(listener, router(state).layer(axum::Extension(sentry::Hub::current())).into_make_service_with_connect_info::<SocketAddr>())
