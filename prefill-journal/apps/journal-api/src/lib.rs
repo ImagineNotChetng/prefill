@@ -176,6 +176,13 @@ pub fn reporter(config: &Config, service: &str) -> Option<sentry::ClientInitGuar
 }
 
 pub async fn run(config: Config) -> anyhow::Result<()> {
+    run_with_ready(config, None).await
+}
+
+pub async fn run_with_ready(
+    config: Config,
+    ready: Option<std::sync::Arc<tokio::sync::Barrier>>,
+) -> anyhow::Result<()> {
 
     let database_url = config.var("DATABASE_URL")
         .ok()
@@ -232,6 +239,9 @@ pub async fn run(config: Config) -> anyhow::Result<()> {
         });
     }
     let listener = tokio::net::TcpListener::bind(bind).await?;
+    if let Some(barrier) = ready {
+        barrier.wait().await;
+    }
     tracing::info!(%bind, "journal-api listening");
     axum::serve(listener, router(state).layer(axum::Extension(sentry::Hub::current())).into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async {
