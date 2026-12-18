@@ -5,3 +5,6 @@ dist/
 *.log
 *.tsbuildinfo
 .DS_Store
+target/
+backups/
+!.env.example
