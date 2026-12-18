@@ -3,6 +3,12 @@
 Prefill is a suite of productivity apps and a local coding agent in one workspace:
 Notes, Journal, Tasks, Drive, Docs, Sheets, Accounts, and Ruy.
 
+
+
+https://github.com/user-attachments/assets/6559f56e-c595-4b43-a273-0bfd66cccf69
+
+
+
 ## Requirements
 
 - Rust stable
