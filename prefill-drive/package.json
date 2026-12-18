@@ -1,0 +1,45 @@
+{
+  "name": "@prefill/drive-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node platform.mjs --dev --open /drive/",
+    "build": "node platform.mjs && tsc -p .platform/tsconfig.json && vite build",
+    "preview": "vite preview",
+    "test": "node platform.mjs && node --test .platform/web/crypto/vault.test.ts .platform/web/download.test.ts .platform/web/suite/grid.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@ironcalc/wasm": "0.9.1",
+    "@ironcalc/wasm-xlsx": "0.9.1",
+    "@ironcalc/workbook": "0.9.1",
+    "@sentry/browser": "^11.25.0",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-list": "^3.35.2",
+    "@tiptap/extension-table": "3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/suggestion": "3.35.2",
+    "comlink": "^4.4.2",
+    "libsodium-wrappers-sumo": "0.7.15",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/libsodium-wrappers-sumo": "^0.7.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "license": "MIT",
+  "packageManager": "pnpm@12.21.0"
+}
