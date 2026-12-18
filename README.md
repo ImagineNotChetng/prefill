@@ -1,6 +1,6 @@
 # Prefill workspace
 
-The Rust workspace contains the API services. The web workspace contains the Notes,
+The Rust workspace contains the API services and the `prefill-ruy` coding agent. The web workspace contains the Notes,
 Journal and Tasks applications and their landing pages. Drive, Docs and Sheets use
 the shared Notes web application, which selects the product from the URL.
 
@@ -47,6 +47,9 @@ multipart upload fixture and test commands.
   Each service retains its router, connection pool, migrations and settings.
   Drive runs the Notes record implementation with its own schema and app ID.
   The standalone Drive prototype remains buildable but is outside the runtime.
+- `prefill-ruy` is the local terminal coding agent (`ruy`) and its evaluation
+  workspace. Run `cargo run -p ruy -- ...` from the workspace root or `cargo run`
+  inside `prefill-ruy/`. Its full plan is in `prefill-ruy/RUST_CODING_AGENT_PLAN.md`.
 - `prefill-notes/apps/notes-web/src/suite` owns Drive, Docs and Sheets. The web
   image serves the original three app builds and their three landing pages.
   Cross-app navigation retains the existing session and vault handoff.
