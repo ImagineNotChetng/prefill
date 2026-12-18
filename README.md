@@ -59,5 +59,3 @@ docker stop prefill-monorepo-preview-19405
 ## Docs
 
 - [Deployment notes](deploy/README.md)
-- [Local suite and browser checks](prefill-ops/ops/suite/README.md)
-- [Ruy plan and progress](prefill-ruy/RUST_CODING_AGENT_PLAN.md)
