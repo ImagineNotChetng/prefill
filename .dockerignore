@@ -1,0 +1,9 @@
+.git
+**/.env*
+**/*.env
+**/.preview
+**/node_modules
+**/target
+**/.pnpm-store
+**/.git
+**/.platform

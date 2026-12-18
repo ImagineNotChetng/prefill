@@ -1,0 +1,19 @@
+FROM rust:1-slim AS build
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY prefill-api prefill-api
+COPY service-config service-config
+COPY prefill-accounts/crates prefill-accounts/crates
+COPY prefill-accounts/apps/accounts-api prefill-accounts/apps/accounts-api
+COPY prefill-notes/apps/notes-api prefill-notes/apps/notes-api
+COPY prefill-journal/apps/journal-api prefill-journal/apps/journal-api
+COPY prefill-tasks/apps/tasks-api prefill-tasks/apps/tasks-api
+RUN cargo build --locked --release -p prefill-api
+
+FROM debian:stable-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/target/release/prefill-api /usr/local/bin/
+USER 10001:10001
+ENTRYPOINT ["prefill-api"]
+CMD ["/config/accounts.env", "/config/notes.env", "/config/drive.env", "/config/journal.env", "/config/tasks.env"]

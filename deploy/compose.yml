@@ -1,0 +1,35 @@
+name: prefill-suite
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  networks: [shared]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+services:
+  prefill-api:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    environment:
+      LOG_FORMAT: json
+    volumes:
+      - type: bind
+        source: ${PREFILL_CONFIG_DIR:?Set the directory containing five service env files}
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+  prefill-web:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    environment:
+      TRACKER_ORIGIN: ${TRACKER_ORIGIN:-}
+networks:
+  shared:
+    external: true
+    name: ${SHARED_NETWORK:?Set the network used by the edge proxy and database}
