@@ -1,62 +1,63 @@
-# Prefill workspace
+# Prefill
 
-The Rust workspace contains the API services and the `prefill-ruy` coding agent. The web workspace contains the Notes,
-Journal and Tasks applications and their landing pages. Drive, Docs and Sheets use
-the shared Notes web application, which selects the product from the URL.
+Prefill is a suite of productivity apps and a local coding agent in one workspace:
+Notes, Journal, Tasks, Drive, Docs, Sheets, Accounts, and Ruy.
 
-## Web
+## Requirements
 
-Use Node 24 or newer and pnpm 12.21.0.
+- Rust stable
+- Node 24+ and pnpm 12.21.0
+- Docker Desktop (for the local suite)
+
+## Quick start
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm test
-pnpm build
+pnpm dev
 ```
 
-The build writes static applications to `dist/{notes,journal,tasks,drive,docs,sheets}`
-and independently built landing pages to `dist/landing/{notes,journal,tasks}`.
-Shared application assets use the /notes/ prefix. Landing pages retain their
-original root-relative URLs and should be served on their respective hosts.
+This builds the API and web apps, starts a Postgres 17 container, and serves the
+suite at [http://127.0.0.1:19405/drive/signup](http://127.0.0.1:19405/drive/signup).
+The preview uses disposable local data and never loads product environment files.
 
-For local development, run an application with
-`pnpm --filter @prefill/notes-web dev` (or substitute journal or tasks).
-Landing pages can be run with `pnpm --filter @prefill/notes-landing-web dev`.
+Stop the server with Ctrl-C. Stop the database container with:
 
-The local suite preview is available with `pnpm preview` after building the
-services and following the setup in `prefill-ops/ops/suite/README.md`.
+```sh
+docker stop prefill-monorepo-preview-19405
+```
 
-## Local suite
+## Commands
 
-Use Docker Desktop, Rust stable and the web tools above. From a fresh checkout,
-run `pnpm install --frozen-lockfile` and `pnpm dev`. This builds the API and web
-assets, starts a dedicated Postgres 17 container and opens a listener at
-[Drive signup](http://127.0.0.1:19405/drive/signup). Use disposable data. The
-preview disables email verification, uses temporary keys and never loads
-product environment files. Ctrl-C stops the server. The database persists until
-its container and volume are removed. Stop it with
-`docker stop prefill-monorepo-preview-19405`.
+| Command | Purpose |
+| --- | --- |
+| `pnpm dev` | Build and start the local suite preview |
+| `pnpm test` | Run web and suite tests |
+| `pnpm test:api` | Run Rust workspace tests |
+| `pnpm test:browser` | Run browser checks |
+| `pnpm build` | Build static web apps into `dist/` |
+| `pnpm build:api` | Build the unified API |
+| `pnpm preview` | Run the local suite preview |
+| `cargo run -p ruy` | Start the Ruy coding agent |
+| `cargo run -p ruy -- eval run --suite dev` | Run Ruy's dev eval suite |
+| `python3 prefill-ruy/evals/smoke/run.py` | Run Ruy's offline e2e checks |
 
-For a rebuild, run `pnpm build:api` and `pnpm build`, then `pnpm preview`.
-See [browser and database checks](prefill-ops/ops/suite/README.md) for the
-multipart upload fixture and test commands.
+## Products
 
-## Repository map
+| Path | Description |
+| --- | --- |
+| `prefill-api` | Unified Rust API for Accounts, Notes, Drive, Journal and Tasks |
+| `prefill-accounts` | Accounts API service |
+| `prefill-notes` | Notes app/API; its shared suite also hosts Drive, Docs and Sheets |
+| `prefill-journal` | Journal app and API |
+| `prefill-tasks` | Tasks app and API |
+| `prefill-drive` | Drive API and product notes |
+| `prefill-docs`, `prefill-sheets` | Docs and Sheets product notes; clients live in the shared suite |
+| `prefill-home`, `prefill-learn` | Home and Learn sites (own npm/Worker setup) |
+| `prefill-ops` | Operations, backups, local suite and browser checks |
+| `prefill-ruy` | Ruy terminal coding agent (`ruy`) and its evals |
 
-- `prefill-api` runs Accounts, Notes, Drive, Journal and Tasks in one Rust process.
-  Each service retains its router, connection pool, migrations and settings.
-  Drive runs the Notes record implementation with its own schema and app ID.
-  The standalone Drive prototype remains buildable but is outside the runtime.
-- `prefill-ruy` is the local terminal coding agent (`ruy`) and its evaluation
-  workspace. Run `cargo run -p ruy -- ...` from the workspace root or `cargo run`
-  inside `prefill-ruy/`. Its full plan is in `prefill-ruy/RUST_CODING_AGENT_PLAN.md`.
-- `prefill-notes/apps/notes-web/src/suite` owns Drive, Docs and Sheets. The web
-  image serves the original three app builds and their three landing pages.
-  Cross-app navigation retains the existing session and vault handoff.
-- `prefill-home` and `prefill-learn` retain their own npm locks and Worker
-  configuration. Monitoring and backups remain under `prefill-ops` and the
-  product deployment directories.
-- The root [deployment notes](deploy/README.md) supersede old product Docker
-  build and release instructions. The original release configurations are
-  historical references. Their standalone build contexts no longer contain
-  the workspace locks. Use the original repos for existing releases.
+## Docs
+
+- [Deployment notes](deploy/README.md)
+- [Local suite and browser checks](prefill-ops/ops/suite/README.md)
+- [Ruy plan and progress](prefill-ruy/RUST_CODING_AGENT_PLAN.md)
