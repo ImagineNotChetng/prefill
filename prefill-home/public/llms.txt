@@ -1,0 +1,41 @@
+# prefill
+
+> prefill is a suite of open-source apps that the server can't read: Notes, Journal, Tasks, Drive, Docs and Sheets. Your data is encrypted in your browser before it's saved, and one prefill account opens every app.
+
+## Apps
+
+- [prefill Notes](https://prefill.here/notes/): Encrypted notes, drawings and PDFs.
+- [prefill Journal](https://prefill.here/journal/): A private journal with a page a day.
+- [prefill Tasks](https://prefill.here/tasks/): Lists, boards, a calendar and reminders.
+- [prefill Drive](https://prefill.here/drive/): Encrypted files, folders and attachments across every app.
+- [prefill Docs](https://prefill.here/docs/): Encrypted documents with inline attachments, DOCX/Markdown/PDF export and read-only sharing.
+- [prefill Sheets](https://prefill.here/sheets/): Encrypted spreadsheets with formulas, linked sort/filter sheets, and CSV/XLSX import and export.
+- [prefill learn](https://prefill.here/learn/): long, hands-on series, written by hand.
+
+## Questions
+
+### Can prefill read my data?
+
+No. Your password makes the key in your browser, and we only ever store the encrypted copy. To send a task reminder, the server is told its time, and nothing about the task.
+
+### What does prefill cost?
+
+Every app and every feature is free with 100 MB of shared storage. The paid plan gives 100 GB for $5 a month or $50 a year, and covers every app. Self-hosting is free with no limit.
+
+### Can I self-host prefill?
+
+Yes. The account service and every app are MIT licensed on GitHub and run on your own server.
+
+### What if I forget my password?
+
+Use the recovery key you get at signup. If you lose both, nobody can open your data, including us.
+
+## Source code
+
+- https://github.com/sahil0x01/prefill-notes
+- https://github.com/sahil0x01/prefill-journal
+- https://github.com/sahil0x01/prefill-tasks
+- https://github.com/sahil0x01/prefill-drive
+- https://github.com/sahil0x01/prefill-docs
+- https://github.com/sahil0x01/prefill-sheets
+- https://github.com/sahil0x01/prefill-accounts

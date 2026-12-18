@@ -1,0 +1,26 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "prefill-home",
+	// The Worker serves ./public as static assets and forwards /notes, /journal, /tasks, /drive,
+	// /docs and /sheets to the VPS (see worker.js). /learn* is routed to the prefill-learn Worker.
+	"main": "worker.js",
+	"compatibility_date": "2026-11-17",
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		// Let worker.js see every request first. Otherwise Workers Static Assets serves the home
+		// 404 page for browser navigations to app paths and home assets for learn.prefill.here/
+		// before the Worker can proxy or redirect them.
+		"run_worker_first": true,
+		"not_found_handling": "404-page"
+	},
+	// Served at the apex. The prefill.here zone is on the same Cloudflare account,
+	// so the first deploy creates the DNS record and certificate. The old Learn
+	// hostname stays here only to redirect to prefill.here/learn/.
+	"routes": [
+		{ "pattern": "prefill.here", "custom_domain": true },
+		{ "pattern": "learn.prefill.here", "custom_domain": true }
+	],
+	"workers_dev": false,
+	"preview_urls": false
+}
