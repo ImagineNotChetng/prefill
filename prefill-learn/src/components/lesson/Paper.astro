@@ -1,0 +1,94 @@
+---
+/**
+ * A paper or post to read at this point in the lesson.
+ * <Paper title="Attention Is All You Need" authors="Vaswani et al." year={2017}
+ *        url="https://arxiv.org/abs/1706.03762">Read section 3.2.</Paper>
+ */
+import PixelIcon from '../PixelIcon.astro';
+
+interface Props {
+  title: string;
+  url: string;
+  authors?: string;
+  year?: number;
+}
+const { title, url, authors, year } = Astro.props;
+const host = (() => {
+  try {
+    return new URL(url).host.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+})();
+---
+
+<a class="paper" href={url} rel="noopener">
+  <span class="paper__icon"><PixelIcon name="paper" size={2} /></span>
+  <span class="paper__main">
+    <span class="paper__kicker">Read along{host && ` · ${host}`}</span>
+    <span class="paper__title">{title}</span>
+    {(authors || year) && <span class="paper__by">{[authors, year].filter(Boolean).join(', ')}</span>}
+    {Astro.slots.has('default') && <span class="paper__note"><slot /></span>}
+  </span>
+  <PixelIcon name="external" size={2} class="paper__ext" />
+</a>
+
+<style>
+  .paper {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin: 0 0 26px;
+    padding: 14px 16px;
+    border: 1px solid var(--ink);
+    background: var(--card);
+    text-decoration: none !important;
+    color: var(--ink);
+    transition: transform 100ms steps(2), box-shadow 100ms steps(2);
+  }
+  .paper:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .paper__icon {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    background: var(--side);
+    flex: none;
+  }
+  .paper__main {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .paper__kicker {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .paper__title {
+    font-weight: 600;
+    font-size: 15.5px;
+    line-height: 1.35;
+  }
+  .paper__by {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .paper__note {
+    font-size: 14px;
+    color: var(--prose);
+    margin-top: 4px;
+  }
+  .paper__note :global(p) {
+    margin: 0 !important;
+    font-size: 14px !important;
+  }
+  :global(.paper__ext) {
+    color: var(--muted);
+    margin-top: 2px;
+  }
+</style>

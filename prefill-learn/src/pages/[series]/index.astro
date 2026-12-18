@@ -1,0 +1,40 @@
+---
+import Base from '../../layouts/Base.astro';
+import LessonRows from '../../components/LessonRows.astro';
+import { allSeries, formatMinutes, plural, type SeriesView } from '../../lib/series';
+import { withBase } from '../../lib/paths';
+
+export async function getStaticPaths() {
+  return (await allSeries()).map((s) => ({ params: { series: s.id }, props: { s } }));
+}
+
+const { s } = Astro.props as { s: SeriesView };
+---
+
+<Base title={s.data.title} description={s.data.summary} schema={{ '@type': 'CreativeWorkSeries', name: s.data.title, description: s.data.summary, url: new URL(withBase(s.url), Astro.site).href }} crumbs={[{ label: 'learn', href: '/' }, { label: s.data.title }]}>
+  <div class="page">
+    <h1 class="page__title">{s.data.title}</h1>
+    <p class="page__lead">{s.data.summary}</p>
+    <p class="meta">
+      {[plural(s.lessons.length, 'lesson'), formatMinutes(s.minutes), ...s.data.stack].filter(Boolean).join(' · ')}
+    </p>
+
+    <dl class="facts">
+      <div><dt>Finish line</dt><dd>{s.data.finish}</dd></div>
+      {s.data.needs.length > 0 && (
+        <div><dt>Before you start</dt><dd><ul>{s.data.needs.map((n) => <li>{n}</li>)}</ul></dd></div>
+      )}
+    </dl>
+
+    {s.parts.map((p) => (
+      <section class="block" id={`part-${p.id}`} aria-labelledby={`part-${p.id}-h`}>
+        <header class="block__head">
+          <h2 id={`part-${p.id}-h`}>{p.title}</h2>
+          <p class="muted">{p.summary}</p>
+        </header>
+        {p.lessons.length > 0 ? <LessonRows lessons={p.lessons} /> : <p class="muted small">No lessons yet.</p>}
+        {p.milestone && <p class="milestone">{p.milestone}</p>}
+      </section>
+    ))}
+  </div>
+</Base>

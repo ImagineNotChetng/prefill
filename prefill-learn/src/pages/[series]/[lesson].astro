@@ -1,0 +1,137 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import PixelIcon from '../../components/PixelIcon.astro';
+import { lessonComponents } from '../../components/lesson';
+import '../../styles/lesson.css';
+import { allSeries, pad, type LessonView, type SeriesView } from '../../lib/series';
+import { termsOf } from '../../lib/glossary';
+import { withBase } from '../../lib/paths';
+
+export async function getStaticPaths() {
+  return (await allSeries()).flatMap((s) => s.lessons.map((l) => ({ params: { series: s.id, lesson: l.slug }, props: { s, l } })));
+}
+
+const { s, l } = Astro.props as { s: SeriesView; l: LessonView };
+const { Content, headings } = await render(l.entry);
+const prev = s.lessons[l.n - 2];
+const next = s.lessons[l.n];
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const d = l.data;
+const terms = await termsOf(l);
+const fmt = (date: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+---
+
+<Base
+  title={`${d.title} · ${s.data.title}`}
+  description={d.summary}
+  schema={{
+    '@type': 'TechArticle',
+    headline: d.title,
+    description: d.summary,
+    url: new URL(withBase(l.url), Astro.site).href,
+    datePublished: d.date?.toISOString(),
+    dateModified: (d.updated ?? d.date)?.toISOString(),
+    isPartOf: { '@type': 'CreativeWorkSeries', name: s.data.title, url: new URL(withBase(s.url), Astro.site).href },
+    author: { '@type': 'Organization', name: 'prefill', url: 'https://prefill.here/' },
+    license: 'https://creativecommons.org/licenses/by/4.0/',
+    position: l.n,
+  }}
+  search
+  crumbs={[{ label: s.data.title, href: s.url }, { label: l.part.title, href: `${s.url}#part-${l.part.id}` }, { label: `Lesson ${l.n}` }]}
+>
+  <div class="reading" aria-hidden="true"></div>
+  <div class:list={['reader', { 'reader--toc': toc.length > 0 }]}>
+    <article class="lesson" data-article data-pagefind-body>
+      <header>
+        <p class="meta" data-pagefind-ignore>
+          {[`Lesson ${l.n} of ${s.lessons.length}`, d.minutes && `${d.minutes} min`, d.draft && 'draft'].filter(Boolean).join(' · ')}
+        </p>
+        <h1 class="page__title" data-pagefind-meta="title">{d.title}</h1>
+        <p class="page__lead">{d.summary}</p>
+        {terms.length > 0 && (
+          <p class="chips" data-pagefind-ignore>
+            {terms.map((t) => <a class="tag tag--term" href={withBase(t.url)} title={t.data.short}>{t.data.term}</a>)}
+          </p>
+        )}
+      </header>
+
+      {(d.goal || d.build) && (
+        <dl class="facts facts--box">
+          {d.goal && <div><dt>Goal</dt><dd>{d.goal}</dd></div>}
+          {d.build && <div><dt>You'll build</dt><dd>{d.build}</dd></div>}
+        </dl>
+      )}
+
+      {toc.length > 0 && (
+        <details class="toc-inline" data-pagefind-ignore>
+          <summary>On this page</summary>
+          <ul>{toc.map((h) => <li class:list={{ sub: h.depth === 3 }}><a href={`#${h.slug}`} data-toc={h.slug}>{h.text}</a></li>)}</ul>
+        </details>
+      )}
+
+      <div class="prose">
+        <Content components={lessonComponents} />
+      </div>
+
+      {d.papers.length > 0 && (
+        <section class="lesson__papers" aria-labelledby="papers-h">
+          <h2 id="papers-h">Read along</h2>
+          <ul>
+            {d.papers.map((p) => (
+              <li>
+                <a href={p.url} rel="noopener" class="lp">
+                  <span class="lp__title">{p.title}</span>
+                  <span class="lp__by">{[p.authors, p.year].filter(Boolean).join(', ')}</span>
+                  {p.note && <span class="lp__note">{p.note}</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div data-pagefind-ignore>
+        <div class="end">
+          <button class="done" type="button" data-toggle-done={l.key} aria-pressed="false">
+            <span class="pxcheck" aria-hidden="true"></span>
+            <span data-toggle-label>Mark as done</span>
+          </button>
+          <span class="meta">
+            {d.code && <a href={d.code} class="link">Code for this lesson</a>}
+            {d.updated ? ` Updated ${fmt(d.updated)}` : d.date && ` Published ${fmt(d.date)}`}
+          </span>
+        </div>
+        <nav class="pager" aria-label="Previous and next lesson">
+          {prev ? (
+            <a href={withBase(prev.url)} data-prev>
+              <span><PixelIcon name="arrow-left" size={1} /> Previous <kbd>[</kbd></span>
+              <strong>{prev.data.title}</strong>
+            </a>
+          ) : <span></span>}
+          {next && (
+            <a href={withBase(next.url)} data-next class="pager__next">
+              <span><kbd>]</kbd> Next <PixelIcon name="arrow" size={1} /></span>
+              <strong>{next.data.title}</strong>
+            </a>
+          )}
+        </nav>
+      </div>
+    </article>
+
+    {toc.length > 0 && (
+      <aside class="toc" aria-label="On this page" data-pagefind-ignore>
+        <p>On this page</p>
+        <ul>{toc.map((h) => <li class:list={{ sub: h.depth === 3 }}><a href={`#${h.slug}`} data-toc={h.slug}>{h.text}</a></li>)}</ul>
+      </aside>
+    )}
+  </div>
+
+  <Fragment slot="status">
+    <span class="bar-status__where">
+      <span>{pad(l.n)}/{pad(s.lessons.length)}</span>
+      <span id="read-pct">0%</span>
+      {d.minutes && <span id="read-left" data-minutes={d.minutes}></span>}
+    </span>
+  </Fragment>
+</Base>

@@ -1,0 +1,72 @@
+---
+import Base from '../../layouts/Base.astro';
+import { allTerms, letterOf, type TermView } from '../../lib/glossary';
+import { allSeries } from '../../lib/series';
+import { withBase } from '../../lib/paths';
+
+const terms = await allTerms();
+const groups = new Map<string, TermView[]>();
+for (const t of terms) {
+  const k = letterOf(t);
+  groups.set(k, [...(groups.get(k) ?? []), t]);
+}
+// With one series, "Lesson 12" is enough; with more, say which series.
+const many = (await allSeries()).length > 1;
+const letters = [...groups.keys()].sort((a, b) => (a === '#' ? -1 : b === '#' ? 1 : a.localeCompare(b)));
+---
+
+<Base title="Glossary" description="Plain definitions of the terms taught on prefill learn, each linked to the lesson that introduces it." noindex={terms.length === 0} crumbs={[{ label: 'learn', href: '/' }, { label: 'Glossary' }]}>
+  <div class="page">
+    <h1 class="page__title">Glossary</h1>
+    {terms.length === 0 && <p class="muted">No terms yet.</p>}
+
+    {letters.length > 1 && (
+      <nav class="az" aria-label="Jump to letter">
+        {letters.map((k) => <a href={`#letter-${k === '#' ? 'num' : k}`}>{k}</a>)}
+      </nav>
+    )}
+
+    {letters.map((k) => (
+      <section class="az__group" id={`letter-${k === '#' ? 'num' : k}`} aria-label={k}>
+        <h2 class="az__letter">{k}</h2>
+        <dl class="terms">
+          {groups.get(k)!.map((t) => (
+            <div id={t.id}>
+              <dt>
+                <a href={withBase(t.url)}>{t.data.term}</a>
+                {t.data.draft && <em>draft</em>}
+              </dt>
+              <dd>
+                <span>{t.data.short}</span>
+                {t.lessons[0] && (
+                  <a class="meta" href={withBase(t.lessons[0].url)}>{many ? `${t.lessons[0].series} · ${t.lessons[0].n}` : `Lesson ${t.lessons[0].n}`}</a>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))}
+  </div>
+</Base>
+
+<style>
+  .az { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 24px; position: sticky; top: 0; padding: 8px 0; background: var(--paper); z-index: 1; }
+  .az a { font-family: var(--mono); font-size: 13px; min-width: 28px; padding: 4px 6px; text-align: center; border: 1px solid var(--hair); text-decoration: none; }
+  .az a:hover { border-color: var(--ink); }
+  .az__group { margin-top: 28px; scroll-margin-top: 48px; }
+  .az__letter { font: 600 13px var(--mono); color: var(--muted); padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
+  .terms { margin: 0; }
+  .terms > div { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 4px 20px; padding: 12px 0; border-bottom: 1px solid var(--hair); scroll-margin-top: 48px; }
+  .terms > div:target { background: var(--hover); }
+  .terms dt { font-weight: 600; }
+  .terms dt a { text-decoration: none; }
+  .terms dt a:hover { text-decoration: underline; }
+  .terms dt em { margin-left: 8px; font: 500 11px var(--mono); color: var(--muted); }
+  .terms dd { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 15px; }
+  .terms dd .meta { text-decoration: none; white-space: nowrap; line-height: 2; }
+  .terms dd .meta:hover { color: var(--ink); text-decoration: underline; }
+  @media (max-width: 640px) {
+    .terms > div { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

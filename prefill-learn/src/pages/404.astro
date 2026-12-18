@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { withBase } from '../lib/paths';
+---
+
+<Base title="Page not found" noindex>
+  <div class="page">
+    <h1 class="page__title">Page not found<span class="block-cursor" aria-hidden="true"></span></h1>
+    <p class="page__lead">The link may be old, or the lesson isn't published yet.</p>
+    <p style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <button class="btn notch-sm" type="button" data-search>Search lessons</button>
+      <a class="btn notch-sm" href={withBase('/')}>Back to learn</a>
+    </p>
+  </div>
+</Base>

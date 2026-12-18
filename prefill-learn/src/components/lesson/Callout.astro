@@ -1,0 +1,77 @@
+---
+/**
+ * <Callout type="intuition" title="Why this works">...</Callout>
+ * type: note | intuition | maths | warning | try
+ */
+import PixelIcon from '../PixelIcon.astro';
+import type { SpriteName } from '../../lib/sprites';
+
+interface Props {
+  type?: 'note' | 'intuition' | 'maths' | 'warning' | 'try';
+  title?: string;
+}
+const { type = 'note', title } = Astro.props;
+const meta: Record<string, [SpriteName, string]> = {
+  note: ['paper', 'Note'],
+  intuition: ['idea', 'Intuition'],
+  maths: ['sigma', 'The maths'],
+  warning: ['warning', 'Watch out'],
+  try: ['play', 'Try it'],
+};
+const [icon, label] = meta[type] ?? meta.note;
+---
+
+<aside class:list={['callout', `callout--${type}`]}>
+  <p class="callout__head">
+    <PixelIcon name={icon} size={2} />
+    <span>{title ?? label}</span>
+  </p>
+  <div class="callout__body"><slot /></div>
+</aside>
+
+<style>
+  .callout {
+    margin: 0 0 26px;
+    padding: 14px 18px 16px;
+    border: 1px solid var(--ink);
+    background: var(--card);
+  }
+  .callout--warning {
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .callout--maths {
+    background: var(--side);
+  }
+  .callout--intuition {
+    border-style: dashed;
+    background: transparent;
+  }
+  .callout--try {
+    background: var(--ink);
+    color: var(--paper);
+    --card: var(--ink);
+  }
+  .callout__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 8px !important;
+    font-family: var(--mono);
+    font-size: 12px !important;
+    font-weight: 500;
+    line-height: 1.3 !important;
+  }
+  .callout__body {
+    font-size: 15.5px;
+  }
+  .callout__body :global(> :last-child) {
+    margin-bottom: 0 !important;
+  }
+  .callout--try :global(a) {
+    color: var(--paper);
+  }
+  .callout--try :global(code:not(pre code)) {
+    background: color-mix(in srgb, var(--paper) 18%, transparent);
+    color: var(--paper);
+  }
+</style>

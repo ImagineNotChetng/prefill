@@ -1,0 +1,58 @@
+---
+/**
+ * Where the code stands now. Put it at the end of a part of the lesson, or
+ * at the end of the lesson.
+ * <Checkpoint href="https://github.com/.../tree/lesson-03">The engine loads weights.</Checkpoint>
+ */
+import PixelIcon from '../PixelIcon.astro';
+
+interface Props {
+  title?: string;
+  href?: string;
+}
+const { title = 'Checkpoint', href } = Astro.props;
+---
+
+<div class="cp">
+  <PixelIcon name="flag" size={2} />
+  <div class="cp__body">
+    <p class="cp__title">{title}</p>
+    <div class="cp__text"><slot /></div>
+  </div>
+  {href && <a class="cp__link" href={href}>See the code</a>}
+</div>
+
+<style>
+  .cp {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: 0 0 26px;
+    padding: 12px 14px;
+    background: var(--side);
+    border-left: 4px solid var(--ink);
+  }
+  .cp :global(.px-icon) {
+    margin-top: 3px;
+  }
+  .cp__body {
+    flex: 1;
+    min-width: 0;
+  }
+  .cp__title {
+    font-family: var(--mono);
+    font-size: 12px !important;
+    margin: 0 0 2px !important;
+    color: var(--muted);
+  }
+  .cp__text :global(p) {
+    margin: 0 !important;
+    font-size: 15px !important;
+  }
+  .cp__link {
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: nowrap;
+    align-self: center;
+  }
+</style>

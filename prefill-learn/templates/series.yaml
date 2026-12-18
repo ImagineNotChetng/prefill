@@ -1,0 +1,12 @@
+# Copy to src/content/series/<series-id>.yaml. The file name is the URL.
+title:
+tagline:
+summary:
+finish:
+needs: []
+stack: []
+status: writing
+parts:
+  - id:
+    title:
+    summary:

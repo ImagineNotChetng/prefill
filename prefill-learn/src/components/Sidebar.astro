@@ -1,0 +1,75 @@
+---
+import PixelIcon from './PixelIcon.astro';
+import { allSeries, pad } from '../lib/series';
+import { withoutBase, withBase } from '../lib/paths';
+
+const series = await allSeries();
+const here = withoutBase(Astro.url.pathname);
+const current = series.flatMap((s) => s.lessons).find((l) => l.url === here);
+const only = series.length === 1;
+const pages = [
+  { href: '/glossary/', label: 'Glossary', icon: 'book' },
+  { href: '/papers/', label: 'Papers', icon: 'paper' },
+] as const;
+---
+
+<aside class="side" id="side" aria-label="Contents" data-pagefind-ignore>
+  <div class="side__head">
+    <a href={withBase('/')} class="logo">
+      <img src={withBase('/favicon.svg')} alt="" width="20" height="20" />
+      <span>prefill</span><span class="logo__sub">learn</span>
+    </a>
+    <button class="icon-btn notch-sm" type="button" data-side-toggle aria-label="Hide contents (B)" title="Hide contents (B)">
+      <PixelIcon name="sidebar" size={2} />
+    </button>
+  </div>
+
+  <button class="side__search" type="button" data-search>
+    <PixelIcon name="search" size={2} />
+    <span>Search</span>
+    <kbd>⌘K</kbd>
+  </button>
+
+  <nav class="side__pages" aria-label="Reference">
+    {pages.map((p) => {
+      const on = here.startsWith(p.href);
+      return (
+        <a href={withBase(p.href)} class:list={['side__link', { side__current: on }]} aria-current={on ? 'page' : undefined}>
+          <PixelIcon name={p.icon} size={1.5} />
+          <span>{p.label}</span>
+        </a>
+      );
+    })}
+  </nav>
+
+  <nav class="side__tree" aria-label="Series">
+    {series.map((s) => (
+      <details open={only || here.startsWith(s.url)} class="side__series">
+        <summary><PixelIcon name="chevron-down" size={1.5} />{s.data.title}</summary>
+        <a href={withBase(s.url)} class:list={['side__link', { side__current: here === s.url }]} aria-current={here === s.url ? 'page' : undefined}>Overview</a>
+        {s.parts.filter((p) => p.lessons.length).map((p) => (
+          <details open={!current || current.part.id === p.id} class="side__part">
+            <summary><PixelIcon name="chevron-down" size={1.5} />{p.title}</summary>
+            <ol>
+              {p.lessons.map((l) => (
+                <li data-lesson-key={l.key}>
+                  <a href={withBase(l.url)} class:list={['side__link', { side__current: here === l.url }]} aria-current={here === l.url ? 'page' : undefined}>
+                    <span class="pxcheck" aria-hidden="true"></span>
+                    <span class="side__n">{pad(l.n)}</span>
+                    <span>{l.data.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ))}
+      </details>
+    ))}
+  </nav>
+
+  <div class="side__foot">
+    <a href="https://prefill.here" class="side__home">prefill.here <PixelIcon name="external" size={1} /></a>
+    <a href={withBase('/rss.xml')} class="icon-btn" aria-label="RSS" title="RSS"><PixelIcon name="rss" size={2} /></a>
+    <a href="https://github.com/sahil0x01/prefill-learn" class="icon-btn" aria-label="Source on GitHub" title="Source on GitHub"><PixelIcon name="github" size={2} /></a>
+  </div>
+</aside>

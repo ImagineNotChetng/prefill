@@ -1,0 +1,66 @@
+---
+/**
+ * A diagram or picture with a caption. Pass `src` for an image, or put an
+ * inline <svg> (or any markup) inside.
+ * <Figure src={diagram} alt="..." caption="..." />
+ */
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+
+interface Props {
+  src?: ImageMetadata | string;
+  alt?: string;
+  caption?: string;
+  /** Let the figure spill past the text column on wide screens. */
+  wide?: boolean;
+}
+const { src, alt = '', caption, wide = false } = Astro.props;
+---
+
+<figure class:list={['fig', { 'fig--wide': wide }]}>
+  <div class="fig__box">
+    {src ? (typeof src === 'string' ? <img src={src} alt={alt} loading="lazy" /> : <Image src={src} alt={alt} />) : <slot />}
+  </div>
+  {caption && <figcaption class="fig__cap"><span class="fig__tag">Fig.</span> {caption}</figcaption>}
+</figure>
+
+<style>
+  .fig {
+    margin: 0 0 28px;
+    padding: 10px 10px 0;
+    border: 1px solid var(--ink);
+    background: var(--card);
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .fig__box {
+    border: 1px solid var(--hair);
+    background: var(--paper);
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    overflow-x: auto;
+  }
+  .fig__box :global(img),
+  .fig__box :global(svg) {
+    display: block;
+    height: auto;
+    max-width: 100%;
+  }
+  .fig__cap {
+    padding: 9px 2px 10px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .fig__tag {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink);
+  }
+  @media (min-width: 1100px) {
+    .fig--wide {
+      margin-left: -60px;
+      margin-right: -60px;
+    }
+  }
+</style>

@@ -1,0 +1,57 @@
+---
+/**
+ * A numbered hands-on step.
+ * <Step n={1} title="Create the project">...</Step>
+ */
+interface Props {
+  n: number | string;
+  title: string;
+}
+const { n, title } = Astro.props;
+---
+
+<section class="step">
+  <div class="step__num" aria-hidden="true">{String(n).padStart(2, '0')}</div>
+  <div class="step__body">
+    <h3 class="step__title"><span class="sr-only">Step {n}: </span>{title}</h3>
+    <slot />
+  </div>
+</section>
+
+<style>
+  .step {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 14px;
+    margin: 0 0 8px;
+  }
+  .step__num {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    clip-path: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+  }
+  .step__body {
+    min-width: 0;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--hair);
+    margin-bottom: 18px;
+  }
+  .step__title {
+    font-size: 17px !important;
+    margin: 0 0 12px !important;
+  }
+  @media (max-width: 520px) {
+    .step {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+  }
+</style>

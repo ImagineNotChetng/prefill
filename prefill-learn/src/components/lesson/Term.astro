@@ -1,0 +1,41 @@
+---
+/**
+ * A glossary term in running text: links to its page, with the one-line
+ * definition on hover. The text defaults to the term as the glossary writes it.
+ * <Term id="kv-cache" />  or  <Term id="kv-cache">the cache</Term>
+ */
+import { getEntry } from 'astro:content';
+import { glossary } from '../../lib/glossary';
+
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+const entry = await getEntry('glossary', id);
+if (!entry) throw new Error(`<Term id="${id}"> has no file src/content/glossary/${id}.md`);
+// Undefined for a draft term in a production build: the words show without a link.
+const t = (await glossary()).get(id);
+import { withBase } from '../../lib/paths';
+---
+
+{t ? (
+  <a class="term" href={withBase(t.url)} title={t.data.short}>{Astro.slots.has('default') ? <slot /> : t.data.term}</a>
+) : Astro.slots.has('default') ? (
+  <slot />
+) : (
+  entry.data.term
+)}
+
+<style>
+  .term {
+    color: inherit;
+    text-decoration: underline dotted !important;
+    text-decoration-thickness: 1.5px !important;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--muted) !important;
+  }
+  .term:hover {
+    text-decoration-style: solid !important;
+    text-decoration-color: var(--ink) !important;
+  }
+</style>

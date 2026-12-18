@@ -1,0 +1,61 @@
+---
+import Base from '../layouts/Base.astro';
+import { allSeries, pad } from '../lib/series';
+import { withBase } from '../lib/paths';
+
+const series = await allSeries();
+const groups = series.map((s) => ({
+  s,
+  parts: s.parts
+    .map((p) => ({
+      p,
+      items: p.lessons.flatMap((l) => l.data.papers.map((paper) => ({ paper, l }))),
+    }))
+    .filter((g) => g.items.length),
+}));
+const total = groups.reduce((t, g) => t + g.parts.reduce((u, p) => u + p.items.length, 0), 0);
+---
+
+<Base title="Papers" description="The papers and posts to read alongside each lesson on prefill learn." noindex={total === 0} crumbs={[{ label: 'learn', href: '/' }, { label: 'Papers' }]}>
+  <div class="page">
+    <h1 class="page__title">Papers</h1>
+    {total === 0 && <p class="muted">No papers yet.</p>}
+
+    {groups.filter((g) => g.parts.length > 0).map(({ s, parts }) => (
+      <section class="grp" id={s.id} aria-labelledby={`${s.id}-h`}>
+        <h2 id={`${s.id}-h`}><a href={withBase(s.url)}>{s.data.title}</a></h2>
+        {
+          parts.map(({ p, items }) => (
+            <div class="grp__part">
+              <p class="meta">Part {p.n} · {p.title}</p>
+              <ol>
+                {items.map(({ paper, l }) => (
+                  <li>
+                    <a class="paper" href={paper.url} rel="noopener">
+                      <span class="paper__t">{paper.title}</span>
+                      <span class="paper__by">{[paper.authors, paper.year].filter(Boolean).join(', ')}</span>
+                      {paper.note && <span class="paper__note">{paper.note}</span>}
+                    </a>
+                    <a class="paper__lesson meta" href={withBase(l.url)}>Lesson {pad(l.n, 3)} · {l.data.title}</a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))
+        }
+      </section>
+    ))}
+  </div>
+</Base>
+
+<style>
+  .grp { margin-top: 32px; }
+  .grp h2 { font-size: 20px; margin-bottom: 14px; }
+  ol { list-style: none; margin: 8px 0 24px; padding: 0; display: grid; gap: 12px; }
+  .paper { display: grid; gap: 2px; padding: 12px 16px; border: 1px solid var(--hair); text-decoration: none; }
+  .paper:hover { border-color: var(--ink); }
+  .paper__t { font-weight: 600; }
+  .paper__by { font-size: 13px; color: var(--muted); }
+  .paper__note { font-size: 14px; margin-top: 4px; }
+  .paper__lesson { display: inline-block; margin-top: 6px; text-decoration: none; }
+</style>

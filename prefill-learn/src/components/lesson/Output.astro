@@ -1,0 +1,93 @@
+---
+/**
+ * What the reader should see when they run the step. Write the output as
+ * plain text inside a code fence, or pass it as `text`.
+ * <Output command="cargo run --release">...</Output>
+ */
+interface Props {
+  command?: string;
+  title?: string;
+  text?: string;
+}
+const { command, title = 'Expected output', text } = Astro.props;
+---
+
+<figure class="output">
+  <figcaption class="output__bar">
+    <span>{title}</span>
+    <span class="output__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  </figcaption>
+  <div class="output__body">
+    {command && <p class="output__cmd"><span aria-hidden="true">$ </span>{command}</p>}
+    {text ? <pre>{text}</pre> : <slot />}
+  </div>
+</figure>
+
+<style>
+  .output {
+    margin: 0 0 26px;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+  .output__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: color-mix(in srgb, var(--paper) 70%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--paper) 18%, transparent);
+  }
+  .output__dots {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .output__dots i {
+    width: 6px;
+    height: 6px;
+    background: color-mix(in srgb, var(--paper) 35%, transparent);
+  }
+  .output__body {
+    padding: 12px 16px 14px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+  .output__cmd {
+    margin: 0 0 6px !important;
+    font-size: 13px !important;
+    color: var(--paper);
+  }
+  .output__cmd span {
+    color: color-mix(in srgb, var(--paper) 55%, transparent);
+  }
+  .output pre,
+  .output :global(pre) {
+    margin: 0;
+    font: inherit;
+    white-space: pre;
+    color: color-mix(in srgb, var(--paper) 88%, transparent);
+  }
+  /* A fenced block inside <Output> drops its own frame. */
+  .output :global(.code) {
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .output :global(.code__bar) {
+    display: none;
+  }
+  .output :global(.code pre) {
+    padding: 0;
+  }
+  .output :global(.code pre span) {
+    color: color-mix(in srgb, var(--paper) 88%, transparent) !important;
+  }
+  .output :global(p) {
+    color: var(--paper);
+  }
+</style>

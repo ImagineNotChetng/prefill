@@ -1,0 +1,25 @@
+---
+import { pad, type LessonView } from '../lib/series';
+import { withBase } from '../lib/paths';
+
+interface Props {
+  lessons: LessonView[];
+}
+const { lessons } = Astro.props;
+---
+
+<ol class="rows">
+  {lessons.map((l) => (
+    <li data-lesson-key={l.key}>
+      <a href={withBase(l.url)} class="row">
+        <span class="row__n">{pad(l.n)}</span>
+        <span class="row__main">
+          <span class="row__title">{l.data.title}{l.data.draft && <em>draft</em>}</span>
+          <span class="row__sub">{l.data.summary}</span>
+        </span>
+        {l.data.minutes && <span class="row__time">{l.data.minutes} min</span>}
+        <span class="pxcheck" aria-hidden="true"></span>
+      </a>
+    </li>
+  ))}
+</ol>

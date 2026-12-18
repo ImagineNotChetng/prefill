@@ -1,0 +1,31 @@
+---
+import { sprites, type SpriteName } from '../lib/sprites';
+
+interface Props {
+  name: SpriteName;
+  /** CSS px per sprite pixel. */
+  size?: number;
+  title?: string;
+  class?: string;
+}
+const { name, size = 2, title, class: cls } = Astro.props;
+const grid: readonly string[] | undefined = sprites[name];
+if (!grid) throw new Error(`Unknown pixel sprite "${name}"`);
+const w = Math.max(...grid.map((r) => r.length));
+const h = grid.length;
+let d = '';
+grid.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') d += `M${x} ${y}h1v1h-1z`; }));
+---
+
+<svg
+  viewBox={`0 0 ${w} ${h}`}
+  width={w * size}
+  height={h * size}
+  shape-rendering="crispEdges"
+  class:list={['px-icon', cls]}
+  role={title ? 'img' : undefined}
+  aria-hidden={title ? undefined : 'true'}
+>
+  {title && <title>{title}</title>}
+  <path d={d} fill="currentColor" />
+</svg>
