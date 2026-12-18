@@ -6,6 +6,7 @@ COPY service-config service-config
 COPY prefill-accounts/crates prefill-accounts/crates
 COPY prefill-accounts/apps/accounts-api prefill-accounts/apps/accounts-api
 COPY prefill-notes/apps/notes-api prefill-notes/apps/notes-api
+COPY prefill-drive/apps/drive-api prefill-drive/apps/drive-api
 COPY prefill-journal/apps/journal-api prefill-journal/apps/journal-api
 COPY prefill-tasks/apps/tasks-api prefill-tasks/apps/tasks-api
 RUN cargo build --locked --release -p prefill-api

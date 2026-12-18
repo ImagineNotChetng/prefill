@@ -4,13 +4,14 @@ default-members = ["prefill-api"]
 members = [
     "prefill-accounts/apps/accounts-api",
     "prefill-notes/apps/notes-api",
+    "prefill-drive/apps/drive-api",
     "prefill-journal/apps/journal-api",
     "prefill-tasks/apps/tasks-api",
     "prefill-accounts/crates/prefill-account",
     "prefill-api",
     "service-config",
 ]
-exclude = ["prefill-drive"]
+
 
 [workspace.package]
 edition = "2021"
