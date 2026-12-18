@@ -1,0 +1,143 @@
+# Path routing for Notes on the single prefill origin: https://prefill.here/notes/
+#
+# The shared Caddy on the VPS (/opt/prefill-code/Caddyfile) owns one site block for prefill.here.
+# Define this snippet at the top level of that Caddyfile and import it inside the prefill.here block:
+#   import prefill_notes
+#
+# handle_path strips /notes before the request reaches a container, so each service keeps its
+# usual routes. The account proxy adds X-Prefill-App so verification and billing links return
+# to /notes/.
+(prefill_notes) {
+	redir /notes /notes/ 308
+	handle_path /notes/* {
+		encode zstd gzip
+
+		# Sign-in, the account and billing are the shared prefill account, one for every prefill app.
+		@accounts path /api/auth/* /api/account /api/account/* /api/billing /api/billing/*
+		handle @accounts {
+			reverse_proxy accounts-api:8090 {
+				# Lets the account service build email and billing links back to /notes/.
+				header_up X-Prefill-App notes
+			}
+		}
+
+		handle /api/* {
+			reverse_proxy notes-api:8080
+		}
+
+		# Bugsink's ingest endpoints (/api/<project>/envelope/), prefix removed.
+		handle_path /bugs/* {
+			reverse_proxy bugsink:8000 {
+				# Bugsink only answers to its own address.
+				header_up Host {$ERRORS_ADDRESS:errors.prefill.here}
+				# Reports need no sign-in: the session cookie stays here.
+				header_up -Cookie
+			}
+		}
+
+		handle {
+			reverse_proxy notes-app:80
+		}
+	}
+	redir /drive /drive/ 308
+	handle_path /drive/* {
+		encode zstd gzip
+
+		# Sign-in, the account and billing are the shared prefill account, one for every prefill app.
+		@accounts path /api/auth/* /api/account /api/account/* /api/billing /api/billing/*
+		handle @accounts {
+			reverse_proxy accounts-api:8090 {
+				# Lets the account service build email and billing links back to /drive/.
+				header_up X-Prefill-App drive
+			}
+		}
+
+		handle /api/* {
+			reverse_proxy drive-api:8080
+		}
+
+		# Bugsink's ingest endpoints (/api/<project>/envelope/), prefix removed.
+		handle_path /bugs/* {
+			reverse_proxy bugsink:8000 {
+				# Bugsink only answers to its own address.
+				header_up Host {$ERRORS_ADDRESS:errors.prefill.here}
+				# Reports need no sign-in: the session cookie stays here.
+				header_up -Cookie
+			}
+		}
+
+		handle {
+			reverse_proxy notes-app:80
+		}
+	}
+	redir /docs /docs/ 308
+	handle_path /docs/* {
+		encode zstd gzip
+
+		# Sign-in, the account and billing are the shared prefill account, one for every prefill app.
+		@accounts path /api/auth/* /api/account /api/account/* /api/billing /api/billing/*
+		handle @accounts {
+			reverse_proxy accounts-api:8090 {
+				# Lets the account service build email and billing links back to /docs/.
+				header_up X-Prefill-App docs
+			}
+		}
+
+		handle /api/* {
+			reverse_proxy drive-api:8080
+		}
+
+		# Bugsink's ingest endpoints (/api/<project>/envelope/), prefix removed.
+		handle_path /bugs/* {
+			reverse_proxy bugsink:8000 {
+				# Bugsink only answers to its own address.
+				header_up Host {$ERRORS_ADDRESS:errors.prefill.here}
+				# Reports need no sign-in: the session cookie stays here.
+				header_up -Cookie
+			}
+		}
+
+		handle {
+			reverse_proxy notes-app:80
+		}
+	}
+	redir /sheets /sheets/ 308
+	handle_path /sheets/* {
+		encode zstd gzip
+
+		# Sign-in, the account and billing are the shared prefill account, one for every prefill app.
+		@accounts path /api/auth/* /api/account /api/account/* /api/billing /api/billing/*
+		handle @accounts {
+			reverse_proxy accounts-api:8090 {
+				# Lets the account service build email and billing links back to /sheets/.
+				header_up X-Prefill-App sheets
+			}
+		}
+
+		handle /api/* {
+			reverse_proxy drive-api:8080
+		}
+
+		# Bugsink's ingest endpoints (/api/<project>/envelope/), prefix removed.
+		handle_path /bugs/* {
+			reverse_proxy bugsink:8000 {
+				# Bugsink only answers to its own address.
+				header_up Host {$ERRORS_ADDRESS:errors.prefill.here}
+				# Reports need no sign-in: the session cookie stays here.
+				header_up -Cookie
+			}
+		}
+
+		handle {
+			reverse_proxy notes-app:80
+		}
+	}
+}
+
+# Old per-app address: keep working with a redirect to the path on prefill.here.
+notes.prefill.here {
+    import prefill_notes
+    handle {
+        redir https://prefill.here/notes/ 308
+    }
+}

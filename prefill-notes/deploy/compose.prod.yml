@@ -1,0 +1,105 @@
+# Production stack for prefill.here/notes/ on the prefill VPS.
+#
+# Runs the landing page, the Notes app and the Notes API. All three join the code stack's
+# network (prefill-code-prod_default), where:
+#   - the shared Caddy routes prefill.here/notes/* to them (prefix stripped)
+#     via the snippet in deploy/shared-caddy.Caddyfile
+#   - the shared Postgres is `postgres`; notes, files and the waitlist live in schema prefill_notes
+#   - the shared prefill account service is `accounts-api` (from the prefill-accounts repo), which
+#     owns sign-in, plans, billing and storage usage for every prefill app
+#
+# Usage, from /opt/prefill-notes (.env holds DATABASE_URL and INTERNAL_TOKEN, mode 600;
+# --env-file lets the build read VITE_SENTRY_DSN and TRACKER_ORIGIN from it too):
+#   docker compose --env-file .env -f deploy/compose.prod.yml up -d --build
+name: prefill-notes-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # Service names must be unique on the shared network: `app`, `postgres` and
+  # `track` are taken by the other stacks, which is why this one is `notes-app`.
+  notes-web:
+    build:
+      context: ..
+      dockerfile: apps/landing-web/Dockerfile
+    image: prefill-notes-web:local
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      shared:
+        aliases: [notes-web]
+    security_opt:
+      - no-new-privileges:true
+
+  notes-app:
+    build:
+      context: ..
+      dockerfile: apps/notes-web/Dockerfile
+      args:
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    environment:
+      # the tracker's origin, e.g. https://bugs.example.com, so the page may send reports there
+      TRACKER_ORIGIN: ${TRACKER_ORIGIN:-}
+    image: prefill-notes-app:local
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      shared:
+        aliases: [notes-app]
+    security_opt:
+      - no-new-privileges:true
+
+  drive-api:
+    build:
+      context: ..
+      dockerfile: apps/notes-api/Dockerfile
+    image: prefill-notes-api:local
+    restart: unless-stopped
+    logging: *logging
+    env_file: ../.env
+    environment:
+      BIND_ADDR: 0.0.0.0:8080
+      TRUST_PROXY: "true"
+      APP_ID: drive
+      DATABASE_SCHEMA: prefill_drive
+      DATABASE_URL: ${DRIVE_DATABASE_URL:-${DATABASE_URL}}
+      ACCOUNTS_URL: ${ACCOUNTS_URL:-http://accounts-api:8090}
+      LOG_FORMAT: json
+    networks:
+      shared:
+        aliases: [drive-api]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  notes-api:
+    build:
+      context: ..
+      dockerfile: apps/notes-api/Dockerfile
+    image: prefill-notes-api:local
+    restart: unless-stopped
+    logging: *logging
+    env_file: ../.env
+    environment:
+      BIND_ADDR: 0.0.0.0:8080
+      TRUST_PROXY: "true"
+      APP_ID: notes
+      ACCOUNTS_URL: ${ACCOUNTS_URL:-http://accounts-api:8090}
+      LOG_FORMAT: json
+    networks:
+      shared:
+        aliases: [notes-api]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  shared:
+    external: true
+    name: ${SHARED_NETWORK:-prefill-code-prod_default}

@@ -1,0 +1,46 @@
+// Run at build time (scripts/prerender.mjs), so crawlers and answer engines that don't run
+// JavaScript get the whole page as HTML.
+import { StrictMode } from "react";
+import { renderToString } from "react-dom/server";
+import { App, FAQ } from "./App";
+
+export const html = renderToString(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
+
+const URL = "https://notes.prefill.here/";
+
+/** schema.org data for the page. The questions are the ones shown on it. */
+export const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "prefill Notes",
+      url: URL,
+      description: "Notes, drawings and PDFs, encrypted in your browser before they're saved. Open source, self-hostable, and free up to 100 MB.",
+      applicationCategory: "ProductivityApplication",
+      operatingSystem: "Web",
+      image: `${URL}demo/og.png`,
+      featureList: ["Pages with markdown shortcuts and a / menu", "Drawings on an endless canvas, embeddable in pages", "Read and highlight PDFs", "Folders, tabs, split panes, links, backlinks and search"],
+      // Keep in step with the prices shown on the page.
+      offers: [
+        { "@type": "Offer", name: "Free, 100 MB", price: "0", priceCurrency: "USD" },
+        { "@type": "Offer", name: "prefill, 100 GB, monthly", price: "5", priceCurrency: "USD" },
+        { "@type": "Offer", name: "prefill, 100 GB, yearly", price: "50", priceCurrency: "USD" },
+      ],
+      publisher: { "@type": "Organization", name: "prefill", url: "https://prefill.here/" },
+      sameAs: "https://github.com/sahil0x01/prefill-notes",
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: FAQ.map(([question, answer]) => ({
+        "@type": "Question",
+        name: question,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      })),
+    },
+  ],
+};

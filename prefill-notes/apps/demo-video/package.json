@@ -1,0 +1,22 @@
+{
+  "name": "@prefill/demo-video",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts NotesDemo ../landing-web/public/demo/notes-demo.mp4 --codec=h264 --crf=20 && remotion render src/index.ts NotesDemo ../landing-web/public/demo/notes-demo.webm --codec=vp9 --crf=34 && remotion still src/index.ts NotesDemo ../landing-web/public/demo/notes-demo-poster.jpg --frame=60 --image-format=jpeg --jpeg-quality=85",
+    "stills": "remotion still src/index.ts NotesDemo ../landing-web/public/demo/text-page.jpg --frame=412 --image-format=jpeg --jpeg-quality=85 && remotion still src/index.ts NotesDemo ../landing-web/public/demo/search.jpg --frame=535 --image-format=jpeg --jpeg-quality=85 && remotion still src/index.ts NotesDemo ../landing-web/public/demo/canvas-page.jpg --frame=715 --image-format=jpeg --jpeg-quality=85"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@remotion/cli": "^4.0.549",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^7.0.2"
+  },
+  "license": "MIT"
+}

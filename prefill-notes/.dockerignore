@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+target
+.git
+.env
+.claude
+*.log
+# The demo video project is only needed for its manifest (pnpm workspace).
+apps/demo-video/**
+!apps/demo-video/package.json

@@ -1,0 +1,38 @@
+# Serves the built Notes app inside the notes-app container. HTTPS and /api
+# routing are done by the shared Caddy in front of it (see deploy/shared-caddy.Caddyfile).
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	root * /srv
+	encode zstd gzip
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	# The shell must always be fresh so a new deploy is picked up on reload. `no-transform` also
+	# stops Cloudflare from injecting its Web Analytics beacon into the HTML, which the CSP blocks.
+	@shell not path /assets/*
+	header @shell Cache-Control "no-cache, no-transform"
+
+	# 'wasm-unsafe-eval' is for libsodium (WebAssembly); the crypto runs in a
+	# same-origin Web Worker. Large files go straight to the R2 bucket (encrypted, over a signed
+	# URL), media plays from blob: URLs made after decrypting, and error reports go to the tracker
+	# named by TRACKER_ORIGIN (empty when reporting is off). Nothing else may be loaded or called.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.r2.cloudflarestorage.com {$TRACKER_ORIGIN:}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+	}
+
+	# Only the public pages and crawler files may be indexed; sign-in and app screens (and any
+	# unknown address, which gets the app shell) stay out of search results.
+	@private not path / /terms /privacy /robots.txt /sitemap.xml /llms.txt /favicon.svg
+	header @private X-Robots-Tag noindex
+
+	try_files {path} /index.html
+	file_server
+}
