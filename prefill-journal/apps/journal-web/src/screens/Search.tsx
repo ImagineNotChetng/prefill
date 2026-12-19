@@ -202,7 +202,10 @@ export function Search({
               key={c.key}
               type="button"
               aria-pressed={series === c.key}
-              onClick={() => setSeries(c.key)}
+              onClick={() => {
+                setSeries(c.key);
+                setActive(0);
+              }}
               className={`h-7 shrink-0 border px-2.5 text-[12.5px] font-medium ${series === c.key ? "border-ink bg-ink text-paper" : "border-hair bg-sheet"}`}
             >
               {c.name}
@@ -235,7 +238,10 @@ export function Search({
                 aria-label={`${name} date`}
                 className="block h-9 w-full min-w-0 border border-hair bg-sheet px-1"
                 value={i ? to : from}
-                onChange={(e) => (i ? setTo : setFrom)(e.target.value)}
+                onChange={(e) => {
+                  (i ? setTo : setFrom)(e.target.value);
+                  setActive(0);
+                }}
               />
             </label>
           ))}
