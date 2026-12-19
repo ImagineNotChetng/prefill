@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a problem in a Prefill product.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use fictional data. Remove personal information, recovery keys, session cookies, credentials and private links.
+        Report suspected vulnerabilities privately to the maintainer.
+  - type: dropdown
+    id: product
+    attributes:
+      label: Product or area
+      options:
+        - Notes
+        - Journal
+        - Tasks
+        - Drive
+        - Docs
+        - Sheets
+        - Accounts
+        - Ruy
+        - Home
+        - Learn
+        - Shared web or API
+        - Build, deployment or operations
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Describe the problem and how it affects you.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps or circumstances
+      description: Share any steps you know. Intermittent problems are welcome. Note how often they happen if known.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: If known, include browser or terminal, operating system, hosted or local setup, and version or commit.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted evidence
+      description: If helpful, add a short screencast (preferred), screenshots or an error message using sample data with private details removed.

@@ -1,0 +1,54 @@
+name: Feature request
+description: Suggest an improvement to a Prefill workflow.
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use fictional data. Remove personal information, recovery keys, session cookies, credentials and private links.
+        Report suspected vulnerabilities privately to the maintainer.
+  - type: dropdown
+    id: product
+    attributes:
+      label: Product or area
+      options:
+        - Notes
+        - Journal
+        - Tasks
+        - Drive
+        - Docs
+        - Sheets
+        - Accounts
+        - Ruy
+        - Home
+        - Learn
+        - Shared web or API
+        - Build, deployment or operations
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workflow and what makes it difficult today.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Suggested behavior
+      description: Describe the smallest change that would help.
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: Example of success
+      description: Optionally give a concrete example using fictional data.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted evidence
+      description: If helpful, add a short screencast (preferred) or screenshots using sample data with private details removed.
