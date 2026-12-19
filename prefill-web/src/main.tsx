@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { mount } from "./mount";
 import { configureDocument, productFromPath } from "./product";
+import { isTasksLoadFailure, TasksLoadFailure } from "./tasks-load-failure";
 
 const products = {
   notes: lazy(() => import("./products/notes")),
@@ -8,7 +9,11 @@ const products = {
   docs: lazy(() => import("./products/docs")),
   sheets: lazy(() => import("./products/sheets")),
   journal: lazy(() => import("./products/journal")),
-  tasks: lazy(() => import("./products/tasks")),
+  tasks: lazy(() => import("./products/tasks").catch((error: unknown) => {
+    if (!isTasksLoadFailure(error)) throw error;
+    reportRenderError(error);
+    return { default: TasksLoadFailure };
+  })),
 };
 
 const product = productFromPath(location.pathname);
@@ -22,7 +27,9 @@ const reporters = {
   journal: () => import("../../prefill-journal/apps/journal-web/src/report"),
   tasks: () => import("../../prefill-tasks/apps/tasks-web/src/report"),
 };
-mount(<Suspense fallback={null}><Product /></Suspense>, (error) => {
+function reportRenderError(error: unknown) {
   console.error(error);
   void reporters[product]().then(({ report }) => report("render", error));
-});
+}
+
+mount(<Suspense fallback={null}><Product /></Suspense>, reportRenderError);
