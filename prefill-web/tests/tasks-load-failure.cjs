@@ -10,8 +10,11 @@ const origin = "http://prefill.test";
 
 async function serveBuild(context) {
   // Intercept requests locally so the test needs no listening port or network.
-  await context.route(origin + "/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path.includes("/bugs/")) return route.fulfill({ status: 200, json: {} });
+    if (url.origin !== origin) return route.abort();
     if (path.includes("/api/")) return route.fulfill({ status: 401, json: {} });
     const asset = path.startsWith("/notes/assets/") && !path.includes("..") ? path.slice("/notes/".length) : null;
     const file = asset || "index.html";
